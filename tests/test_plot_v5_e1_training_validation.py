@@ -1,4 +1,5 @@
 from plot_v5_e1_training_validation import (
+    DISPLAY_LABELS,
     LEVELS,
     METHODS,
     TRAJECTORY_METHODS,
@@ -22,6 +23,14 @@ def test_moving_average_preserves_leading_missing_values():
     result = smooth_series([1, 2, 3, 4], 2)
     assert result[0] != result[0]
     assert result[1:].tolist() == [1.5, 2.5, 3.5]
+
+
+def test_learned_executor_legends_use_manuscript_algorithm_labels():
+    assert DISPLAY_LABELS == {
+        "CA-TD3": "CA-TD3",
+        "D3QN": "Algorithm in [25]",
+        "PPO": "Algorithm in [24]",
+    }
 
 
 def test_histories_have_three_learned_executors_and_four_final_rows():

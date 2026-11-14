@@ -111,9 +111,13 @@ LEVEL_COLORS = {
     "Medium": "#C2185B",
     "High": "#1565C0",
 }
+METHOD_COLORS = {
+    "A2G-visible": "#1565C0",
+    "A2G-blind": "#C2185B",
+}
 LINESTYLES = {
     "A2G-visible": "-",
-    "A2G-blind": (0, (4.0, 2.0)),
+    "A2G-blind": "-",
 }
 PAYLOAD_TOTAL_MB = {"Low": 450.0, "Medium": 900.0, "High": 1500.0}
 
@@ -329,8 +333,7 @@ def write_source(results: list[dict], arrays: dict[str, np.ndarray]) -> None:
     )
 
 
-def _legend_handles(level):
-    color = LEVEL_COLORS[level]
+def _legend_handles():
     return [
         Line2D(
             [0], [0], marker="o", linestyle="none", markerfacecolor="#D94B3D",
@@ -345,11 +348,11 @@ def _legend_handles(level):
             markeredgewidth=0.0, markersize=5.2, label="End",
         ),
         Line2D(
-            [0], [0], color=color, linewidth=1.25,
+            [0], [0], color=METHOD_COLORS["A2G-visible"], linewidth=1.25,
             label="A2G-aware",
         ),
         Line2D(
-            [0], [0], color=color, linewidth=1.25,
+            [0], [0], color=METHOD_COLORS["A2G-blind"], linewidth=1.25,
             linestyle=LINESTYLES["A2G-blind"], label="A2G-blind",
         ),
         Line2D(
@@ -421,7 +424,7 @@ def write_panels(results: list[dict]) -> None:
             axis.plot(
                 positions[:, 0],
                 positions[:, 1],
-                color=LEVEL_COLORS[level],
+                color=METHOD_COLORS[method],
                 linestyle=LINESTYLES[method],
                 linewidth=1.25,
                 zorder=6 if method == "A2G-visible" else 5,
@@ -433,7 +436,7 @@ def write_panels(results: list[dict]) -> None:
                     marker="x",
                     markersize=6.0,
                     markeredgewidth=1.3,
-                    color=LEVEL_COLORS[level],
+                    color=METHOD_COLORS[method],
                     linestyle="none",
                     zorder=8,
                 )
@@ -460,7 +463,7 @@ def write_panels(results: list[dict]) -> None:
         colorbar.ax.tick_params(labelsize=6.5)
         add_internal_legend(
             axis,
-            _legend_handles(level),
+            _legend_handles(),
             ncol=1,
             fontsize=6.0,
         )

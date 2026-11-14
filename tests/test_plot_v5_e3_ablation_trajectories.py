@@ -5,6 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
+from plot_v5_e3_ablation_trajectories import LINESTYLES, METHOD_COLORS
+
 
 P3_FIGURES = (
     Path(__file__).resolve().parents[1] / ".." / "P3" / "figs" / "v5"
@@ -32,6 +34,14 @@ def test_e3_trajectory_source_contains_all_six_replays():
     assert high_blind["complete"] is False
     assert high_blind["visited_points"] == 2
     assert high_blind["contiguous_outage_s"] == 585.0
+
+
+def test_e3_ablation_modes_use_distinct_colors_and_solid_lines():
+    assert METHOD_COLORS["A2G-visible"] != METHOD_COLORS["A2G-blind"]
+    assert LINESTYLES == {
+        "A2G-visible": "-",
+        "A2G-blind": "-",
+    }
 
 
 def test_e3_panels_are_independent_assets():

@@ -27,6 +27,11 @@ COLORS = {
     "D3QN": "#6A519A",
     "PPO": "#D08B28",
 }
+DISPLAY_LABELS = {
+    "CA-TD3": "CA-TD3",
+    "D3QN": "Algorithm in [25]",
+    "PPO": "Algorithm in [24]",
+}
 RUNS = {
     "Low": {
         "CA-TD3": "journal_results/v4-qos/w50-50/qos6/A/low/td3_bc",
@@ -299,17 +304,10 @@ def _plot_reward_panel(axis, level, rewards):
         episodes = np.arange(1, len(values) + 1)
         axis.plot(
             episodes,
-            values,
-            color=COLORS[method],
-            linewidth=0.35,
-            alpha=0.13,
-        )
-        axis.plot(
-            episodes,
             smooth_series(values, 50),
             color=COLORS[method],
             linewidth=1.2,
-            label=method,
+            label=DISPLAY_LABELS[method],
         )
     _style_axis(
         axis,
@@ -333,17 +331,10 @@ def _plot_feasibility_panel(axis, level, evaluations):
         )
         axis.plot(
             episodes,
-            success,
-            color=COLORS[method],
-            linewidth=0.55,
-            alpha=0.18,
-        )
-        axis.plot(
-            episodes,
             smooth_series(success, 10),
             color=COLORS[method],
             linewidth=1.2,
-            label=method,
+            label=DISPLAY_LABELS[method],
         )
     _style_axis(
         axis,
@@ -385,7 +376,7 @@ def _save_metric_panels(kind, plotter, values):
             [0],
             color=COLORS[method],
             linewidth=1.2,
-            label=method,
+            label=DISPLAY_LABELS[method],
         )
         for method in METHODS
     ]
