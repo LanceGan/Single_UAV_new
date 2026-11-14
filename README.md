@@ -51,6 +51,7 @@ pdflatex system_model.tex
 
 - `plot_v5_inspection_order_trajectories.py` 会重新执行多种顺序对应的确定性回放，运行时间明显长于其余静态绘图脚本。
 - `plot_v5_e1_all_trajectories.py`、E3/E5 脚本依赖本仓库中的 checkpoint、同步 bundle 和实验结果目录；只复制绘图脚本无法独立重画。
+- Fig. 11 的图例会在 QoS 违约或未完成的数据量后标记 `unfeasible`；未完成轨迹的终点同时使用叉号标记。
 - Fig. 1 当前的 `system_model.pdf` 由 Microsoft PowerPoint 2021 导出，不是由 `system_model.tex` 生成；旧 TikZ 文件只能用于早期版式复现。
 - Fig. 2 当前论文资产与维护版生成器之间存在版式差异。若要用代码重新生成 Fig. 2，应先比较 `drm_ho_framework.*` 与 `DRM-HO.png`，确认新版内容后再替换论文资产。
 
