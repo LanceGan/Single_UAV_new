@@ -1,0 +1,133 @@
+{
+  "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/distance-tsp/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "algorithm": "td3_bc",
+  "policy_mode": "deterministic actor only (no MapGuide, no exploration noise)",
+  "qos_constraint": "max_contiguous_outage",
+  "outage_probability_threshold": 0.5,
+  "qos_enforcement": "continue",
+  "success": false,
+  "mission_complete": true,
+  "qos_feasible": false,
+  "constraint_satisfied": false,
+  "outage_budget_exceeded": true,
+  "termination_reason": "qos_violation",
+  "visited_inspection_points": 6,
+  "expected_inspection_points": 6,
+  "uploaded_mb": 450.0,
+  "expected_upload_mb": 450.0,
+  "task_time_s": 152.20000000000002,
+  "trajectory_steps": 1522,
+  "mission_horizon_s": 500.0,
+  "evaluation_delta_t_s": 0.1,
+  "policy_interval_s": 0.1,
+  "action_repeat_slots": 1,
+  "bandwidth_mhz": 20.0,
+  "data_rate_unit": "MB/s",
+  "flight_distance_m": 5823.968573240562,
+  "average_speed_mps": 38.26523372694193,
+  "outage_time_s": 7.19999999999999,
+  "total_outage_time_s": 35.80000000000024,
+  "current_contiguous_outage_s": 0.0,
+  "outage_limit_s": 6.0,
+  "outage_fraction": 0.0473061760840998,
+  "total_outage_fraction": 0.23521681997372032,
+  "transmission_delay_s": 50.800000000000004,
+  "boundary_violations": 0,
+  "stall_steps": 0,
+  "max_stall_run": 0,
+  "mean_a2g_snr_db": 9.203431932069604,
+  "min_a2g_snr_db": -8.080925285506172,
+  "mean_g2a_outage_probability": 0.3363191070256073,
+  "total_return": -4.290510911882814,
+  "reward_terms": {
+    "time": -1.5219999999999432,
+    "delay": -0.5080000000000003,
+    "progress": 1.63948908811718,
+    "boundary": 0.0,
+    "upload": 0.6000000000000001,
+    "arrival": 3.5,
+    "completion": 2.0,
+    "incomplete_upload": 0.0,
+    "timeout": 0.0,
+    "qos": -10.0
+  },
+  "reward_accounting_error": 5.062616992290714e-14,
+  "inspection_order": [
+    1,
+    6,
+    5,
+    2,
+    3,
+    4
+  ],
+  "payloads_mb": [
+    90.0,
+    90.0,
+    60.0,
+    60.0,
+    90.0,
+    60.0
+  ],
+  "visits": [
+    {
+      "node": 1,
+      "time_s": 17.0,
+      "outage_s": 1.6000000000000003,
+      "max_contiguous_outage_s": 1.0999999999999999,
+      "uploaded_total_mb": 0.0
+    },
+    {
+      "node": 6,
+      "time_s": 41.6,
+      "outage_s": 5.799999999999995,
+      "max_contiguous_outage_s": 2.800000000000001,
+      "uploaded_total_mb": 89.99999999999996
+    },
+    {
+      "node": 5,
+      "time_s": 61.400000000000006,
+      "outage_s": 10.19999999999998,
+      "max_contiguous_outage_s": 2.800000000000001,
+      "uploaded_total_mb": 149.99999999999997
+    },
+    {
+      "node": 2,
+      "time_s": 81.5,
+      "outage_s": 15.69999999999996,
+      "max_contiguous_outage_s": 2.800000000000001,
+      "uploaded_total_mb": 240.0000000000001
+    },
+    {
+      "node": 3,
+      "time_s": 117.2,
+      "outage_s": 33.1000000000002,
+      "max_contiguous_outage_s": 7.19999999999999,
+      "uploaded_total_mb": 330.0
+    },
+    {
+      "node": 4,
+      "time_s": 134.5,
+      "outage_s": 35.00000000000023,
+      "max_contiguous_outage_s": 7.19999999999999,
+      "uploaded_total_mb": 389.99999999999994
+    },
+    {
+      "node": "end",
+      "time_s": 152.20000000000002,
+      "outage_s": 35.80000000000024,
+      "max_contiguous_outage_s": 7.19999999999999,
+      "uploaded_total_mb": 449.9999999999998
+    }
+  ],
+  "map_hashes": {
+    "Radio_datas.npz": "f41cec267f323822022307e2935fe702eba84e7a3dbbbcc08ae002b16aa0f437",
+    "Radio_datas_A2G.npz": "c68e1514b5742348f1349c6981a702b138042ff79a5021d5a586ccf3f2559956"
+  },
+  "experiment_group": "E3",
+  "method": "E3 A2G-blind",
+  "level": "Low",
+  "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/distance-tsp/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "weight_w1": null,
+  "weight_w2": null,
+  "metric_scope": "retained eval-best actor under the unchanged physical horizon; 0.1 s integration and outage classification, 0.5 s held policy command, 20 MHz bandwidth, MB/s payload rate"
+}

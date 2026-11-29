@@ -1,0 +1,133 @@
+{
+  "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_visible/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "algorithm": "td3_bc",
+  "policy_mode": "deterministic actor only (no MapGuide, no exploration noise)",
+  "qos_constraint": "max_contiguous_outage",
+  "outage_probability_threshold": 0.5,
+  "qos_enforcement": "continue",
+  "success": true,
+  "mission_complete": true,
+  "qos_feasible": true,
+  "constraint_satisfied": true,
+  "outage_budget_exceeded": false,
+  "termination_reason": "success",
+  "visited_inspection_points": 6,
+  "expected_inspection_points": 6,
+  "uploaded_mb": 900.0,
+  "expected_upload_mb": 900.0,
+  "task_time_s": 206.20000000000002,
+  "trajectory_steps": 2062,
+  "mission_horizon_s": 1000.0,
+  "evaluation_delta_t_s": 0.1,
+  "policy_interval_s": 0.5,
+  "action_repeat_slots": 5,
+  "bandwidth_mhz": 20.0,
+  "data_rate_unit": "MB/s",
+  "flight_distance_m": 6016.563528715042,
+  "average_speed_mps": 29.178290633923574,
+  "outage_time_s": 4.200000000000001,
+  "total_outage_time_s": 35.30000000000023,
+  "current_contiguous_outage_s": 0.0,
+  "outage_limit_s": 6.0,
+  "outage_fraction": 0.020368574199806016,
+  "total_outage_fraction": 0.17119301648884688,
+  "transmission_delay_s": 88.80000000000001,
+  "boundary_violations": 0,
+  "stall_steps": 160,
+  "max_stall_run": 60,
+  "mean_a2g_snr_db": 12.588156350706804,
+  "min_a2g_snr_db": -7.580905412029544,
+  "mean_g2a_outage_probability": 0.23667426078526418,
+  "total_return": 4.793492477618415,
+  "reward_terms": {
+    "time": -2.061999999999884,
+    "delay": -0.8880000000000007,
+    "progress": 1.643492477618416,
+    "boundary": 0.0,
+    "upload": 0.5999999999999999,
+    "arrival": 3.5,
+    "completion": 2.0,
+    "incomplete_upload": 0.0,
+    "timeout": 0.0,
+    "qos": 0.0
+  },
+  "reward_accounting_error": 1.163513729807164e-13,
+  "inspection_order": [
+    1,
+    6,
+    5,
+    2,
+    3,
+    4
+  ],
+  "payloads_mb": [
+    180.0,
+    180.0,
+    180.0,
+    120.0,
+    120.0,
+    120.0
+  ],
+  "visits": [
+    {
+      "node": 1,
+      "time_s": 17.6,
+      "outage_s": 1.8000000000000005,
+      "max_contiguous_outage_s": 1.2,
+      "uploaded_total_mb": 0.0
+    },
+    {
+      "node": 6,
+      "time_s": 70.2,
+      "outage_s": 6.399999999999993,
+      "max_contiguous_outage_s": 2.600000000000001,
+      "uploaded_total_mb": 180.00000000000017
+    },
+    {
+      "node": 5,
+      "time_s": 93.30000000000001,
+      "outage_s": 11.099999999999977,
+      "max_contiguous_outage_s": 2.600000000000001,
+      "uploaded_total_mb": 299.9999999999995
+    },
+    {
+      "node": 2,
+      "time_s": 113.60000000000001,
+      "outage_s": 20.700000000000024,
+      "max_contiguous_outage_s": 4.200000000000001,
+      "uploaded_total_mb": 419.9999999999999
+    },
+    {
+      "node": 3,
+      "time_s": 151.5,
+      "outage_s": 29.400000000000148,
+      "max_contiguous_outage_s": 4.200000000000001,
+      "uploaded_total_mb": 600.000000000002
+    },
+    {
+      "node": 4,
+      "time_s": 176.20000000000002,
+      "outage_s": 32.800000000000196,
+      "max_contiguous_outage_s": 4.200000000000001,
+      "uploaded_total_mb": 780.0000000000022
+    },
+    {
+      "node": "end",
+      "time_s": 206.20000000000002,
+      "outage_s": 35.30000000000023,
+      "max_contiguous_outage_s": 4.200000000000001,
+      "uploaded_total_mb": 900.0000000000019
+    }
+  ],
+  "map_hashes": {
+    "Radio_datas.npz": "f41cec267f323822022307e2935fe702eba84e7a3dbbbcc08ae002b16aa0f437",
+    "Radio_datas_A2G.npz": "c68e1514b5742348f1349c6981a702b138042ff79a5021d5a586ccf3f2559956"
+  },
+  "experiment_group": "E3",
+  "method": "E3 A2G-visible",
+  "level": "Medium",
+  "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_visible/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "weight_w1": null,
+  "weight_w2": null,
+  "metric_scope": "retained eval-best actor under the unchanged physical horizon; 0.1 s integration and outage classification, 0.5 s held policy command, 20 MHz bandwidth, MB/s payload rate"
+}

@@ -86,6 +86,48 @@ def test_load_run_context_reads_v5_horizon_and_qos_mode(tmp_path):
     assert _build_world(context).qos_enforcement == "continue"
 
 
+def test_load_run_context_scales_time_slots_without_changing_horizon(tmp_path):
+    from evaluate_policy import STATE_SCHEMA, _build_world, load_run_context
+
+    data_dir = Path(__file__).resolve().parents[1] / "results" / "datas"
+    map_hashes = {
+        name: hashlib.sha256((data_dir / name).read_bytes()).hexdigest()
+        for name in ("Radio_datas.npz", "Radio_datas_A2G.npz")
+    }
+    config = {
+        "algorithm": "td3_bc",
+        "data_level": "low",
+        "episodes": 3000,
+        "map_hashes": map_hashes,
+        "net_width": 256,
+        "order": [1, 6, 2, 3, 5, 4],
+        "outage_max_s": 6.0,
+        "payloads_mb": [90.0, 90.0, 60.0, 60.0, 90.0, 60.0],
+        "state_dim": 8,
+        "qos_constraint": "max_contiguous_outage",
+        "uav_h": 1.0,
+        "state_schema": STATE_SCHEMA,
+        "variant": "A",
+        "total_steps": 2000,
+        "qos_enforcement": "continue",
+    }
+    (tmp_path / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
+
+    context = load_run_context(
+        tmp_path,
+        delta_t=0.1,
+        policy_interval_s=0.5,
+        bandwidth_mhz=20.0,
+    )
+    world = _build_world(context)
+
+    assert context.total_steps == 10000
+    assert context.action_repeat == 5
+    assert context.dist_max == pytest.approx(0.05)
+    assert world.T * world.delta_T == pytest.approx(1000.0)
+    assert world.BandWidth == pytest.approx(20.0)
+
+
 @pytest.mark.parametrize("total_steps", [0, -1])
 def test_load_run_context_rejects_invalid_total_steps(tmp_path, total_steps):
     from evaluate_policy import STATE_SCHEMA, load_run_context

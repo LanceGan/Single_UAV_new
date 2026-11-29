@@ -12,6 +12,14 @@ import torch
 from D3QN import D3QNAgent, DuelingQNetwork
 from World import World
 from discrete_actions import DiscreteActionCodec
+from evaluation_protocol import (
+    DEFAULT_BANDWIDTH_MHZ,
+    DEFAULT_EVAL_DELTA_T_S,
+    DEFAULT_POLICY_INTERVAL_S,
+    TRAINING_CONTROL_INTERVAL_S,
+    action_repeat_count,
+    equivalent_step_count,
+)
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
     STATE_SCHEMA,
@@ -52,6 +60,14 @@ class D3QNRunContext:
     width: float = 20.0
     delta_t: float = 0.5
     dist_max: float = 0.25
+    source_delta_t: float = TRAINING_CONTROL_INTERVAL_S
+    policy_interval_s: float = DEFAULT_POLICY_INTERVAL_S
+    bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ
+    data_rate_in_mb: bool = True
+
+    @property
+    def action_repeat(self):
+        return action_repeat_count(self.policy_interval_s, self.delta_t)
 
 
 def _map_hashes():
@@ -62,7 +78,14 @@ def _map_hashes():
     }
 
 
-def load_d3qn_run_context(run_dir):
+def load_d3qn_run_context(
+    run_dir,
+    *,
+    delta_t=None,
+    total_steps=None,
+    policy_interval_s=None,
+    bandwidth_mhz=None,
+):
     run_dir = Path(run_dir).resolve()
     config_path = run_dir / "run_config.json"
     if not config_path.is_file():
@@ -92,6 +115,38 @@ def load_d3qn_run_context(run_dir):
         raise ValueError("D3QN run_config.json has inconsistent order and payloads")
     if config["map_hashes"] != _map_hashes():
         raise ValueError("fixed radio maps do not match this D3QN run")
+    source_total_steps = int(config.get("total_steps", 1000))
+    if source_total_steps <= 0:
+        raise ValueError("D3QN run_config.json total_steps must be positive")
+    source_delta_t = float(
+        config.get("delta_t_s", TRAINING_CONTROL_INTERVAL_S)
+    )
+    target_delta_t = (
+        source_delta_t if delta_t is None else float(delta_t)
+    )
+    target_total_steps = (
+        equivalent_step_count(
+            source_total_steps,
+            source_delta_t_s=source_delta_t,
+            target_delta_t_s=target_delta_t,
+        )
+        if total_steps is None
+        else int(total_steps)
+    )
+    if target_total_steps <= 0:
+        raise ValueError("D3QN total_steps must be positive")
+    target_policy_interval = float(
+        source_delta_t if policy_interval_s is None else policy_interval_s
+    )
+    action_repeat_count(target_policy_interval, target_delta_t)
+    source_bandwidth_mhz = float(config.get("bandwidth_mhz", 1.0))
+    target_bandwidth_mhz = (
+        source_bandwidth_mhz if bandwidth_mhz is None else float(bandwidth_mhz)
+    )
+    if target_bandwidth_mhz <= 0.0:
+        raise ValueError("bandwidth_mhz must be positive")
+    source_dist_max = float(config.get("dist_max", 0.25))
+    target_dist_max = source_dist_max * target_delta_t / source_delta_t
     outage_probability_threshold = float(
         config.get("outage_probability_threshold", 0.5)
     )
@@ -114,6 +169,13 @@ def load_d3qn_run_context(run_dir):
         a2g_blind=a2g_blind,
         outage_probability_threshold=outage_probability_threshold,
         qos_enforcement=qos_enforcement,
+        total_steps=target_total_steps,
+        delta_t=target_delta_t,
+        dist_max=target_dist_max,
+        source_delta_t=source_delta_t,
+        policy_interval_s=target_policy_interval,
+        bandwidth_mhz=target_bandwidth_mhz,
+        data_rate_in_mb=bandwidth_mhz is not None or "bandwidth_mhz" in config,
     )
 
 
@@ -175,6 +237,8 @@ def _build_world(context):
         a2g_blind=context.a2g_blind,
         outage_probability_threshold=context.outage_probability_threshold,
         qos_enforcement=context.qos_enforcement,
+        bandwidth_mhz=context.bandwidth_mhz,
+        data_rate_in_mb=context.data_rate_in_mb,
     )
 
 
@@ -183,12 +247,15 @@ def evaluate_checkpoint(context, checkpoint):
         checkpoint, context.state_dim, context.action_count, context.net_width
     )
     codec = DiscreteActionCodec()
+    distance_scale = context.delta_t / context.source_delta_t
 
     def act(state):
         with torch.no_grad():
             tensor = torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)
             action_index = int(network(tensor).argmax(dim=1).item())
-        return codec.decode(action_index)
+        action = np.asarray(codec.decode(action_index), dtype=float)
+        action[1] *= distance_scale
+        return action
 
     report, trace = rollout(context, _build_world(context), act)
     report["checkpoint"] = str(Path(checkpoint).resolve())
@@ -201,8 +268,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run_dir", required=True)
     parser.add_argument("--output_dir", default=None)
+    parser.add_argument(
+        "--delta-t",
+        type=float,
+        default=DEFAULT_EVAL_DELTA_T_S,
+    )
+    parser.add_argument(
+        "--policy-interval",
+        type=float,
+        default=DEFAULT_POLICY_INTERVAL_S,
+    )
+    parser.add_argument("--total-steps", type=int, default=None)
+    parser.add_argument(
+        "--bandwidth-mhz",
+        type=float,
+        default=DEFAULT_BANDWIDTH_MHZ,
+    )
     args = parser.parse_args()
-    context = load_d3qn_run_context(args.run_dir)
+    context = load_d3qn_run_context(
+        args.run_dir,
+        delta_t=args.delta_t,
+        total_steps=args.total_steps,
+        policy_interval_s=args.policy_interval,
+        bandwidth_mhz=args.bandwidth_mhz,
+    )
     output_dir = Path(args.output_dir).resolve() if args.output_dir else context.run_dir / "evaluation"
     output_dir.mkdir(parents=True, exist_ok=True)
     reports = {}

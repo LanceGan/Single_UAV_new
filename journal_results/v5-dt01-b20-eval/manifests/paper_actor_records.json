@@ -1,0 +1,626 @@
+{
+  "protocol": {
+    "purpose": "actor-based E1/E3/E4 re-evaluation at 0.1 s",
+    "health": "eval-best actors only"
+  },
+  "records": [
+    {
+      "group": "E1",
+      "method": "E1 CA-TD3",
+      "level": "Low",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-qos/w50-50/qos6/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/w50-50_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E1",
+      "method": "E1 CA-TD3",
+      "level": "Medium",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-models/load/medium/A/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/medium_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E1",
+      "method": "E1 CA-TD3",
+      "level": "High",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-models/load/high/A/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/high_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E1",
+      "method": "E1 D3QN",
+      "level": "Low",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-models/layer1/d3qn/low/d3qn",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-models/layer1/d3qn/low/d3qn/models/d3qn_eval_best.pt",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E1",
+      "method": "E1 D3QN",
+      "level": "Medium",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-win/E1/d3qn/medium/d3qn",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v5_e1_medium_high_actors/d3qn_medium_actor_eval_best.pt",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E1",
+      "method": "E1 D3QN",
+      "level": "High",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-win/E1/d3qn/high/d3qn",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v5_e1_medium_high_actors/d3qn_high_actor_eval_best.pt",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E1",
+      "method": "E1 PPO",
+      "level": "Low",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-win/E1/ppo/A/low/ppo",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v5_e1_low_trajectories/ppo_actor_eval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E1",
+      "method": "E1 PPO",
+      "level": "Medium",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-win/E1/ppo/A/medium/ppo",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v5_e1_medium_high_actors/ppo_medium_actor_eval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E1",
+      "method": "E1 PPO",
+      "level": "High",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-win/E1/ppo/A/high/ppo",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v5_e1_medium_high_actors/ppo_high_actor_eval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E3",
+      "method": "E3 A2G-blind",
+      "level": "Low",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/distance-tsp/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/distance-tsp/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "group": "E3",
+      "method": "E3 A2G-visible",
+      "level": "Low",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/distance-tsp-a2g-visible/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/distance-tsp-a2g-visible/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "group": "E3",
+      "method": "E3 A2G-blind",
+      "level": "Medium",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_blind/baseline/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_blind/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "group": "E3",
+      "method": "E3 A2G-visible",
+      "level": "Medium",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_visible/baseline/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_visible/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "group": "E3",
+      "method": "E3 A2G-blind",
+      "level": "High",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_blind/baseline/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_blind/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "group": "E3",
+      "method": "E3 A2G-visible",
+      "level": "High",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_visible/baseline/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E3/distance_tsp_visible/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 3",
+      "level": "Low",
+      "outage_max_s": 3.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/qos-sweep/qos30/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/qos-sweep/qos30/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 4",
+      "level": "Low",
+      "outage_max_s": 4.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/qos-sweep/qos40/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/qos-sweep/qos40/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 5",
+      "level": "Low",
+      "outage_max_s": 5.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/qos-sweep/qos50/A/low/td3_bc",
+      "actor": null,
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 6",
+      "level": "Low",
+      "outage_max_s": 6.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-qos/w50-50/qos6/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/w50-50_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 8",
+      "level": "Low",
+      "outage_max_s": 8.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/qos-sweep/qos80/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/qos-sweep/qos80/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 3",
+      "level": "Medium",
+      "outage_max_s": 3.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos3/w50-50/baseline/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos3/w50-50/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 4",
+      "level": "Medium",
+      "outage_max_s": 4.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos4/w50-50/baseline/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos4/w50-50/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 5",
+      "level": "Medium",
+      "outage_max_s": 5.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos5/w50-50/baseline/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos5/w50-50/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 6",
+      "level": "Medium",
+      "outage_max_s": 6.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-models/load/medium/A/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/medium_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 8",
+      "level": "Medium",
+      "outage_max_s": 8.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos8/w50-50/baseline/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos8/w50-50/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 3",
+      "level": "High",
+      "outage_max_s": 3.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos3/w50-50/baseline/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos3/w50-50/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 4",
+      "level": "High",
+      "outage_max_s": 4.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos4/w50-50/baseline/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos4/w50-50/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 5",
+      "level": "High",
+      "outage_max_s": 5.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos5/w50-50/baseline/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos5/w50-50/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 6",
+      "level": "High",
+      "outage_max_s": 6.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-models/load/high/A/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/high_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-QoS",
+      "method": "E4 QoS 8",
+      "level": "High",
+      "outage_max_s": 8.0,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos8/w50-50/baseline/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos8/w50-50/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.8-0.2",
+      "level": "Low",
+      "w1": 0.8,
+      "w2": 0.2,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-qos/w80-20/qos6/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/w80-20_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.5-0.5",
+      "level": "Low",
+      "w1": 0.5,
+      "w2": 0.5,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-qos/w50-50/qos6/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/w50-50_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.2-0.8",
+      "level": "Low",
+      "w1": 0.2,
+      "w2": 0.8,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-qos/w20-80/qos6/A/low/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/w20-80_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        2,
+        3,
+        5,
+        4
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.8-0.2",
+      "level": "Medium",
+      "w1": 0.8,
+      "w2": 0.2,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos6/w80-20/baseline/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos6/w80-20/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.5-0.5",
+      "level": "Medium",
+      "w1": 0.5,
+      "w2": 0.5,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-models/load/medium/A/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/medium_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.2-0.8",
+      "level": "Medium",
+      "w1": 0.2,
+      "w2": 0.8,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos6/w20-80/baseline/medium/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos6/w20-80/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.8-0.2",
+      "level": "High",
+      "w1": 0.8,
+      "w2": 0.2,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos6/w80-20/baseline/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos6/w80-20/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.5-0.5",
+      "level": "High",
+      "w1": 0.5,
+      "w2": 0.5,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-models/load/high/A/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/sync_bundles/v4_eval_best_actors/high_qos6_actor.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    },
+    {
+      "group": "E4-weight",
+      "method": "E4 weight 0.2-0.8",
+      "level": "High",
+      "w1": 0.2,
+      "w2": 0.8,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos6/w20-80/baseline/high/td3_bc",
+      "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E4/qos6/w20-80/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "inspection_order": [
+        1,
+        6,
+        5,
+        4,
+        2,
+        3
+      ]
+    }
+  ]
+}

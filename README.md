@@ -124,11 +124,20 @@ The proposed DRL-IGA demonstrates significant improvements:
 - Building distribution with realistic obstacles
 
 ### Communication Parameters:
-- Carrier frequency: 2 MHz
-- Bandwidth: 1 MHz
+- Carrier frequency: 2 GHz
+- Bandwidth: 20 MHz
 - UAV transmit power: 0.1 W
 - GBS transmit power: 0.15 W
 - Maximum continuous outage duration: experiment-dependent (legacy cumulative budget was 80s)
+
+### 0.1 s Re-evaluation
+
+The primary refined evaluation uses `delta_t = 0.1 s` for both integration and
+actor decisions, the same physical mission horizon, and 20 MHz bandwidth.
+Upload rates are converted to MB/s using `B*log2(1+SINR)/8`. Summary files are
+under `journal_results/v5-dt01-b20-eval-direct-control0p1/`. A held-command
+sensitivity run with a 0.5 s actor interval is retained under
+`journal_results/v5-dt01-b20-eval/`.
 
 ## 🚀 Getting Started
 

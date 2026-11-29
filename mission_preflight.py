@@ -13,12 +13,14 @@ from World import World
 from map_guidance import MapGuide
 from sequence_runner import solve_ga_order
 from training_config import load_fixed_payloads
+from evaluation_protocol import DEFAULT_BANDWIDTH_MHZ
 
 
 def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
                   total_steps=1000, a2g_blind=False,
                   outage_probability_threshold=0.5,
-                  qos_enforcement="hard"):
+                  qos_enforcement="hard", delta_t=0.5,
+                  bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ):
     payloads = load_fixed_payloads(level)
     with contextlib.redirect_stdout(io.StringIO()):
         order = (
@@ -29,13 +31,16 @@ def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
             )
             if order is None else order
         )
-        world = World(length=20, width=20, uav_num=1, dist_max=0.25, delta_t=0.5, t=total_steps,
+        world = World(length=20, width=20, uav_num=1,
+                      dist_max=0.5 * float(delta_t), delta_t=float(delta_t),
+                      t=int(total_steps),
                       data_sizes=payloads, outage_max_s=outage_max_s, ini_loc=[2.62, 2.65],
                       end_loc=[18.95, 11.12], users_name="results/datas/Users_6.txt",
                       BS_loc=np.array([[4.77,4.56,0.25],[14.89,4.89,0.25],[4.63,13.78,0.25],[13.48,14.89,0.25]]),
                       traverse_sequence=order,
                       outage_probability_threshold=outage_probability_threshold,
-                      qos_enforcement=qos_enforcement)
+                      qos_enforcement=qos_enforcement,
+                      bandwidth_mhz=bandwidth_mhz)
     state, t = world.reset()
     guide = MapGuide(world, use_a2g=not bool(a2g_blind))
     trace, visits = [], []

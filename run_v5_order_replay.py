@@ -19,6 +19,12 @@ from evaluate_policy import (
     load_actor,
     rollout,
 )
+from evaluation_protocol import (
+    DEFAULT_BANDWIDTH_MHZ,
+    DEFAULT_EVAL_DELTA_T_S,
+    DEFAULT_POLICY_INTERVAL_S,
+    action_repeat_count,
+)
 from map_guidance import MapGuide
 from mission_preflight import run_preflight
 from training_config import load_fixed_payloads
@@ -77,7 +83,16 @@ class ActorMapGuideController:
         return self.guide.action()
 
 
-def _context(level, order, run_dir):
+def _context(
+    level,
+    order,
+    run_dir,
+    *,
+    delta_t,
+    total_steps,
+    policy_interval_s,
+    bandwidth_mhz,
+):
     payloads = load_fixed_payloads(level)
     config = {
         "data_level": level,
@@ -89,7 +104,10 @@ def _context(level, order, run_dir):
         "outage_max_s": 6.0,
         "outage_probability_threshold": 0.5,
         "uav_h": 1.0,
-        "total_steps": 2000,
+        "total_steps": int(total_steps),
+        "delta_t_s": float(delta_t),
+        "policy_interval_s": float(policy_interval_s),
+        "bandwidth_mhz": float(bandwidth_mhz),
         "qos_constraint": "max_contiguous_outage",
         "algorithm": "td3_bc",
     }
@@ -105,29 +123,58 @@ def _context(level, order, run_dir):
         outage_max_s=6.0,
         outage_probability_threshold=0.5,
         a2g_blind=False,
-        total_steps=2000,
+        total_steps=int(total_steps),
         qos_enforcement="continue",
         length=20.0,
         width=20.0,
-        delta_t=0.5,
-        dist_max=0.25,
+        delta_t=float(delta_t),
+        dist_max=0.5 * float(delta_t),
+        source_delta_t=0.5,
+        policy_interval_s=float(policy_interval_s),
+        bandwidth_mhz=float(bandwidth_mhz),
+        data_rate_in_mb=True,
+        action_repeat=action_repeat_count(policy_interval_s, delta_t),
     )
 
 
 def _replay_task(task):
-    level, method_id, order, output_root, stall_steps = task
+    (
+        level,
+        method_id,
+        order,
+        output_root,
+        stall_steps,
+        delta_t,
+        total_steps,
+        policy_interval_s,
+        bandwidth_mhz,
+    ) = task
     checkpoint = ACTOR_BY_LEVEL[level]
     run_dir = Path(output_root) / method_id / level
     run_dir.mkdir(parents=True, exist_ok=True)
-    context = _context(level, order, run_dir)
-    actor = load_actor(checkpoint, context.state_dim, context.net_width, algorithm="td3_bc")
+    context = _context(
+        level,
+        order,
+        run_dir,
+        delta_t=delta_t,
+        total_steps=total_steps,
+        policy_interval_s=policy_interval_s,
+        bandwidth_mhz=bandwidth_mhz,
+    )
+    actor = load_actor(
+        checkpoint,
+        context.state_dim,
+        context.net_width,
+        algorithm="td3_bc",
+        max_distance=context.dist_max,
+    )
 
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)
     controller = ActorMapGuideController(
         world,
         actor,
-        stall_steps=stall_steps,
+        stall_steps=int(stall_steps) * context.action_repeat,
     )
     report, trace = rollout(context, world, controller)
     hybrid_report = report
@@ -136,12 +183,15 @@ def _replay_task(task):
         full_restart_fallback = True
         fallback = run_preflight(
             level,
+            output_dir=run_dir / "mapguide_fallback",
             order=context.order,
             outage_max_s=context.outage_max_s,
             total_steps=context.total_steps,
             a2g_blind=False,
             outage_probability_threshold=context.outage_probability_threshold,
             qos_enforcement=context.qos_enforcement,
+            delta_t=context.delta_t,
+            bandwidth_mhz=context.bandwidth_mhz,
         )
         fallback["task_time_s"] = float(fallback.pop("time_s"))
         fallback["outage_time_s"] = float(fallback.pop("outage_s"))
@@ -171,16 +221,23 @@ def _replay_task(task):
             "trajectory_actor_shared_across_orders": True,
             "evaluation_protocol": (
                 "existing CA-TD3 actor followed by MapGuide completion fallback "
-                "after equal stagnation threshold; 1000 s; QoS records but continues"
+                "after an equal physical-time stagnation threshold; the total "
+                "mission horizon is preserved while policy decisions, outage, "
+                "and upload effects are evaluated on the requested time grid"
             ),
             "control_mode": "CA-TD3 actor with MapGuide assisted completion",
-            "stall_threshold_steps": int(stall_steps),
+            "stall_threshold_policy_steps": int(stall_steps),
+            "stall_threshold_slots": int(stall_steps) * context.action_repeat,
             "takeover_step": controller.takeover_step,
             "takeover_time_s": (
-                controller.takeover_step * 0.5
+                controller.takeover_step * context.delta_t
                 if controller.takeover_step is not None
                 else None
             ),
+            "evaluation_delta_t_s": context.delta_t,
+            "policy_interval_s": context.policy_interval_s,
+            "action_repeat_slots": context.action_repeat,
+            "bandwidth_mhz": context.bandwidth_mhz,
             "actor_controlled_steps": int(controller.actor_steps),
             "mapguide_controlled_steps": int(controller.guide_steps),
             "final_trajectory_actor_steps": (
@@ -192,6 +249,11 @@ def _replay_task(task):
                 else int(controller.guide_steps)
             ),
             "full_restart_fallback": full_restart_fallback,
+            "mapguide_fallback_trace": (
+                str(run_dir / "mapguide_fallback" / level / "preflight_trace.npz")
+                if full_restart_fallback
+                else None
+            ),
         }
     )
     if full_restart_fallback:
@@ -232,11 +294,35 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--stall-steps", type=int, default=100)
     parser.add_argument(
+        "--delta-t",
+        type=float,
+        default=DEFAULT_EVAL_DELTA_T_S,
+    )
+    parser.add_argument(
+        "--total-steps",
+        type=int,
+        default=2000,
+        help="Integration-slot horizon before delta-t conversion",
+    )
+    parser.add_argument(
+        "--policy-interval",
+        type=float,
+        default=DEFAULT_POLICY_INTERVAL_S,
+    )
+    parser.add_argument(
+        "--bandwidth-mhz",
+        type=float,
+        default=DEFAULT_BANDWIDTH_MHZ,
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=ROOT / "journal_results" / "v5-mac" / "E2",
     )
     args = parser.parse_args()
+    total_steps = int(
+        round(int(args.total_steps) * 0.5 / float(args.delta_t))
+    )
     sequence_data = json.loads(SEQUENCE_RESULTS.read_text(encoding="utf-8"))
     lookup = {
         (record["level"], record["method_id"]): record
@@ -253,6 +339,10 @@ def main():
                     record["inspection_order"],
                     args.output.resolve(),
                     args.stall_steps,
+                    float(args.delta_t),
+                    total_steps,
+                    float(args.policy_interval),
+                    float(args.bandwidth_mhz),
                 )
             )
     if int(args.workers) <= 1:

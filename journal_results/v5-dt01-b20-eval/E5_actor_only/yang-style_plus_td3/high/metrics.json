@@ -1,0 +1,107 @@
+{
+  "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E5/yang_td3/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "algorithm": "td3_bc",
+  "policy_mode": "deterministic actor only (no MapGuide, no exploration noise)",
+  "qos_constraint": "max_contiguous_outage",
+  "outage_probability_threshold": 0.5,
+  "qos_enforcement": "continue",
+  "success": false,
+  "mission_complete": false,
+  "qos_feasible": false,
+  "constraint_satisfied": false,
+  "outage_budget_exceeded": true,
+  "termination_reason": "qos_violation",
+  "visited_inspection_points": 3,
+  "expected_inspection_points": 6,
+  "uploaded_mb": 790.0,
+  "expected_upload_mb": 1500.0,
+  "task_time_s": 1000.0,
+  "trajectory_steps": 10000,
+  "mission_horizon_s": 1000.0,
+  "evaluation_delta_t_s": 0.1,
+  "policy_interval_s": 0.5,
+  "action_repeat_slots": 5,
+  "bandwidth_mhz": 20.0,
+  "data_rate_unit": "MB/s",
+  "flight_distance_m": 23600.86139324767,
+  "average_speed_mps": 23.60086139324767,
+  "outage_time_s": 16.599999999999966,
+  "total_outage_time_s": 299.9999999999997,
+  "current_contiguous_outage_s": 0.0,
+  "outage_limit_s": 6.0,
+  "outage_fraction": 0.016599999999999965,
+  "total_outage_fraction": 0.2999999999999997,
+  "transmission_delay_s": 92.0,
+  "boundary_violations": 0,
+  "stall_steps": 155,
+  "max_stall_run": 80,
+  "mean_a2g_snr_db": 12.901558029230983,
+  "min_a2g_snr_db": -7.431649335865059,
+  "mean_g2a_outage_probability": 0.306974602539746,
+  "total_return": -28.29167107841488,
+  "reward_terms": {
+    "time": -9.999999999999897,
+    "delay": -0.9200000000000007,
+    "progress": 0.8283289215850698,
+    "boundary": 0.0,
+    "upload": 0.3,
+    "arrival": 1.5,
+    "completion": 0.0,
+    "incomplete_upload": 0.0,
+    "timeout": -10.0,
+    "qos": -10.0
+  },
+  "reward_accounting_error": 4.973799150320701e-14,
+  "inspection_order": [
+    2,
+    3,
+    5,
+    6,
+    1,
+    4
+  ],
+  "payloads_mb": [
+    210.0,
+    290.0,
+    290.0,
+    290.0,
+    210.0,
+    210.0
+  ],
+  "visits": [
+    {
+      "node": 2,
+      "time_s": 31.0,
+      "outage_s": 13.799999999999967,
+      "max_contiguous_outage_s": 3.600000000000002,
+      "uploaded_total_mb": 0.0
+    },
+    {
+      "node": 3,
+      "time_s": 74.9,
+      "outage_s": 21.600000000000037,
+      "max_contiguous_outage_s": 3.600000000000002,
+      "uploaded_total_mb": 289.9999999999998
+    },
+    {
+      "node": 5,
+      "time_s": 105.7,
+      "outage_s": 24.100000000000072,
+      "max_contiguous_outage_s": 3.600000000000002,
+      "uploaded_total_mb": 579.9999999999999
+    }
+  ],
+  "map_hashes": {
+    "Radio_datas.npz": "f41cec267f323822022307e2935fe702eba84e7a3dbbbcc08ae002b16aa0f437",
+    "Radio_datas_A2G.npz": "c68e1514b5742348f1349c6981a702b138042ff79a5021d5a586ccf3f2559956"
+  },
+  "method": "Yang-style+TD3",
+  "level": "High",
+  "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E5/yang_td3/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "source_e5_record": {
+    "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-mac/E5/yang_td3/baseline/high/td3_bc",
+    "previous_objective_s": null,
+    "previous_contiguous_outage_s": 3.5
+  },
+  "metric_scope": "retrained actor evaluated under the unchanged physical horizon; 0.1 s integration and outage classification, 0.5 s held policy command, 20 MHz bandwidth, MB/s payload rate"
+}

@@ -9,6 +9,7 @@ import math
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
+from evaluation_protocol import data_rate_mb_s
 
 
 class MapGuide:
@@ -18,7 +19,16 @@ class MapGuide:
         self.shape = world.radio_maps.a2g_snr.shape
         yy, xx = np.indices(self.shape)
         self.xy = np.column_stack((xx.ravel(), yy.ravel())) / 10.0
-        self.rate = np.log2(1 + 10 ** (world.radio_maps.a2g_snr.ravel() / 10)) * world.BandWidth
+        if getattr(world, "data_rate_in_mb", True):
+            self.rate = np.asarray([
+                data_rate_mb_s(snr_db, world.BandWidth)
+                for snr_db in world.radio_maps.a2g_snr.ravel()
+            ])
+        else:
+            self.rate = (
+                np.log2(1 + 10 ** (world.radio_maps.a2g_snr.ravel() / 10))
+                * world.BandWidth
+            )
         threshold = getattr(world, "outage_probability_threshold", 0.5)
         self.outage = (
             world.radio_maps.g2a_outage.ravel()

@@ -7,6 +7,7 @@ import copy
 from fixed_radio_maps import FixedRadioMaps
 from numpy import linalg as LA
 from rural_world import Rural_world
+from evaluation_protocol import DEFAULT_BANDWIDTH_MHZ, data_rate_mb_s
 
 
 class World(object):
@@ -35,7 +36,9 @@ class World(object):
                  ,BS_loc=[],
                  traverse_sequence=[], variant="baseline", a2g_blind=False,
                  objective_w1=0.5, objective_w2=0.5, state_outage_max_s=None,
-                 outage_probability_threshold=0.5, qos_enforcement="hard"):
+                 outage_probability_threshold=0.5, qos_enforcement="hard",
+                 bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
+                 data_rate_in_mb=True):
         if variant not in self.VARIANTS:
             raise ValueError(f"unknown variant {variant!r}; expected one of {self.VARIANTS}")
         if qos_enforcement not in self.QOS_ENFORCEMENT_MODES:
@@ -111,7 +114,11 @@ class World(object):
         self.current_payload = 0.0
         self.data_rate = 0
         self.last_uploaded_data = 0.0
-        self.BandWidth = 1
+        self.BandWidth = float(bandwidth_mhz)
+        if self.BandWidth <= 0.0:
+            raise ValueError("bandwidth_mhz must be positive")
+        self.data_rate_in_mb = bool(data_rate_in_mb)
+        self.data_rate_divisor = 8.0 if self.data_rate_in_mb else 1.0
         self.radio_maps = FixedRadioMaps('results/datas')
         self.a2g_snr_min = float(self.radio_maps.a2g_snr.min())
         self.a2g_snr_max = float(self.radio_maps.a2g_snr.max())
@@ -378,7 +385,11 @@ class World(object):
             )
         else:
             self.current_contiguous_outage_s = 0.0
-        self.data_rate = self.BandWidth * np.log2(1 + 10**(MaxSINR_A2G/10.0))
+        self.data_rate = (
+            data_rate_mb_s(MaxSINR_A2G, self.BandWidth)
+            if self.data_rate_in_mb
+            else self.BandWidth * np.log2(1 + 10 ** (MaxSINR_A2G / 10.0))
+        )
         self.last_uploaded_data = 0.0
         
         # Upload during this slot; tau counts every slot that starts with pending data.

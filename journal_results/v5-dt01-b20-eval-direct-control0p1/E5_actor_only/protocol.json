@@ -1,0 +1,14 @@
+{
+  "delta_t_s": 0.1,
+  "policy_interval_s": 0.1,
+  "bandwidth_mhz": 20.0,
+  "data_rate_unit": "MB/s",
+  "time_horizon_rule": "source total_steps multiplied by 0.5/delta_t",
+  "policy_rule": "one held actor command per 0.5 s",
+  "source": "/Users/ganruijie.1/grj/P3/figs/v5/source_data/e5_all_level_trajectories_v5.json",
+  "tasks": 18,
+  "excluded": [
+    "Communication-oriented TSP+CA-TD3",
+    "MCO-A* adaptation"
+  ]
+}

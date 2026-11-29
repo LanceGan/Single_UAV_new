@@ -1,0 +1,145 @@
+{
+  "level": "high",
+  "qos_constraint": "max_contiguous_outage",
+  "outage_probability_threshold": 0.5,
+  "qos_enforcement": "continue",
+  "success": true,
+  "mission_complete": true,
+  "qos_feasible": true,
+  "constraint_satisfied": true,
+  "outage_budget_exceeded": false,
+  "order": [
+    1,
+    6,
+    5,
+    2,
+    3,
+    4
+  ],
+  "payloads_mb": [
+    210.0,
+    290.0,
+    290.0,
+    290.0,
+    210.0,
+    210.0
+  ],
+  "transmission_delay_s": 95.60000000000001,
+  "uploaded_mb": 1500.0,
+  "expected_upload_mb": 1500.0,
+  "return": 5.134078225866459,
+  "reward_terms": {
+    "time": -1.658999999999928,
+    "delay": -0.9560000000000007,
+    "progress": 1.6490782258664918,
+    "boundary": 0.0,
+    "upload": 0.5999999999999941,
+    "arrival": 3.5,
+    "completion": 2.0,
+    "incomplete_upload": 0.0,
+    "timeout": 0.0,
+    "qos": 0.0
+  },
+  "visits": [
+    {
+      "node": 1,
+      "time_s": 14.0,
+      "outage_s": 0.7999999999999999,
+      "total_outage_s": 1.0999999999999999,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 6,
+      "time_s": 34.6,
+      "outage_s": 2.2000000000000006,
+      "total_outage_s": 3.900000000000002,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 5,
+      "time_s": 60.2,
+      "outage_s": 2.2000000000000006,
+      "total_outage_s": 6.999999999999991,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 2,
+      "time_s": 83.4,
+      "outage_s": 2.2000000000000006,
+      "total_outage_s": 8.599999999999985,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 3,
+      "time_s": 117.10000000000001,
+      "outage_s": 2.2000000000000006,
+      "total_outage_s": 10.399999999999979,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 4,
+      "time_s": 140.20000000000002,
+      "outage_s": 2.2000000000000006,
+      "total_outage_s": 10.699999999999978,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": "end",
+      "time_s": 165.9,
+      "outage_s": 2.2000000000000006,
+      "total_outage_s": 10.999999999999977,
+      "pending_before_collection": 0.0
+    }
+  ],
+  "reward_accounting_error": 9.85878045867139e-14,
+  "max_pending_data_at_visit": 0.0,
+  "map_hashes": {
+    "Radio_datas.npz": "f41cec267f323822022307e2935fe702eba84e7a3dbbbcc08ae002b16aa0f437",
+    "Radio_datas_A2G.npz": "c68e1514b5742348f1349c6981a702b138042ff79a5021d5a586ccf3f2559956"
+  },
+  "method": "map-aware reference guidance (no learned policy)",
+  "task_time_s": 165.9,
+  "outage_time_s": 2.2000000000000006,
+  "total_outage_time_s": 10.999999999999977,
+  "visited_inspection_points": 6,
+  "expected_inspection_points": 6,
+  "objective_s": 261.5,
+  "termination_reason": "success",
+  "method_id": "eeap_pso",
+  "inspection_order": [
+    1,
+    6,
+    5,
+    2,
+    3,
+    4
+  ],
+  "shared_actor": "sync_bundles/v4_eval_best_actors/high_qos6_actor.pth",
+  "trajectory_actor_shared_across_orders": true,
+  "evaluation_protocol": "existing CA-TD3 actor followed by MapGuide completion fallback after an equal physical-time stagnation threshold; the total mission horizon is preserved while policy decisions, outage, and upload effects are evaluated on the requested time grid",
+  "control_mode": "CA-TD3 actor with MapGuide assisted completion",
+  "stall_threshold_policy_steps": 500,
+  "stall_threshold_slots": 500,
+  "takeover_step": 1250,
+  "takeover_time_s": 125.0,
+  "evaluation_delta_t_s": 0.1,
+  "policy_interval_s": 0.1,
+  "action_repeat_slots": 1,
+  "bandwidth_mhz": 20.0,
+  "actor_controlled_steps": 1250,
+  "mapguide_controlled_steps": 8750,
+  "final_trajectory_actor_steps": 0,
+  "final_trajectory_mapguide_steps": 0,
+  "full_restart_fallback": true,
+  "mapguide_fallback_trace": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-dt01-b20-eval-direct-control0p1/E2_closed_loop/eeap_pso/high/mapguide_fallback/high/preflight_trace.npz",
+  "failed_hybrid_attempt": {
+    "mission_complete": false,
+    "qos_feasible": false,
+    "termination_reason": "qos_violation",
+    "task_time_s": 1000.0,
+    "transmission_delay_s": 66.10000000000001,
+    "outage_time_s": 30.800000000000168,
+    "visited_inspection_points": 3,
+    "uploaded_mb": 630.0
+  }
+}

@@ -16,6 +16,8 @@ from typing import Mapping, Sequence
 
 import numpy as np
 
+from evaluation_protocol import DEFAULT_BANDWIDTH_MHZ, data_rate_mb_s
+
 
 EPSILON = 1e-9
 
@@ -157,8 +159,11 @@ def arrival_disk_heuristic(
     return remaining_m / speed_m_s
 
 
-def _data_rate_mb_s(snr_db: float, bandwidth_mhz: float = 1.0) -> float:
-    return bandwidth_mhz * math.log2(1.0 + 10.0 ** (float(snr_db) / 10.0))
+def _data_rate_mb_s(
+    snr_db: float,
+    bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ,
+) -> float:
+    return data_rate_mb_s(snr_db, bandwidth_mhz)
 
 
 def transition_slot(
@@ -171,6 +176,7 @@ def transition_slot(
     snr_db_by_node: np.ndarray,
     outage_by_node: np.ndarray,
     delta_t: float = 0.5,
+    bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ,
     arrival_radius: float = 0.5,
     qos_slots: int = 200,
     horizon_slots: int = 1000,
@@ -199,7 +205,13 @@ def transition_slot(
     remaining = max(0.0, float(state.remaining_mb))
     uploaded = 0.0
     if pending:
-        uploaded = min(remaining, _data_rate_mb_s(snr_db_by_node[destination]) * delta_t)
+        uploaded = min(
+            remaining,
+            _data_rate_mb_s(
+                snr_db_by_node[destination],
+                bandwidth_mhz,
+            ) * delta_t,
+        )
         remaining = max(0.0, remaining - uploaded)
         if remaining <= EPSILON:
             remaining = 0.0
@@ -295,6 +307,7 @@ class AStarPlanner:
         outage_by_node: np.ndarray,
         bucket_mb: float = 1.0,
         delta_t: float = 0.5,
+        bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ,
         arrival_radius: float = 0.5,
         qos_slots: int = 200,
         horizon_slots: int = 1000,
@@ -316,6 +329,7 @@ class AStarPlanner:
         self.outage_by_node = np.asarray(outage_by_node)
         self.bucket_mb = float(bucket_mb)
         self.delta_t = float(delta_t)
+        self.bandwidth_mhz = float(bandwidth_mhz)
         self.arrival_radius = float(arrival_radius)
         self.qos_slots = int(qos_slots)
         self.horizon_slots = int(horizon_slots)
@@ -332,7 +346,12 @@ class AStarPlanner:
             raise ValueError("radio arrays must align with graph positions")
         # Upload depends only on the destination node, so the best node bounds every slot.
         self.max_upload_mb_per_slot = max(
-            _data_rate_mb_s(float(np.max(self.snr_db_by_node))) * self.delta_t, EPSILON)
+            _data_rate_mb_s(
+                float(np.max(self.snr_db_by_node)),
+                self.bandwidth_mhz,
+            ) * self.delta_t,
+            EPSILON,
+        )
         # Each later leg starts inside the previous arrival disk and ends inside the next one.
         self._goal_leg = len(self.targets)
         self._later_leg_flight_slots = [
@@ -475,6 +494,7 @@ class AStarPlanner:
                     snr_db_by_node=self.snr_db_by_node,
                     outage_by_node=self.outage_by_node,
                     delta_t=self.delta_t,
+                    bandwidth_mhz=self.bandwidth_mhz,
                     arrival_radius=self.arrival_radius,
                     qos_slots=self.qos_slots,
                     horizon_slots=self.horizon_slots,

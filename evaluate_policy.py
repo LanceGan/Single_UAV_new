@@ -17,6 +17,14 @@ import numpy as np
 import torch
 
 from World import World
+from evaluation_protocol import (
+    DEFAULT_BANDWIDTH_MHZ,
+    DEFAULT_EVAL_DELTA_T_S,
+    DEFAULT_POLICY_INTERVAL_S,
+    TRAINING_CONTROL_INTERVAL_S,
+    action_repeat_count,
+    equivalent_step_count,
+)
 from training_config import ALGORITHMS
 from td3_actor import Actor
 
@@ -63,6 +71,14 @@ class RunContext:
     width: float = 20.0
     delta_t: float = 0.5
     dist_max: float = 0.25
+    source_delta_t: float = TRAINING_CONTROL_INTERVAL_S
+    policy_interval_s: float = DEFAULT_POLICY_INTERVAL_S
+    bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ
+    data_rate_in_mb: bool = True
+
+    @property
+    def action_repeat(self):
+        return action_repeat_count(self.policy_interval_s, self.delta_t)
 
 
 def method_display_name(algorithm):
@@ -78,7 +94,14 @@ def _map_hashes():
     }
 
 
-def load_run_context(run_dir):
+def load_run_context(
+    run_dir,
+    *,
+    delta_t=None,
+    total_steps=None,
+    policy_interval_s=None,
+    bandwidth_mhz=None,
+):
     run_dir = Path(run_dir).resolve()
     config_path = run_dir / "run_config.json"
     if not config_path.is_file():
@@ -92,9 +115,38 @@ def load_run_context(run_dir):
     if config["variant"] not in World.VARIANTS:
         raise ValueError(f"unsupported variant: {config['variant']!r}")
     a2g_blind = bool(config.get("a2g_blind", False))
-    total_steps = int(config.get("total_steps", 1000))
-    if total_steps <= 0:
+    source_total_steps = int(config.get("total_steps", 1000))
+    if source_total_steps <= 0:
         raise ValueError("run_config.json total_steps must be positive")
+    source_delta_t = float(
+        config.get("delta_t_s", TRAINING_CONTROL_INTERVAL_S)
+    )
+    target_delta_t = (
+        source_delta_t if delta_t is None else float(delta_t)
+    )
+    target_total_steps = (
+        equivalent_step_count(
+            source_total_steps,
+            source_delta_t_s=source_delta_t,
+            target_delta_t_s=target_delta_t,
+        )
+        if total_steps is None
+        else int(total_steps)
+    )
+    if target_total_steps <= 0:
+        raise ValueError("total_steps must be positive")
+    target_policy_interval = float(
+        source_delta_t if policy_interval_s is None else policy_interval_s
+    )
+    action_repeat_count(target_policy_interval, target_delta_t)
+    source_bandwidth_mhz = float(config.get("bandwidth_mhz", 1.0))
+    target_bandwidth_mhz = (
+        source_bandwidth_mhz if bandwidth_mhz is None else float(bandwidth_mhz)
+    )
+    if target_bandwidth_mhz <= 0.0:
+        raise ValueError("bandwidth_mhz must be positive")
+    source_dist_max = float(config.get("dist_max", 0.25))
+    target_dist_max = source_dist_max * target_delta_t / source_delta_t
     qos_enforcement = str(config.get("qos_enforcement", "hard"))
     if qos_enforcement not in World.QOS_ENFORCEMENT_MODES:
         raise ValueError(
@@ -139,8 +191,14 @@ def load_run_context(run_dir):
         outage_max_s=float(config["outage_max_s"]),
         outage_probability_threshold=outage_probability_threshold,
         a2g_blind=a2g_blind,
-        total_steps=total_steps,
+        total_steps=target_total_steps,
         qos_enforcement=qos_enforcement,
+        delta_t=target_delta_t,
+        dist_max=target_dist_max,
+        source_delta_t=source_delta_t,
+        policy_interval_s=target_policy_interval,
+        bandwidth_mhz=target_bandwidth_mhz,
+        data_rate_in_mb=bandwidth_mhz is not None or "bandwidth_mhz" in config,
     )
 
 
@@ -177,11 +235,19 @@ def selection_key(report, w1=0.5, w2=0.5):
     return (2, 0.0, -progress[0], -progress[1])
 
 
-def load_actor(checkpoint, state_dim, net_width, algorithm="td3"):
+def load_actor(
+    checkpoint,
+    state_dim,
+    net_width,
+    algorithm="td3",
+    max_distance=0.25,
+):
     checkpoint = Path(checkpoint)
     if not checkpoint.is_file():
         raise FileNotFoundError(f"checkpoint not found: {checkpoint}")
-    max_action = torch.tensor([math.pi, 0.25], dtype=torch.float32)
+    max_action = torch.tensor(
+        [math.pi, float(max_distance)], dtype=torch.float32
+    )
     if algorithm == "sac":
         from SAC import SACDeploymentActor, SACActor
 
@@ -251,6 +317,8 @@ def _build_world(context):
         a2g_blind=context.a2g_blind,
         outage_probability_threshold=context.outage_probability_threshold,
         qos_enforcement=context.qos_enforcement,
+        bandwidth_mhz=context.bandwidth_mhz,
+        data_rate_in_mb=context.data_rate_in_mb,
     )
 
 
@@ -260,6 +328,7 @@ def evaluate_checkpoint(context, checkpoint):
         context.state_dim,
         context.net_width,
         algorithm=context.algorithm,
+        max_distance=context.dist_max,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)
@@ -273,8 +342,13 @@ def evaluate_checkpoint(context, checkpoint):
     return report, trace
 
 
-def rollout(context, world, act):
+def rollout(context, world, act, action_repeat=None):
     """Run one deterministic episode; ``act`` maps a state to a raw action."""
+    action_repeat = (
+        context.action_repeat if action_repeat is None else int(action_repeat)
+    )
+    if action_repeat <= 0:
+        raise ValueError("action_repeat must be positive")
     with contextlib.redirect_stdout(io.StringIO()):
         state, step = world.reset()
     positions = [[world.UAVs[0].x, world.UAVs[0].y]]
@@ -293,9 +367,44 @@ def rollout(context, world, act):
     flight_distance_m = 0.0
     done = False
     terminal = False
+    held_absolute_heading = None
+    held_distance = None
 
     while not done:
-        action = np.clip(np.asarray(act(state), dtype=float), [-math.pi, 0.0], [math.pi, context.dist_max])
+        if action_repeat == 1:
+            action = np.clip(
+                np.asarray(act(state), dtype=float),
+                [-math.pi, 0.0],
+                [math.pi, context.dist_max],
+            )
+        elif held_absolute_heading is None or step % action_repeat == 0:
+            policy_action = np.clip(
+                np.asarray(act(state), dtype=float),
+                [-math.pi, 0.0],
+                [math.pi, context.dist_max],
+            )
+            absolute = world.action_to_absolute(policy_action)
+            held_absolute_heading = float(absolute[0])
+            held_distance = float(policy_action[1])
+            action = world.absolute_to_action(np.array(
+                [held_absolute_heading, held_distance],
+                dtype=float,
+            ))
+            action = np.clip(
+                action,
+                [-math.pi, 0.0],
+                [math.pi, context.dist_max],
+            )
+        else:
+            action = world.absolute_to_action(np.array(
+                [held_absolute_heading, held_distance],
+                dtype=float,
+            ))
+            action = np.clip(
+                action,
+                [-math.pi, 0.0],
+                [math.pi, context.dist_max],
+            )
         previous_position = np.array([world.UAVs[0].x, world.UAVs[0].y])
         previous_visit = world.Traverse_order
         with contextlib.redirect_stdout(io.StringIO()):
@@ -377,6 +486,12 @@ def rollout(context, world, act):
         "expected_upload_mb": float(context.payloads_mb.sum()),
         "task_time_s": time_s,
         "trajectory_steps": int(step),
+        "mission_horizon_s": context.total_steps * context.delta_t,
+        "evaluation_delta_t_s": context.delta_t,
+        "policy_interval_s": context.policy_interval_s,
+        "action_repeat_slots": action_repeat,
+        "bandwidth_mhz": context.bandwidth_mhz,
+        "data_rate_unit": "MB/s",
         "flight_distance_m": flight_distance_m,
         "average_speed_mps": flight_distance_m / time_s if time_s else 0.0,
         "outage_time_s": float(world.max_contiguous_outage_s),
@@ -490,9 +605,38 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run_dir", default="journal_results/formal-v2/low/td3")
     parser.add_argument("--output_dir", default=None)
+    parser.add_argument(
+        "--delta-t",
+        type=float,
+        default=DEFAULT_EVAL_DELTA_T_S,
+        help="Physical integration and outage-classification slot duration",
+    )
+    parser.add_argument(
+        "--policy-interval",
+        type=float,
+        default=DEFAULT_POLICY_INTERVAL_S,
+        help="How long one held actor command spans; must be a multiple of delta-t",
+    )
+    parser.add_argument(
+        "--total-steps",
+        type=int,
+        default=None,
+        help="Override integration-slot horizon; default preserves the recorded mission duration",
+    )
+    parser.add_argument(
+        "--bandwidth-mhz",
+        type=float,
+        default=DEFAULT_BANDWIDTH_MHZ,
+    )
     args = parser.parse_args()
 
-    context = load_run_context(args.run_dir)
+    context = load_run_context(
+        args.run_dir,
+        delta_t=args.delta_t,
+        total_steps=args.total_steps,
+        policy_interval_s=args.policy_interval,
+        bandwidth_mhz=args.bandwidth_mhz,
+    )
     output_dir = Path(args.output_dir).resolve() if args.output_dir else context.run_dir / "evaluation"
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoints = {label: path for label, path in

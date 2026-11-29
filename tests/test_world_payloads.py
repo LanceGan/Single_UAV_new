@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from World import World
+from evaluation_protocol import BYTES_PER_MEGABYTE
 
 
 def test_world_uses_per_inspection_payload_vector():
@@ -62,7 +63,11 @@ def test_upload_uses_data_rate_times_slot_duration(monkeypatch):
     world.distance = 0.1
     world.step_inside(np.array([0.0, 0.0]), np.zeros(5), t)
 
-    rate = world.BandWidth * np.log2(1 + 10 ** (10.0 / 10.0))
+    rate = (
+        world.BandWidth
+        * np.log2(1 + 10 ** (10.0 / 10.0))
+        / BYTES_PER_MEGABYTE
+    )
     assert world.data_size == pytest.approx(51.0 - rate * world.delta_T)
 
 
@@ -78,6 +83,34 @@ def test_world_terminates_when_g2a_outage_budget_is_exceeded(monkeypatch):
     assert not done and not terminal and world.out_time == 0.5
     _, _, done, _, terminal = world.step_inside(np.array([0.0, 0.0]), np.zeros(5), t)
     assert done and not terminal and world.out_time == 1.0
+
+
+def test_dt01_contiguous_outage_resolution_is_one_tenth_second(monkeypatch):
+    world = World(
+        length=20,
+        width=20,
+        uav_num=1,
+        dist_max=0.05,
+        delta_t=0.1,
+        t=100,
+        outage_max_s=0.25,
+        ini_loc=[2.62, 2.65],
+        end_loc=[18.95, 11.12],
+        users_name="results/datas/Users_6.txt",
+        BS_loc=np.zeros((4, 3)),
+        traverse_sequence=[1, 2, 3, 4, 5, 6],
+    )
+    monkeypatch.setattr(world, "get_date_rate_A2G", lambda _location: 10.0)
+    monkeypatch.setattr(world, "get_g2a_outage_probability", lambda _location: 1.0)
+    state, step = world.reset()
+
+    state, _, _, step, _ = world.step_inside(np.zeros(2), state, step)
+    assert world.current_contiguous_outage_s == pytest.approx(0.1)
+    state, _, _, step, _ = world.step_inside(np.zeros(2), state, step)
+    assert world.current_contiguous_outage_s == pytest.approx(0.2)
+    state, _, done, _, terminal = world.step_inside(np.zeros(2), state, step)
+    assert done and not terminal
+    assert world.current_contiguous_outage_s == pytest.approx(0.3)
 
 
 def test_continue_mode_records_qos_violation_without_ending_mission(monkeypatch):

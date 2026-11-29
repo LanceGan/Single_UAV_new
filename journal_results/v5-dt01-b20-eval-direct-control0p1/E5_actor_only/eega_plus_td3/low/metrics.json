@@ -1,0 +1,135 @@
+{
+  "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/eega/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "algorithm": "td3_bc",
+  "policy_mode": "deterministic actor only (no MapGuide, no exploration noise)",
+  "qos_constraint": "max_contiguous_outage",
+  "outage_probability_threshold": 0.5,
+  "qos_enforcement": "continue",
+  "success": true,
+  "mission_complete": true,
+  "qos_feasible": true,
+  "constraint_satisfied": true,
+  "outage_budget_exceeded": false,
+  "termination_reason": "success",
+  "visited_inspection_points": 6,
+  "expected_inspection_points": 6,
+  "uploaded_mb": 450.0,
+  "expected_upload_mb": 450.0,
+  "task_time_s": 168.10000000000002,
+  "trajectory_steps": 1681,
+  "mission_horizon_s": 500.0,
+  "evaluation_delta_t_s": 0.1,
+  "policy_interval_s": 0.1,
+  "action_repeat_slots": 1,
+  "bandwidth_mhz": 20.0,
+  "data_rate_unit": "MB/s",
+  "flight_distance_m": 5690.883414680136,
+  "average_speed_mps": 33.85415475716916,
+  "outage_time_s": 3.900000000000002,
+  "total_outage_time_s": 25.800000000000097,
+  "current_contiguous_outage_s": 0.0,
+  "outage_limit_s": 6.0,
+  "outage_fraction": 0.023200475907198106,
+  "total_outage_fraction": 0.15348007138608027,
+  "transmission_delay_s": 45.7,
+  "boundary_violations": 0,
+  "stall_steps": 4,
+  "max_stall_run": 3,
+  "mean_a2g_snr_db": 11.083487540702523,
+  "min_a2g_snr_db": -7.431649335865059,
+  "mean_g2a_outage_probability": 0.2892633769322236,
+  "total_return": 5.805710580587858,
+  "reward_terms": {
+    "time": -1.6809999999999257,
+    "delay": -0.45700000000000035,
+    "progress": 1.8437105805878593,
+    "boundary": 0.0,
+    "upload": 0.5999999999999986,
+    "arrival": 3.5,
+    "completion": 2.0,
+    "incomplete_upload": 0.0,
+    "timeout": 0.0,
+    "qos": 0.0
+  },
+  "reward_accounting_error": 7.37188088351104e-14,
+  "inspection_order": [
+    1,
+    6,
+    5,
+    3,
+    2,
+    4
+  ],
+  "payloads_mb": [
+    90.0,
+    90.0,
+    60.0,
+    60.0,
+    90.0,
+    60.0
+  ],
+  "visits": [
+    {
+      "node": 1,
+      "time_s": 15.9,
+      "outage_s": 1.9000000000000006,
+      "max_contiguous_outage_s": 1.0999999999999999,
+      "uploaded_total_mb": 0.0
+    },
+    {
+      "node": 6,
+      "time_s": 42.7,
+      "outage_s": 5.799999999999995,
+      "max_contiguous_outage_s": 2.800000000000001,
+      "uploaded_total_mb": 89.99999999999999
+    },
+    {
+      "node": 5,
+      "time_s": 62.5,
+      "outage_s": 10.799999999999978,
+      "max_contiguous_outage_s": 2.800000000000001,
+      "uploaded_total_mb": 149.99999999999991
+    },
+    {
+      "node": 3,
+      "time_s": 81.10000000000001,
+      "outage_s": 12.79999999999997,
+      "max_contiguous_outage_s": 2.800000000000001,
+      "uploaded_total_mb": 239.9999999999998
+    },
+    {
+      "node": 2,
+      "time_s": 109.0,
+      "outage_s": 21.300000000000033,
+      "max_contiguous_outage_s": 3.900000000000002,
+      "uploaded_total_mb": 300.0000000000003
+    },
+    {
+      "node": 4,
+      "time_s": 146.3,
+      "outage_s": 24.900000000000084,
+      "max_contiguous_outage_s": 3.900000000000002,
+      "uploaded_total_mb": 389.9999999999996
+    },
+    {
+      "node": "end",
+      "time_s": 168.10000000000002,
+      "outage_s": 25.800000000000097,
+      "max_contiguous_outage_s": 3.900000000000002,
+      "uploaded_total_mb": 449.99999999999966
+    }
+  ],
+  "map_hashes": {
+    "Radio_datas.npz": "f41cec267f323822022307e2935fe702eba84e7a3dbbbcc08ae002b16aa0f437",
+    "Radio_datas_A2G.npz": "c68e1514b5742348f1349c6981a702b138042ff79a5021d5a586ccf3f2559956"
+  },
+  "method": "EEGA+TD3",
+  "level": "Low",
+  "actor": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/eega/A/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "source_e5_record": {
+    "source": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v4-baselines/eega/A/low/td3_bc",
+    "previous_objective_s": 278.5,
+    "previous_contiguous_outage_s": 3.0
+  },
+  "metric_scope": "retrained actor evaluated under the unchanged physical horizon; 0.1 s integration and outage classification, 0.5 s held policy command, 20 MHz bandwidth, MB/s payload rate"
+}

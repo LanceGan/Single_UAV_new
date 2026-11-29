@@ -19,6 +19,7 @@ import time
 import numpy as np
 
 from astar_planner import EPSILON, SpatialGraph, _data_rate_mb_s
+from evaluation_protocol import DEFAULT_BANDWIDTH_MHZ
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,7 @@ def joint_transition(
     snr_db_by_node: np.ndarray,
     outage_by_node: np.ndarray,
     delta_t: float = 0.5,
+    bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ,
     arrival_radius: float = 0.5,
     qos_slots: int = 12,
     horizon_slots: int = 1000,
@@ -134,7 +136,10 @@ def joint_transition(
     if pending:
         uploaded = min(
             remaining,
-            _data_rate_mb_s(float(snr_db_by_node[destination])) * delta_t,
+            _data_rate_mb_s(
+                float(snr_db_by_node[destination]),
+                bandwidth_mhz,
+            ) * delta_t,
         )
         remaining = max(0.0, remaining - uploaded)
         if remaining <= EPSILON:
@@ -205,6 +210,7 @@ class JointAStarPlanner:
         snr_db_by_node: np.ndarray,
         outage_by_node: np.ndarray,
         delta_t: float = 0.5,
+        bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ,
         arrival_radius: float = 0.5,
         qos_slots: int = 12,
         horizon_slots: int = 1000,
@@ -223,6 +229,7 @@ class JointAStarPlanner:
         self.snr_db_by_node = np.asarray(snr_db_by_node, dtype=float)
         self.outage_by_node = np.asarray(outage_by_node)
         self.delta_t = float(delta_t)
+        self.bandwidth_mhz = float(bandwidth_mhz)
         self.arrival_radius = float(arrival_radius)
         self.qos_slots = int(qos_slots)
         self.horizon_slots = int(horizon_slots)
@@ -242,7 +249,10 @@ class JointAStarPlanner:
             raise ValueError("outage samples must align with graph positions")
         self.full_mask = (1 << len(self.inspection_points)) - 1
         self.max_upload_mb_per_slot = max(
-            _data_rate_mb_s(float(np.max(self.snr_db_by_node))) * self.delta_t,
+            _data_rate_mb_s(
+                float(np.max(self.snr_db_by_node)),
+                self.bandwidth_mhz,
+            ) * self.delta_t,
             EPSILON,
         )
         self._distance_to_inspection: list[np.ndarray] = []
@@ -522,6 +532,7 @@ class JointAStarPlanner:
                     snr_db_by_node=self.snr_db_by_node,
                     outage_by_node=self.outage_by_node,
                     delta_t=self.delta_t,
+                    bandwidth_mhz=self.bandwidth_mhz,
                     arrival_radius=self.arrival_radius,
                     qos_slots=self.qos_slots,
                     horizon_slots=self.horizon_slots,

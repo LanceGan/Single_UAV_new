@@ -1,0 +1,16 @@
+{
+  "delta_t_s": 0.1,
+  "policy_interval_s": 0.5,
+  "bandwidth_mhz": 20.0,
+  "data_rate_unit": "MB/s",
+  "time_horizon_rule": "source total_steps multiplied by 0.5/delta_t",
+  "policy_rule": "one held actor command per 0.5 s",
+  "manifest": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v5-dt01-b20-eval/manifests/paper_actor_records.json",
+  "groups": [
+    "E1",
+    "E3",
+    "E4-QoS",
+    "E4-weight"
+  ],
+  "tasks": 38
+}

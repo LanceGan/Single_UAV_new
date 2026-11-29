@@ -23,6 +23,7 @@ from joint_astar import JointAStarPlanner
 from sequence_runner import solve_ga_order
 from training_config import load_fixed_payloads
 from World import World
+from evaluation_protocol import DEFAULT_BANDWIDTH_MHZ
 
 
 ROOT = Path(__file__).resolve().parent
@@ -51,6 +52,7 @@ def build_world(
     payloads_mb: np.ndarray,
     outage_max_s: float = 100.0,
     total_steps: int = 1000,
+    bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ,
 ) -> World:
     with contextlib.redirect_stdout(io.StringIO()):
         return World(
@@ -70,6 +72,7 @@ def build_world(
             BS_loc=BASE_STATIONS,
             traverse_sequence=list(order),
             variant="A",
+            bandwidth_mhz=bandwidth_mhz,
         )
 
 
@@ -330,6 +333,7 @@ def run_level(level: str, args) -> dict:
             outage_by_node=outage,
             qos_slots=int(round(args.outage_max_s / 0.5)),
             horizon_slots=int(args.total_steps),
+            bandwidth_mhz=args.bandwidth_mhz,
             max_expansions=args.max_expansions,
             max_labels=args.max_labels,
             max_runtime_s=args.max_runtime_s,
@@ -355,6 +359,7 @@ def run_level(level: str, args) -> dict:
             bucket_mb=args.bucket_mb,
             qos_slots=int(round(args.outage_max_s / 0.5)),
             horizon_slots=int(args.total_steps),
+            bandwidth_mhz=args.bandwidth_mhz,
             max_expansions=args.max_expansions,
             max_labels=args.max_labels,
             max_runtime_s=args.max_runtime_s,
@@ -366,6 +371,7 @@ def run_level(level: str, args) -> dict:
             payloads,
             outage_max_s=args.outage_max_s,
             total_steps=args.total_steps,
+            bandwidth_mhz=args.bandwidth_mhz,
         )
         replay_report, trace = replay_node_path(world, graph, result.node_path)
     else:
@@ -414,6 +420,11 @@ def main() -> None:
         help="World and planner slot horizon",
     )
     parser.add_argument("--bucket-mb", type=float, default=1.0)
+    parser.add_argument(
+        "--bandwidth-mhz",
+        type=float,
+        default=DEFAULT_BANDWIDTH_MHZ,
+    )
     parser.add_argument("--max-expansions", type=int, default=500_000)
     parser.add_argument("--max-labels", type=int, default=1_000_000)
     parser.add_argument("--max-runtime-s", type=float, default=600.0)
