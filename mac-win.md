@@ -1,8 +1,15 @@
 # Mac–Win 双机同步备忘
 
 > 维护：Mac 侧（每次 Mac 有新结果/新约定时更新本文件并推送 `feat/mac`）
-> 最后更新：2026-11-07
+> 最后更新：2026-11-30
 > 目的：两台机器并行做实验，用此文件对齐"谁在跑什么、哪份结果算数、代码在哪个分支"，避免重复劳动和口径混乱。
+
+> **2026-11-30 分支切换**：`feat/mac` 已在提交
+> `e711f798eefcbe20c84b8523d02672e2cc12503d` 冻结，并归档为分支
+> `archive/feat-mac-v5-2026-11-30` 和 tag
+> `snapshot/feat-mac-v5-2026-11-30`。后续按论文参数重跑统一使用从该提交继承的
+> `feat/sumulation_final` 分支。旧 `feat/mac` 结果只作 provenance，不得与新分支
+> 结果混表。重跑前的参数差异和待确认项见 `SIMULATION_FINAL_AUDIT.md`。
 
 > **2026-11-05 约束变更**：正式 QoS 硬约束已改为“最长一次连续中断”`T_out^cont`。本文中未特别说明的旧 `T_out` 数字均为整任务累计中断口径，只作追溯；新版正式实验按 `QOS_RETRAINING_PLAN.md` 重做。
 
@@ -13,13 +20,23 @@
 | 分支 | 内容 | 维护方 |
 |---|---|---|
 | `master` | 代码主线 + 交接/计划文档 | Win 侧推送，Mac 侧 rebase 跟进 |
-| `feat/mac` | Mac 机的**全部实验产物** + Mac 侧领先于 master 的代码提交 | Mac 侧 |
+| `feat/mac` | 旧 V5 仿真代码和结果的冻结来源，HEAD=`e711f79` | 已停止推进 |
+| `feat/sumulation_final` | 从 `feat/mac@e711f79` 继承，论文参数全量重跑的**唯一活动分支** | 新周期主分支 |
+| `archive/feat-mac-v5-2026-11-30` | `feat/mac@e711f79` 的完整 Git 快照 | 只读归档 |
 | （待建）旧机结果分支 | Win/原机的实验产物（formal-v5 等） | Win 侧 |
 
 规则：
 - **结果只进本机分支**，不直接进 master；代码修改最终应合入 master（Mac 侧代码提交目前在 feat/mac 上领先，Win 侧可随时 merge）。
 - `journal_results/**/models/`（训练 checkpoint，~814MB）与 `journal_results/**/logs/`（TensorBoard 原始流，单文件最大 129MB **超 GitHub 100MB 硬限制**）不入库；分析所需数字全部在 `eval_history.json` / `*.npz` / `paper_figures/` 中。
 - Mac 侧 push 走 SSH（HTTPS 对 github 不稳定）；Win 侧 push 需开代理 `127.0.0.1:7897`，且注意 Win 机的 `origin` 指向旧仓库 SingleUAV，**推这个仓库要用 `git push new <branch>`**。
+
+### 2026-11-30 重跑规则
+
+- 不在 `feat/mac` 上修改或续跑。
+- 新分支只接收按 `DRM_HO_final13.tex` 已确认参数生成的配置、代码、结果和图表源数据。
+- 先完成 `SIMULATION_FINAL_AUDIT.md` 中的参数决定，再修改仿真代码。
+- 新结果目录必须使用新的根目录并记录 branch、commit、配置哈希、地图哈希和参数 manifest。
+- Win/Mac 同步时分别核对分支和 commit，禁止把 `feat/mac` 的旧数值自动复制到新表。
 
 ## 2. 配方注册表（看结果前先对配方）
 
