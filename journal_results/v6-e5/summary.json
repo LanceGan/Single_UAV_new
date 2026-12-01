@@ -1,77 +1,13 @@
 {
   "protocol_version": "paper-final-v1",
-  "source_commit": "dea2b09d49e00e41630500c39f72bd299490d9a6",
+  "source_commit": "afa75727c3e37d2cd9a8754a838ae7e6d1c344c3",
   "output_root": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5",
-  "expected_records": 24,
+  "expected_records": 3,
   "present_records": 3,
   "status_counts": {
-    "missing": 21,
     "valid_qos_feasible": 3
   },
   "records": [
-    {
-      "pipeline_id": "drm_ho",
-      "display_name": "DRM-HO",
-      "level": "low",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drm_ho/baseline/low/td3_bc"
-    },
-    {
-      "pipeline_id": "drm_ho",
-      "display_name": "DRM-HO",
-      "level": "medium",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drm_ho/baseline/medium/td3_bc"
-    },
-    {
-      "pipeline_id": "drm_ho",
-      "display_name": "DRM-HO",
-      "level": "high",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drm_ho/baseline/high/td3_bc"
-    },
-    {
-      "pipeline_id": "distance_tsp_ca_td3",
-      "display_name": "Distance-TSP + CA-TD3",
-      "level": "low",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/distance_tsp_ca_td3/baseline/low/td3_bc"
-    },
-    {
-      "pipeline_id": "distance_tsp_ca_td3",
-      "display_name": "Distance-TSP + CA-TD3",
-      "level": "medium",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/distance_tsp_ca_td3/baseline/medium/td3_bc"
-    },
-    {
-      "pipeline_id": "distance_tsp_ca_td3",
-      "display_name": "Distance-TSP + CA-TD3",
-      "level": "high",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/distance_tsp_ca_td3/baseline/high/td3_bc"
-    },
-    {
-      "pipeline_id": "communication_tsp_ca_td3",
-      "display_name": "Communication-oriented TSP + CA-TD3",
-      "level": "low",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/communication_tsp_ca_td3/baseline/low/td3_bc"
-    },
-    {
-      "pipeline_id": "communication_tsp_ca_td3",
-      "display_name": "Communication-oriented TSP + CA-TD3",
-      "level": "medium",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/communication_tsp_ca_td3/baseline/medium/td3_bc"
-    },
-    {
-      "pipeline_id": "communication_tsp_ca_td3",
-      "display_name": "Communication-oriented TSP + CA-TD3",
-      "level": "high",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/communication_tsp_ca_td3/baseline/high/td3_bc"
-    },
     {
       "pipeline_id": "mco_astar_eeap_pso",
       "display_name": "MCO-A* + EEAP-PSO",
@@ -221,90 +157,6 @@
       },
       "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/high",
       "result_file": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/high/metrics.json"
-    },
-    {
-      "pipeline_id": "eega_td3",
-      "display_name": "EEGA + TD3",
-      "level": "low",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/eega_td3/baseline/low/td3"
-    },
-    {
-      "pipeline_id": "eega_td3",
-      "display_name": "EEGA + TD3",
-      "level": "medium",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/eega_td3/baseline/medium/td3"
-    },
-    {
-      "pipeline_id": "eega_td3",
-      "display_name": "EEGA + TD3",
-      "level": "high",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/eega_td3/baseline/high/td3"
-    },
-    {
-      "pipeline_id": "weighted_tsp_td3",
-      "display_name": "Weighted-TSP + TD3",
-      "level": "low",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/weighted_tsp_td3/baseline/low/td3"
-    },
-    {
-      "pipeline_id": "weighted_tsp_td3",
-      "display_name": "Weighted-TSP + TD3",
-      "level": "medium",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/weighted_tsp_td3/baseline/medium/td3"
-    },
-    {
-      "pipeline_id": "weighted_tsp_td3",
-      "display_name": "Weighted-TSP + TD3",
-      "level": "high",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/weighted_tsp_td3/baseline/high/td3"
-    },
-    {
-      "pipeline_id": "sa_d3qn",
-      "display_name": "SA-D3QN",
-      "level": "low",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/sa_d3qn/low/d3qn"
-    },
-    {
-      "pipeline_id": "sa_d3qn",
-      "display_name": "SA-D3QN",
-      "level": "medium",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/sa_d3qn/medium/d3qn"
-    },
-    {
-      "pipeline_id": "sa_d3qn",
-      "display_name": "SA-D3QN",
-      "level": "high",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/sa_d3qn/high/d3qn"
-    },
-    {
-      "pipeline_id": "drl_sa",
-      "display_name": "DRL-SA",
-      "level": "low",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drl_sa/low/d3qn"
-    },
-    {
-      "pipeline_id": "drl_sa",
-      "display_name": "DRL-SA",
-      "level": "medium",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drl_sa/medium/d3qn"
-    },
-    {
-      "pipeline_id": "drl_sa",
-      "display_name": "DRL-SA",
-      "level": "high",
-      "status": "missing",
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drl_sa/high/d3qn"
     }
   ],
   "notes": [

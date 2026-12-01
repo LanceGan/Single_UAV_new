@@ -114,11 +114,22 @@ def main() -> None:
         type=Path,
         default=ROOT / "journal_results" / "v6-e5",
     )
+    parser.add_argument(
+        "--pipeline",
+        action="append",
+        choices=tuple(pipeline.pipeline_id for pipeline in PIPELINES),
+        help="summarize only selected pipelines; repeat to select several",
+    )
     args = parser.parse_args()
     output_root = args.output_root.resolve()
+    selected = tuple(
+        pipeline
+        for pipeline in PIPELINES
+        if not args.pipeline or pipeline.pipeline_id in set(args.pipeline)
+    )
     records = [
         _read_result(pipeline, level, output_root)
-        for pipeline in PIPELINES
+        for pipeline in selected
         for level in ("low", "medium", "high")
     ]
     counts = {}
@@ -128,7 +139,7 @@ def main() -> None:
         "protocol_version": "paper-final-v1",
         "source_commit": _commit(),
         "output_root": str(output_root),
-        "expected_records": 24,
+        "expected_records": len(selected) * 3,
         "present_records": sum(record["status"] != "missing" for record in records),
         "status_counts": counts,
         "records": records,
