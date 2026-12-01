@@ -1,5 +1,16 @@
 # Mac–Win 双机同步备忘
 
+## 2026-12-01 Final v6 三机执行计划
+
+本文件后续的旧 V4/V5 分工仅作历史追溯。当前正式实验矩阵、48 个唯一学习
+训练格、Mac/Win1/Win2 的并行优先级、复用关系和产物要求，以
+[`FINAL_EXPERIMENT_PLAN_3MACHINES.md`](FINAL_EXPERIMENT_PLAN_3MACHINES.md)
+为准。
+
+Win1 为 6 GB 显存机器，固定最多 3 个 CUDA worker；Mac 与 Win2 各使用
+4 个 CPU worker。所有机器和所有可用槽位必须持续并行补位，不按 E1→E5
+整组串行等待。Wu et al. 和 CAPUD 暂不进入该矩阵。
+
 > 维护：Mac 侧（每次 Mac 有新结果/新约定时更新本文件并推送 `feat/mac`）
 > 最后更新：2026-11-07
 > 目的：两台机器并行做实验，用此文件对齐"谁在跑什么、哪份结果算数、代码在哪个分支"，避免重复劳动和口径混乱。
