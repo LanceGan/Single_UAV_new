@@ -1,0 +1,24 @@
+{
+  "selection_method": "accepted 8-point layout; original six-site relative payload pattern retained and two new sites assigned balanced residual payload",
+  "inspection_points_m": {
+    "1": [850.0, 435.0],
+    "2": [555.0, 1145.0],
+    "3": [955.0, 1795.0],
+    "4": [1550.0, 1690.0],
+    "5": [1230.0, 1320.0],
+    "6": [1370.0, 665.0],
+    "7": [100.0, 1900.0],
+    "8": [1900.0, 100.0]
+  },
+  "units": "MB",
+  "vectors_mb": {
+    "low": [60.0, 75.0, 45.0, 55.0, 60.0, 45.0, 55.0, 55.0],
+    "medium": [120.0, 150.0, 90.0, 110.0, 120.0, 90.0, 110.0, 110.0],
+    "high": [165.0, 170.0, 210.0, 200.0, 195.0, 180.0, 190.0, 190.0]
+  },
+  "totals_mb": {
+    "low": 450.0,
+    "medium": 900.0,
+    "high": 1500.0
+  }
+}

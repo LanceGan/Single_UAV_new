@@ -5,6 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
+from simulation_protocol import PROTOCOL
+
 
 _VECTORS = Path(__file__).with_name("journal") / "data_vectors.json"
 
@@ -15,6 +17,11 @@ def load_fixed_payloads(level):
     if level not in vectors:
         raise ValueError(f"unknown data level: {level}")
     return np.asarray(vectors[level], dtype=float)
+
+
+def load_final_payloads(level):
+    """Load the frozen eight-point paper payload vector."""
+    return PROTOCOL.payloads(level)
 
 
 def build_output_paths(output_root, level, algorithm, variant=None):

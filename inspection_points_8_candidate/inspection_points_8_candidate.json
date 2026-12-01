@@ -1,0 +1,104 @@
+{
+  "status": "accepted",
+  "protocol": {
+    "downtilt_deg": 12,
+    "g2a_sinr_threshold_db": 0,
+    "map_grid_m": 5,
+    "selection": "nearest safe point to each old point, plus two maximin-safety points"
+  },
+  "start": [
+    262.0,
+    265.0
+  ],
+  "end": [
+    1895.0,
+    1112.0
+  ],
+  "inspection_points": [
+    {
+      "id": 1,
+      "x_m": 850.0,
+      "y_m": 435.0,
+      "outage_probability": 0.0,
+      "a2g_mean_snr_db": 27.61326274788312,
+      "payload_low_mb": 60,
+      "payload_medium_mb": 120,
+      "payload_high_mb": 165
+    },
+    {
+      "id": 2,
+      "x_m": 555.0,
+      "y_m": 1145.0,
+      "outage_probability": 0.0356,
+      "a2g_mean_snr_db": 18.646758917566796,
+      "payload_low_mb": 75,
+      "payload_medium_mb": 150,
+      "payload_high_mb": 170
+    },
+    {
+      "id": 3,
+      "x_m": 955.0,
+      "y_m": 1795.0,
+      "outage_probability": 0.026,
+      "a2g_mean_snr_db": 25.307150128868678,
+      "payload_low_mb": 45,
+      "payload_medium_mb": 90,
+      "payload_high_mb": 210
+    },
+    {
+      "id": 4,
+      "x_m": 1550.0,
+      "y_m": 1690.0,
+      "outage_probability": 0.0486,
+      "a2g_mean_snr_db": 16.745541479520764,
+      "payload_low_mb": 55,
+      "payload_medium_mb": 110,
+      "payload_high_mb": 200
+    },
+    {
+      "id": 5,
+      "x_m": 1230.0,
+      "y_m": 1320.0,
+      "outage_probability": 0.0472,
+      "a2g_mean_snr_db": 25.509553345924452,
+      "payload_low_mb": 60,
+      "payload_medium_mb": 120,
+      "payload_high_mb": 195
+    },
+    {
+      "id": 6,
+      "x_m": 1370.0,
+      "y_m": 665.0,
+      "outage_probability": 0.028,
+      "a2g_mean_snr_db": 23.91492628143263,
+      "payload_low_mb": 45,
+      "payload_medium_mb": 90,
+      "payload_high_mb": 180
+    },
+    {
+      "id": 7,
+      "x_m": 100.0,
+      "y_m": 1900.0,
+      "outage_probability": 0.0,
+      "a2g_mean_snr_db": 23.71655998536303,
+      "payload_low_mb": 55,
+      "payload_medium_mb": 110,
+      "payload_high_mb": 190
+    },
+    {
+      "id": 8,
+      "x_m": 1900.0,
+      "y_m": 100.0,
+      "outage_probability": 0.0,
+      "a2g_mean_snr_db": 19.99723831314453,
+      "payload_low_mb": 55,
+      "payload_medium_mb": 110,
+      "payload_high_mb": 190
+    }
+  ],
+  "payload_totals_mb": {
+    "low": 450,
+    "medium": 900,
+    "high": 1500
+  }
+}

@@ -38,6 +38,7 @@ from sequence_optimizers import (
 )
 from sequence_runner import solve_ga_order
 from training_config import build_output_paths, load_fixed_payloads
+from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
@@ -60,6 +61,7 @@ def create_parser():
     parser.add_argument("--eval_interval", type=int, default=25)
     parser.add_argument("--uav_h", type=float, default=1.0)
     parser.add_argument("--outage_max_s", type=float, default=6.0)
+    parser.add_argument("--outage_probability_threshold", type=float, default=0.5)
     parser.add_argument("--total_steps", type=int, default=1000)
     parser.add_argument(
         "--qos_enforcement",
@@ -74,6 +76,8 @@ def create_parser():
                         choices=("priga", "iga", "distance_tsp", "sa", "sa_service",
                                  "sa_distance", "eega", "yang"),
                         default="iga")
+    parser.add_argument("--order", default=None,
+                        help="comma-separated precomputed order; overrides sequence_method")
     parser.add_argument("--ga_iterations", type=int, default=500)
     parser.add_argument("--teacher", choices=("mapguide", "none"), default="mapguide")
     parser.add_argument("--pretrain_demo_episodes", type=int, default=40,
@@ -108,10 +112,19 @@ def create_parser():
     parser.add_argument("--preflight_only", action="store_true")
     parser.add_argument("--allow_preflight_failure", action="store_true")
     parser.add_argument("--device", default=None)
+    parser.add_argument("--protocol_mode", choices=("legacy", "final"), default="legacy")
     return parser
 
 
 def build_sequence(args, payloads):
+    if getattr(args, "order", None):
+        return [int(value) for value in args.order.split(",") if value.strip()], {
+            "method": "precomputed final order",
+            "order_source": "command line --order",
+            "uses_g2a": None,
+            "uses_a2g": None,
+            "uses_payloads": None,
+        }
     if args.sequence_method in ("priga", "iga"):
         return priga_order(
             payloads,
@@ -140,6 +153,32 @@ def build_sequence(args, payloads):
 
 
 def make_world(args, order, payloads):
+    if getattr(args, "protocol_mode", "legacy") == "final":
+        return World(
+            length=PROTOCOL.world_length,
+            width=PROTOCOL.world_length,
+            uav_num=1,
+            dist_max=PROTOCOL.world_speed_max,
+            delta_t=PROTOCOL.delta_t_s,
+            t=int(args.total_steps),
+            uav_h=args.uav_h,
+            data_size=300,
+            data_sizes=payloads,
+            outage_max_s=args.outage_max_s,
+            ini_loc=PROTOCOL.start_world,
+            end_loc=PROTOCOL.end_world,
+            users_name=str(ROOT / "results" / "datas" / "Users_8.txt"),
+            BS_loc=PROTOCOL.gbs_world,
+            traverse_sequence=list(order),
+            variant=args.variant,
+            a2g_blind=args.a2g_blind,
+            objective_w1=args.objective_w1,
+            objective_w2=args.objective_w2,
+            outage_probability_threshold=args.outage_probability_threshold,
+            qos_enforcement=args.qos_enforcement,
+            bandwidth_mhz=PROTOCOL.bandwidth_mhz,
+            protocol_mode="final",
+        )
     return World(
         length=20,
         width=20,
@@ -178,13 +217,23 @@ def collect_mapguide_demonstrations(args, world, episodes):
             angle_noise, distance_noise = exploration_scales(
                 episode, max(int(args.episodes), 1), target_distance
             )
+            if getattr(args, "protocol_mode", "legacy") == "final":
+                distance_noise *= PROTOCOL.speed_max_mps
             absolute = guide.action(
                 angle_noise * args.demo_noise_scale,
                 distance_noise * args.demo_noise_scale,
                 np.random,
             )
             action = world.absolute_to_action(absolute)
-            action = np.clip(action, [-np.pi, 0.0], [np.pi, world.dist_max])
+            action = np.clip(
+                action,
+                [0.0, -np.pi]
+                if getattr(args, "protocol_mode", "legacy") == "final"
+                else [-np.pi, 0.0],
+                [PROTOCOL.speed_max_mps, np.pi]
+                if getattr(args, "protocol_mode", "legacy") == "final"
+                else [np.pi, world.dist_max],
+            )
             states.append(np.asarray(state, dtype=np.float32))
             actions.append(np.asarray(action, dtype=np.float32))
             with contextlib.redirect_stdout(io.StringIO()):
@@ -228,7 +277,8 @@ def main():
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
-    payloads = load_fixed_payloads(args.data_level)
+    final = args.protocol_mode == "final"
+    payloads = PROTOCOL.payloads(args.data_level) if final else load_fixed_payloads(args.data_level)
     order, sequence_meta = build_sequence(args, payloads)
     order = [int(node) for node in order]
     if sorted(order) != list(range(1, len(payloads) + 1)):
@@ -251,6 +301,7 @@ def main():
         total_steps=args.total_steps,
         a2g_blind=args.a2g_blind,
         qos_enforcement=args.qos_enforcement,
+        protocol_mode=args.protocol_mode,
     )
     if not preflight["success"]:
         if not args.allow_preflight_failure:
@@ -299,6 +350,12 @@ def main():
                         if args.teacher == "mapguide" else "none"),
         "demo_sampling_fraction": args.demo_fraction if args.teacher == "mapguide" else 0.0,
         "training_objective": "clipped PPO surrogate with GAE",
+        "protocol_mode": args.protocol_mode,
+        "protocol_version": PROTOCOL.version if final else None,
+        "protocol": PROTOCOL.as_dict() if final else None,
+        "delta_t_s": PROTOCOL.delta_t_s if final else 0.5,
+        "dist_max": PROTOCOL.world_speed_max if final else 0.25,
+        "bandwidth_mhz": PROTOCOL.bandwidth_mhz if final else 1.0,
     }
     (run_dir / "run_config.json").write_text(
         json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -307,7 +364,10 @@ def main():
     agent = PPOAgent(
         state_dim=state_dim,
         action_dim=2,
-        max_action=np.array([np.pi, world.dist_max], dtype=np.float32),
+        max_action=np.array(
+            [PROTOCOL.speed_max_mps, np.pi] if final else [np.pi, world.dist_max],
+            dtype=np.float32,
+        ),
         net_width=args.net_width,
         actor_lr=args.learning_rate,
         critic_lr=args.critic_learning_rate,
@@ -319,6 +379,7 @@ def main():
         max_grad_norm=args.max_grad_norm,
         seed=args.seed,
         device=args.device,
+        action_order="final" if final else "legacy",
     )
     pretrain_loss = None
     if args.teacher == "mapguide" and args.pretrain_demo_episodes > 0:
@@ -401,13 +462,19 @@ def main():
                 angle_noise, distance_noise = exploration_scales(
                     episode, max(int(args.episodes), 1), target_distance
                 )
+                if final:
+                    distance_noise *= PROTOCOL.speed_max_mps
                 absolute = guide.action(
                     angle_noise * args.demo_noise_scale,
                     distance_noise * args.demo_noise_scale,
                     np.random,
                 )
                 action = world.absolute_to_action(absolute)
-                action = np.clip(action, [-np.pi, 0.0], [np.pi, world.dist_max])
+                action = np.clip(
+                    action,
+                    [0.0, -np.pi] if final else [-np.pi, 0.0],
+                    [PROTOCOL.speed_max_mps, np.pi] if final else [np.pi, world.dist_max],
+                )
                 demo_states.append(np.asarray(state, dtype=np.float32))
                 demo_actions.append(np.asarray(action, dtype=np.float32))
                 with contextlib.redirect_stdout(io.StringIO()):
@@ -431,8 +498,16 @@ def main():
                     "reward": float(reward),
                     "done": bool(done),
                 })
-                writer.add_scalar("rollout/action_heading", float(action[0]), global_step)
-                writer.add_scalar("rollout/action_distance", float(action[1]), global_step)
+                writer.add_scalar(
+                    "rollout/action_speed_mps",
+                    float(action[0] if final else action[1]),
+                    global_step,
+                )
+                writer.add_scalar(
+                    "rollout/action_heading",
+                    float(action[1] if final else action[0]),
+                    global_step,
+                )
 
                 if len(transitions) >= args.n_steps:
                     demo_pair = (

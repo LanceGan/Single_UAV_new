@@ -39,6 +39,7 @@ from sequence_optimizers import (
     yang_order,
 )
 from training_config import build_output_paths, load_fixed_payloads
+from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
@@ -84,6 +85,8 @@ def create_parser():
         ),
         default="priga",
     )
+    parser.add_argument("--order", default=None,
+                        help="comma-separated precomputed order; overrides sequence_method")
     parser.add_argument("--ga_iterations", type=int, default=500)
     parser.add_argument("--teacher", choices=("mapguide", "none"), default="mapguide")
     parser.add_argument("--pretrain_demo_episodes", type=int, default=40)
@@ -110,10 +113,19 @@ def create_parser():
     parser.add_argument("--preflight_only", action="store_true")
     parser.add_argument("--allow_preflight_failure", action="store_true")
     parser.add_argument("--device", default=None)
+    parser.add_argument("--protocol_mode", choices=("legacy", "final"), default="legacy")
     return parser
 
 
 def build_sequence(args, payloads):
+    if getattr(args, "order", None):
+        return [int(value) for value in args.order.split(",") if value.strip()], {
+            "method": "precomputed final order",
+            "order_source": "command line --order",
+            "uses_g2a": None,
+            "uses_a2g": None,
+            "uses_payloads": None,
+        }
     if args.sequence_method in ("priga", "iga"):
         return priga_order(
             payloads,
@@ -138,6 +150,32 @@ def build_sequence(args, payloads):
 
 
 def make_world(args, order, payloads):
+    if getattr(args, "protocol_mode", "legacy") == "final":
+        return World(
+            length=PROTOCOL.world_length,
+            width=PROTOCOL.world_length,
+            uav_num=1,
+            dist_max=PROTOCOL.world_speed_max,
+            delta_t=PROTOCOL.delta_t_s,
+            t=int(args.total_steps),
+            uav_h=args.uav_h,
+            data_size=300,
+            data_sizes=payloads,
+            outage_max_s=args.outage_max_s,
+            ini_loc=PROTOCOL.start_world,
+            end_loc=PROTOCOL.end_world,
+            users_name=str(ROOT / "results" / "datas" / "Users_8.txt"),
+            BS_loc=PROTOCOL.gbs_world,
+            traverse_sequence=list(order),
+            variant=args.variant,
+            a2g_blind=args.a2g_blind,
+            objective_w1=args.objective_w1,
+            objective_w2=args.objective_w2,
+            outage_probability_threshold=args.outage_probability_threshold,
+            qos_enforcement=args.qos_enforcement,
+            bandwidth_mhz=PROTOCOL.bandwidth_mhz,
+            protocol_mode="final",
+        )
     return World(
         length=20,
         width=20,
@@ -171,6 +209,8 @@ def _guided_action(world, guide, episode, episodes, noise_scale):
     angle_noise, distance_noise = exploration_scales(
         episode, max(int(episodes), 1), target_distance
     )
+    if getattr(world, "protocol_mode", "legacy") == "final":
+        distance_noise *= PROTOCOL.speed_max_mps
     absolute = guide.action(
         angle_noise * noise_scale,
         distance_noise * noise_scale,
@@ -178,8 +218,12 @@ def _guided_action(world, guide, episode, episodes, noise_scale):
     )
     return np.clip(
         world.absolute_to_action(absolute),
-        [-np.pi, 0.0],
-        [np.pi, world.dist_max],
+        [0.0, -np.pi]
+        if getattr(world, "protocol_mode", "legacy") == "final"
+        else [-np.pi, 0.0],
+        [PROTOCOL.speed_max_mps, np.pi]
+        if getattr(world, "protocol_mode", "legacy") == "final"
+        else [np.pi, world.dist_max],
     )
 
 
@@ -199,7 +243,8 @@ def main():
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
-    payloads = load_fixed_payloads(args.data_level)
+    final = args.protocol_mode == "final"
+    payloads = PROTOCOL.payloads(args.data_level) if final else load_fixed_payloads(args.data_level)
     order, sequence_meta = build_sequence(args, payloads)
     order = [int(node) for node in order]
     output_paths = build_output_paths(
@@ -219,6 +264,7 @@ def main():
         a2g_blind=args.a2g_blind,
         outage_probability_threshold=args.outage_probability_threshold,
         qos_enforcement=args.qos_enforcement,
+        protocol_mode=args.protocol_mode,
     )
     if not preflight["success"] and not args.allow_preflight_failure:
         writer.close()
@@ -235,7 +281,10 @@ def main():
         env_with_Dead=True,
         state_dim=world.state_dim,
         action_dim=2,
-        max_action=np.asarray([np.pi, world.dist_max], dtype=np.float32),
+        max_action=np.asarray(
+            [PROTOCOL.speed_max_mps, np.pi] if final else [np.pi, world.dist_max],
+            dtype=np.float32,
+        ),
         train_path=output_paths["logs"],
         gamma=args.gamma,
         net_width=args.net_width,
@@ -246,6 +295,7 @@ def main():
         tau=args.tau,
         init_alpha=args.init_alpha,
         device=args.device,
+        action_order="final" if final else "legacy",
     )
     replay = ReplayBuffer(
         world.state_dim,
@@ -253,6 +303,7 @@ def main():
         max_size=args.buffer,
         demo_max_size=args.buffer,
         demo_fraction=args.demo_fraction,
+        device=agent.device,
     )
     config = {
         **vars(args),
@@ -272,6 +323,12 @@ def main():
         "evaluation_control": "deterministic policy mean; no MapGuide or sampling",
         "reward_schema": "shared v4-seconds communication-aware reward",
         "demonstration": "persistent MapGuide demo replay and BC auxiliary loss",
+        "protocol_mode": args.protocol_mode,
+        "protocol_version": PROTOCOL.version if final else None,
+        "protocol": PROTOCOL.as_dict() if final else None,
+        "delta_t_s": PROTOCOL.delta_t_s if final else 0.5,
+        "dist_max": PROTOCOL.world_speed_max if final else 0.25,
+        "bandwidth_mhz": PROTOCOL.bandwidth_mhz if final else 1.0,
     }
     (run_dir / "run_config.json").write_text(
         json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"

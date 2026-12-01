@@ -188,8 +188,8 @@ class MCOAStarGuide:
         *,
         world,
         graph: SpatialGraph,
-        arrival_radius: float = 0.5,
-        guard_margin: float = 0.15,
+        arrival_radius: float | None = None,
+        guard_margin: float | None = None,
         max_expansions_per_search: int = 500_000,
         max_runtime_s_per_search: float = 120.0,
         qos_slots_override: int | None = None,
@@ -197,12 +197,22 @@ class MCOAStarGuide:
     ):
         self.world = world
         self.graph = graph
-        self.arrival_radius = float(arrival_radius)
-        self.guard_margin = float(guard_margin)
-        positions_km = graph.positions / 10.0
+        final = getattr(world, "protocol_mode", "legacy") == "final"
+        self.final_protocol = final
+        self.arrival_radius = float(
+            world.distance if arrival_radius is None else arrival_radius
+        )
+        self.guard_margin = float(
+            (0.0 if final else 0.15) if guard_margin is None else guard_margin
+        )
         self.outage_by_node = np.asarray([
-            world.radio_maps.g2a_outage_probability(point) >= 0.5
-            for point in positions_km
+            (
+                world.radio_maps.g2a_probability(point * 100.0)
+                if final
+                else world.radio_maps.g2a_outage_probability(point / 10.0)
+            )
+            >= getattr(world, "outage_probability_threshold", 0.5)
+            for point in graph.positions
         ])
         qos_slots = (
             int(round(world.outage_max_s / world.delta_T))
@@ -241,7 +251,11 @@ class MCOAStarGuide:
 
     def planner_audit(self) -> dict[str, object]:
         return {
-            "algorithm": "MCO-A* adapted to 25 m / 0.5 s lattice",
+            "algorithm": (
+                "MCO-A* adapted to final 2 m / 0.1 s execution"
+                if self.final_protocol
+                else "MCO-A* adapted to 25 m / 0.5 s lattice"
+            ),
             "profile": self.profile,
             "qos_constraint": "max_contiguous_outage",
             "qos_slots": self.planner.qos_slots,
@@ -349,7 +363,7 @@ class MCOAStarGuide:
     def action(self) -> np.ndarray:
         world = self.world
         position = np.array([world.UAVs[0].x, world.UAVs[0].y], dtype=float)
-        off_route = (
+        off_route = not self.final_protocol and (
             self.index < len(self.route)
             and np.linalg.norm(self.route[self.index] - position) > 1e-8
         )
@@ -364,8 +378,17 @@ class MCOAStarGuide:
         if self.index >= len(self.route):
             return np.zeros(2)
 
-        delta = self.route[self.index] - position
+        target = self.route[self.index]
+        delta = target - position
         distance = float(np.linalg.norm(delta))
+        if self.final_protocol:
+            move_distance = min(distance, world.dist_max)
+            if distance <= world.dist_max + 1e-12:
+                self.index += 1
+            speed = move_distance * 100.0 / world.delta_T
+            return np.asarray(
+                [speed, math.atan2(delta[1], delta[0])], dtype=float
+            )
         if distance > world.dist_max + 1e-8:
             raise RuntimeError(
                 f"MCO-A* route edge is {distance:.6f}, above World limit {world.dist_max:.6f}"

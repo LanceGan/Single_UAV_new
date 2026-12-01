@@ -14,33 +14,65 @@ from map_guidance import MapGuide
 from sequence_runner import solve_ga_order
 from training_config import load_fixed_payloads
 from evaluation_protocol import DEFAULT_BANDWIDTH_MHZ
+from simulation_protocol import PROTOCOL
 
 
 def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
                   total_steps=1000, a2g_blind=False,
                   outage_probability_threshold=0.5,
                   qos_enforcement="hard", delta_t=0.5,
-                  bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ):
-    payloads = load_fixed_payloads(level)
+                  bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
+                  protocol_mode="legacy"):
+    final = protocol_mode == "final"
+    payloads = PROTOCOL.payloads(level) if final else load_fixed_payloads(level)
     with contextlib.redirect_stdout(io.StringIO()):
-        order = (
-            solve_ga_order(
-                payloads,
-                iterations=50,
+        if order is None:
+            if final:
+                from sequence_optimizers import priga_order
+
+                order, _ = priga_order(
+                    payloads,
+                    seed=PROTOCOL.training_seed,
+                    generations=50,
+                    outage_probability_threshold=outage_probability_threshold,
+                )
+            else:
+                order = solve_ga_order(
+                    payloads,
+                    iterations=50,
+                    outage_probability_threshold=outage_probability_threshold,
+                )
+        if final:
+            world = World(
+                length=PROTOCOL.world_length,
+                width=PROTOCOL.world_length,
+                uav_num=1,
+                dist_max=PROTOCOL.world_speed_max,
+                delta_t=PROTOCOL.delta_t_s,
+                t=int(total_steps),
+                data_sizes=payloads,
+                outage_max_s=outage_max_s,
+                ini_loc=PROTOCOL.start_world,
+                end_loc=PROTOCOL.end_world,
+                users_name="results/datas/Users_8.txt",
+                BS_loc=PROTOCOL.gbs_world,
+                traverse_sequence=order,
                 outage_probability_threshold=outage_probability_threshold,
+                qos_enforcement=qos_enforcement,
+                bandwidth_mhz=bandwidth_mhz,
+                protocol_mode="final",
             )
-            if order is None else order
-        )
-        world = World(length=20, width=20, uav_num=1,
-                      dist_max=0.5 * float(delta_t), delta_t=float(delta_t),
-                      t=int(total_steps),
-                      data_sizes=payloads, outage_max_s=outage_max_s, ini_loc=[2.62, 2.65],
-                      end_loc=[18.95, 11.12], users_name="results/datas/Users_6.txt",
-                      BS_loc=np.array([[4.77,4.56,0.25],[14.89,4.89,0.25],[4.63,13.78,0.25],[13.48,14.89,0.25]]),
-                      traverse_sequence=order,
-                      outage_probability_threshold=outage_probability_threshold,
-                      qos_enforcement=qos_enforcement,
-                      bandwidth_mhz=bandwidth_mhz)
+        else:
+            world = World(length=20, width=20, uav_num=1,
+                          dist_max=0.5 * float(delta_t), delta_t=float(delta_t),
+                          t=int(total_steps),
+                          data_sizes=payloads, outage_max_s=outage_max_s, ini_loc=[2.62, 2.65],
+                          end_loc=[18.95, 11.12], users_name="results/datas/Users_6.txt",
+                          BS_loc=np.array([[4.77,4.56,0.25],[14.89,4.89,0.25],[4.63,13.78,0.25],[13.48,14.89,0.25]]),
+                          traverse_sequence=order,
+                          outage_probability_threshold=outage_probability_threshold,
+                          qos_enforcement=qos_enforcement,
+                          bandwidth_mhz=bandwidth_mhz)
     state, t = world.reset()
     guide = MapGuide(world, use_a2g=not bool(a2g_blind))
     trace, visits = [], []
@@ -94,8 +126,19 @@ def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
               "return": float(total_reward), "reward_terms": world.reward_summary(), "visits": visits,
               "reward_accounting_error": float(abs(sum(world.reward_summary().values()) - total_reward)),
               "max_pending_data_at_visit": max((v["pending_before_collection"] for v in visits), default=0.0),
-              "map_hashes": {name: hashlib.sha256(Path("results/datas", name).read_bytes()).hexdigest()
-                             for name in ("Radio_datas.npz", "Radio_datas_A2G.npz")},
+              "map_hashes": (
+                  {
+                      name: hashlib.sha256(Path(PROTOCOL.map_directory, name).read_bytes()).hexdigest()
+                      for name in ("RadioMap_G2A.npz", "RadioMap_A2G.npz")
+                  }
+                  if final
+                  else {
+                      name: hashlib.sha256(Path("results/datas", name).read_bytes()).hexdigest()
+                      for name in ("Radio_datas.npz", "Radio_datas_A2G.npz")
+                  }
+              ),
+              "protocol_mode": protocol_mode,
+              "protocol": PROTOCOL.as_dict() if final else None,
               "method": "map-aware reference guidance (no learned policy)"}
     if output_dir is not None:
         path = Path(output_dir) / level

@@ -1,0 +1,315 @@
+{
+  "protocol_version": "paper-final-v1",
+  "source_commit": "c8364c1ee02bfd13748996815b7d105f8332a5b4",
+  "output_root": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5",
+  "expected_records": 24,
+  "present_records": 3,
+  "status_counts": {
+    "missing": 21,
+    "valid_qos_feasible": 3
+  },
+  "records": [
+    {
+      "pipeline_id": "drm_ho",
+      "display_name": "DRM-HO",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drm_ho/baseline/low/td3_bc"
+    },
+    {
+      "pipeline_id": "drm_ho",
+      "display_name": "DRM-HO",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drm_ho/baseline/medium/td3_bc"
+    },
+    {
+      "pipeline_id": "drm_ho",
+      "display_name": "DRM-HO",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drm_ho/baseline/high/td3_bc"
+    },
+    {
+      "pipeline_id": "distance_tsp_ca_td3",
+      "display_name": "Distance-TSP + CA-TD3",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/distance_tsp_ca_td3/baseline/low/td3_bc"
+    },
+    {
+      "pipeline_id": "distance_tsp_ca_td3",
+      "display_name": "Distance-TSP + CA-TD3",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/distance_tsp_ca_td3/baseline/medium/td3_bc"
+    },
+    {
+      "pipeline_id": "distance_tsp_ca_td3",
+      "display_name": "Distance-TSP + CA-TD3",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/distance_tsp_ca_td3/baseline/high/td3_bc"
+    },
+    {
+      "pipeline_id": "communication_tsp_ca_td3",
+      "display_name": "Communication-oriented TSP + CA-TD3",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/communication_tsp_ca_td3/baseline/low/td3_bc"
+    },
+    {
+      "pipeline_id": "communication_tsp_ca_td3",
+      "display_name": "Communication-oriented TSP + CA-TD3",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/communication_tsp_ca_td3/baseline/medium/td3_bc"
+    },
+    {
+      "pipeline_id": "communication_tsp_ca_td3",
+      "display_name": "Communication-oriented TSP + CA-TD3",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/communication_tsp_ca_td3/baseline/high/td3_bc"
+    },
+    {
+      "pipeline_id": "mco_astar_eeap_pso",
+      "display_name": "MCO-A* + EEAP-PSO",
+      "order_method": "mco_astar_eeap_pso",
+      "executor": "MCO-A*",
+      "level": "low",
+      "status": "valid_qos_feasible",
+      "feasible": true,
+      "mission_complete": true,
+      "termination_reason": "success",
+      "inspection_order": [
+        8,
+        6,
+        1,
+        2,
+        7,
+        3,
+        5,
+        4
+      ],
+      "payloads_mb": [
+        60.0,
+        75.0,
+        45.0,
+        55.0,
+        60.0,
+        45.0,
+        55.0,
+        55.0
+      ],
+      "payload_total_mb": 450.0,
+      "task_time_s": 481.70000000000005,
+      "transmission_delay_s": 25.3,
+      "objective_s": 507.00000000000006,
+      "max_continuous_outage_s": 4.153718800000009,
+      "cumulative_outage_integral_s": 83.26911560000048,
+      "uploaded_mb": 450.00000000000017,
+      "expected_upload_mb": 450.0,
+      "visited_inspection_points": 8,
+      "training_episodes": 3000,
+      "evaluation_episodes": 0,
+      "eval_best_episode": null,
+      "protocol_version": "paper-final-v1",
+      "map_hashes": {
+        "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
+        "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
+      },
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/low",
+      "result_file": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/low/metrics.json"
+    },
+    {
+      "pipeline_id": "mco_astar_eeap_pso",
+      "display_name": "MCO-A* + EEAP-PSO",
+      "order_method": "mco_astar_eeap_pso",
+      "executor": "MCO-A*",
+      "level": "medium",
+      "status": "valid_qos_feasible",
+      "feasible": true,
+      "mission_complete": true,
+      "termination_reason": "success",
+      "inspection_order": [
+        8,
+        6,
+        1,
+        2,
+        7,
+        3,
+        5,
+        4
+      ],
+      "payloads_mb": [
+        120.0,
+        150.0,
+        90.0,
+        110.0,
+        120.0,
+        90.0,
+        110.0,
+        110.0
+      ],
+      "payload_total_mb": 900.0,
+      "task_time_s": 503.5,
+      "transmission_delay_s": 49.800000000000004,
+      "objective_s": 553.3,
+      "max_continuous_outage_s": 4.153718800000009,
+      "cumulative_outage_integral_s": 83.96379920000038,
+      "uploaded_mb": 899.9999999999998,
+      "expected_upload_mb": 900.0,
+      "visited_inspection_points": 8,
+      "training_episodes": 3000,
+      "evaluation_episodes": 0,
+      "eval_best_episode": null,
+      "protocol_version": "paper-final-v1",
+      "map_hashes": {
+        "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
+        "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
+      },
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/medium",
+      "result_file": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/medium/metrics.json"
+    },
+    {
+      "pipeline_id": "mco_astar_eeap_pso",
+      "display_name": "MCO-A* + EEAP-PSO",
+      "order_method": "mco_astar_eeap_pso",
+      "executor": "MCO-A*",
+      "level": "high",
+      "status": "valid_qos_feasible",
+      "feasible": true,
+      "mission_complete": true,
+      "termination_reason": "success",
+      "inspection_order": [
+        8,
+        6,
+        1,
+        2,
+        7,
+        3,
+        5,
+        4
+      ],
+      "payloads_mb": [
+        165.0,
+        170.0,
+        210.0,
+        200.0,
+        195.0,
+        180.0,
+        190.0,
+        190.0
+      ],
+      "payload_total_mb": 1500.0,
+      "task_time_s": 532.0,
+      "transmission_delay_s": 82.10000000000001,
+      "objective_s": 614.1,
+      "max_continuous_outage_s": 4.153718800000009,
+      "cumulative_outage_integral_s": 84.88143920000027,
+      "uploaded_mb": 1500.0,
+      "expected_upload_mb": 1500.0,
+      "visited_inspection_points": 8,
+      "training_episodes": 3000,
+      "evaluation_episodes": 0,
+      "eval_best_episode": null,
+      "protocol_version": "paper-final-v1",
+      "map_hashes": {
+        "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
+        "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
+      },
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/high",
+      "result_file": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/high/metrics.json"
+    },
+    {
+      "pipeline_id": "eega_td3",
+      "display_name": "EEGA + TD3",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/eega_td3/baseline/low/td3"
+    },
+    {
+      "pipeline_id": "eega_td3",
+      "display_name": "EEGA + TD3",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/eega_td3/baseline/medium/td3"
+    },
+    {
+      "pipeline_id": "eega_td3",
+      "display_name": "EEGA + TD3",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/eega_td3/baseline/high/td3"
+    },
+    {
+      "pipeline_id": "weighted_tsp_td3",
+      "display_name": "Weighted-TSP + TD3",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/weighted_tsp_td3/baseline/low/td3"
+    },
+    {
+      "pipeline_id": "weighted_tsp_td3",
+      "display_name": "Weighted-TSP + TD3",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/weighted_tsp_td3/baseline/medium/td3"
+    },
+    {
+      "pipeline_id": "weighted_tsp_td3",
+      "display_name": "Weighted-TSP + TD3",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/weighted_tsp_td3/baseline/high/td3"
+    },
+    {
+      "pipeline_id": "sa_d3qn",
+      "display_name": "SA-D3QN",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/sa_d3qn/low/d3qn"
+    },
+    {
+      "pipeline_id": "sa_d3qn",
+      "display_name": "SA-D3QN",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/sa_d3qn/medium/d3qn"
+    },
+    {
+      "pipeline_id": "sa_d3qn",
+      "display_name": "SA-D3QN",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/sa_d3qn/high/d3qn"
+    },
+    {
+      "pipeline_id": "drl_sa",
+      "display_name": "DRL-SA",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drl_sa/low/d3qn"
+    },
+    {
+      "pipeline_id": "drl_sa",
+      "display_name": "DRL-SA",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drl_sa/medium/d3qn"
+    },
+    {
+      "pipeline_id": "drl_sa",
+      "display_name": "DRL-SA",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/drl_sa/high/d3qn"
+    }
+  ],
+  "notes": [
+    "Incomplete, timeout, and QoS-infeasible runs retain their raw status.",
+    "No diagnostic time is substituted for a completed objective.",
+    "All present records are tied to a source directory and map SHA-256."
+  ]
+}

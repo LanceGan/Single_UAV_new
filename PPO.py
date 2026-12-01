@@ -7,7 +7,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from td3_actor import Actor
+from td3_actor import Actor, FinalActor
 
 
 class ValueNetwork(nn.Module):
@@ -45,23 +45,37 @@ class PPOAgent:
         max_grad_norm=0.5,
         seed=1,
         device=None,
+        action_order="legacy",
     ):
+        if action_order not in ("legacy", "final"):
+            raise ValueError("action_order must be 'legacy' or 'final'")
+        self.action_order = action_order
         self.device = torch.device(
             device or ("cuda" if torch.cuda.is_available() else "cpu")
         )
         torch.manual_seed(seed)
         max_action = torch.as_tensor(max_action, dtype=torch.float32, device=self.device)
         self.max_action = max_action
-        self.min_action = torch.tensor(
-            [-max_action[0].item(), 0.0], dtype=torch.float32, device=self.device
-        )
-        self.actor = Actor(state_dim, action_dim, net_width, max_action).to(self.device)
+        if action_order == "final":
+            self.min_action = torch.tensor(
+                [0.0, -max_action[1].item()], dtype=torch.float32, device=self.device
+            )
+        else:
+            self.min_action = torch.tensor(
+                [-max_action[0].item(), 0.0], dtype=torch.float32, device=self.device
+            )
+        actor_class = FinalActor if action_order == "final" else Actor
+        self.actor = actor_class(state_dim, action_dim, net_width, max_action).to(self.device)
         self.value = ValueNetwork(state_dim, net_width).to(self.device)
         self.log_std = nn.Parameter(
             torch.tensor([-1.4, -1.5], dtype=torch.float32, device=self.device)
         )
         # Heading uses radians directly; distance is scaled to avoid huge noise.
-        self.std_scale = torch.tensor([1.0, 0.1], dtype=torch.float32, device=self.device)
+        self.std_scale = torch.tensor(
+            [0.1, 1.0] if action_order == "final" else [1.0, 0.1],
+            dtype=torch.float32,
+            device=self.device,
+        )
         self.actor_optimizer = torch.optim.Adam(
             [*self.actor.parameters(), self.log_std], lr=actor_lr
         )
@@ -175,8 +189,28 @@ class PPOAgent:
                     demo_states, demo_actions = demo_pair
                     demo_idx = torch.randint(0, demo_states.shape[0], (demo_batch,), device=self.device)
                     pred = self.actor(demo_states[demo_idx])
-                    heading = (1.0 - torch.cos(pred[:, :1] - demo_actions[demo_idx][:, :1])).mean()
-                    distance = ((pred[:, 1:2] - demo_actions[demo_idx][:, 1:2]) / self.max_action[1]).pow(2).mean()
+                    if self.action_order == "final":
+                        heading = (
+                            1.0 - torch.cos(
+                                pred[:, 1:2] - demo_actions[demo_idx][:, 1:2]
+                            )
+                        ).mean()
+                        distance = (
+                            (
+                                pred[:, :1] - demo_actions[demo_idx][:, :1]
+                            ) / self.max_action[0]
+                        ).pow(2).mean()
+                    else:
+                        heading = (
+                            1.0 - torch.cos(
+                                pred[:, :1] - demo_actions[demo_idx][:, :1]
+                            )
+                        ).mean()
+                        distance = (
+                            (
+                                pred[:, 1:2] - demo_actions[demo_idx][:, 1:2]
+                            ) / self.max_action[1]
+                        ).pow(2).mean()
                     bc_loss = heading + distance
                     policy_loss = policy_loss + bc_weight * bc_loss
 
@@ -221,10 +255,20 @@ class PPOAgent:
             indices = torch.randint(0, states.shape[0], (min(int(batch_size), states.shape[0]),))
             predicted = self.actor(states[indices])
             target = actions[indices]
-            heading_loss = (1.0 - torch.cos(predicted[:, :1] - target[:, :1])).mean()
-            distance_loss = (
-                (predicted[:, 1:2] - target[:, 1:2]) / self.max_action[1]
-            ).pow(2).mean()
+            if self.action_order == "final":
+                heading_loss = (
+                    1.0 - torch.cos(predicted[:, 1:2] - target[:, 1:2])
+                ).mean()
+                distance_loss = (
+                    (predicted[:, :1] - target[:, :1]) / self.max_action[0]
+                ).pow(2).mean()
+            else:
+                heading_loss = (
+                    1.0 - torch.cos(predicted[:, :1] - target[:, :1])
+                ).mean()
+                distance_loss = (
+                    (predicted[:, 1:2] - target[:, 1:2]) / self.max_action[1]
+                ).pow(2).mean()
             loss = heading_loss + distance_loss
             self.actor_optimizer.zero_grad()
             loss.backward()

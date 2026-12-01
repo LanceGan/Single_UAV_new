@@ -26,7 +26,8 @@ from evaluation_protocol import (
     equivalent_step_count,
 )
 from training_config import ALGORITHMS
-from td3_actor import Actor
+from td3_actor import Actor, FinalActor
+from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
@@ -75,10 +76,21 @@ class RunContext:
     policy_interval_s: float = DEFAULT_POLICY_INTERVAL_S
     bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ
     data_rate_in_mb: bool = True
+    protocol_mode: str = "legacy"
+    max_speed_mps: float = 0.25
+    protocol: object = PROTOCOL
 
     @property
     def action_repeat(self):
         return action_repeat_count(self.policy_interval_s, self.delta_t)
+
+    def action_bounds(self):
+        if self.protocol_mode == "final":
+            return self.protocol.action_bounds()
+        return (
+            np.asarray([-np.pi, 0.0], dtype=np.float32),
+            np.asarray([np.pi, self.max_speed_mps], dtype=np.float32),
+        )
 
 
 def method_display_name(algorithm):
@@ -86,11 +98,16 @@ def method_display_name(algorithm):
     return str(algorithm).upper().removesuffix("_BC").replace("_", "-")
 
 
-def _map_hashes():
-    data_dir = ROOT / "results" / "datas"
+def _map_hashes(protocol_mode="legacy"):
+    if protocol_mode == "final":
+        data_dir = Path(PROTOCOL.map_directory)
+        names = ("RadioMap_G2A.npz", "RadioMap_A2G.npz")
+    else:
+        data_dir = ROOT / "results" / "datas"
+        names = ("Radio_datas.npz", "Radio_datas_A2G.npz")
     return {
         name: hashlib.sha256((data_dir / name).read_bytes()).hexdigest()
-        for name in ("Radio_datas.npz", "Radio_datas_A2G.npz")
+        for name in names
     }
 
 
@@ -107,6 +124,13 @@ def load_run_context(
     if not config_path.is_file():
         raise FileNotFoundError(f"run_config.json not found in {run_dir}")
     config = json.loads(config_path.read_text(encoding="utf-8"))
+    protocol_mode = str(
+        config.get("protocol_mode")
+        or ("final" if config.get("protocol_version") == PROTOCOL.version else "legacy")
+    )
+    if protocol_mode not in ("legacy", "final"):
+        raise ValueError(f"unsupported protocol_mode: {protocol_mode!r}")
+    final = protocol_mode == "final"
     missing = sorted(REQUIRED_CONFIG_FIELDS - config.keys())
     if missing:
         raise ValueError(f"run_config.json missing required fields: {', '.join(missing)}")
@@ -115,11 +139,13 @@ def load_run_context(
     if config["variant"] not in World.VARIANTS:
         raise ValueError(f"unsupported variant: {config['variant']!r}")
     a2g_blind = bool(config.get("a2g_blind", False))
-    source_total_steps = int(config.get("total_steps", 1000))
+    source_total_steps = int(
+        config.get("total_steps", PROTOCOL.horizon_steps if final else 1000)
+    )
     if source_total_steps <= 0:
         raise ValueError("run_config.json total_steps must be positive")
     source_delta_t = float(
-        config.get("delta_t_s", TRAINING_CONTROL_INTERVAL_S)
+        config.get("delta_t_s", PROTOCOL.delta_t_s if final else TRAINING_CONTROL_INTERVAL_S)
     )
     target_delta_t = (
         source_delta_t if delta_t is None else float(delta_t)
@@ -135,9 +161,12 @@ def load_run_context(
     )
     if target_total_steps <= 0:
         raise ValueError("total_steps must be positive")
-    target_policy_interval = float(
-        source_delta_t if policy_interval_s is None else policy_interval_s
-    )
+    if final and policy_interval_s is None:
+        target_policy_interval = 0.1
+    else:
+        target_policy_interval = float(
+            source_delta_t if policy_interval_s is None else policy_interval_s
+        )
     action_repeat_count(target_policy_interval, target_delta_t)
     source_bandwidth_mhz = float(config.get("bandwidth_mhz", 1.0))
     target_bandwidth_mhz = (
@@ -145,7 +174,9 @@ def load_run_context(
     )
     if target_bandwidth_mhz <= 0.0:
         raise ValueError("bandwidth_mhz must be positive")
-    source_dist_max = float(config.get("dist_max", 0.25))
+    source_dist_max = float(
+        config.get("dist_max", PROTOCOL.world_speed_max if final else 0.25)
+    )
     target_dist_max = source_dist_max * target_delta_t / source_delta_t
     qos_enforcement = str(config.get("qos_enforcement", "hard"))
     if qos_enforcement not in World.QOS_ENFORCEMENT_MODES:
@@ -176,7 +207,7 @@ def load_run_context(
     payloads = np.asarray(config["payloads_mb"], dtype=float)
     if len(order) != len(payloads) or sorted(order) != list(range(1, len(payloads) + 1)):
         raise ValueError("run_config.json has inconsistent order and payloads_mb")
-    actual_hashes = _map_hashes()
+    actual_hashes = _map_hashes(protocol_mode)
     if config["map_hashes"] != actual_hashes:
         raise ValueError("fixed radio maps do not match the maps recorded during training")
     return RunContext(
@@ -199,6 +230,10 @@ def load_run_context(
         policy_interval_s=target_policy_interval,
         bandwidth_mhz=target_bandwidth_mhz,
         data_rate_in_mb=bandwidth_mhz is not None or "bandwidth_mhz" in config,
+        protocol_mode=protocol_mode,
+        max_speed_mps=(
+            PROTOCOL.speed_max_mps if final else target_dist_max
+        ),
     )
 
 
@@ -241,21 +276,31 @@ def load_actor(
     net_width,
     algorithm="td3",
     max_distance=0.25,
+    max_action_value=None,
+    final_action_order=False,
 ):
     checkpoint = Path(checkpoint)
     if not checkpoint.is_file():
         raise FileNotFoundError(f"checkpoint not found: {checkpoint}")
+    second_bound = float(max_distance if max_action_value is None else max_action_value)
     max_action = torch.tensor(
-        [math.pi, float(max_distance)], dtype=torch.float32
+        [second_bound, math.pi] if final_action_order else [math.pi, second_bound],
+        dtype=torch.float32,
     )
     if algorithm == "sac":
         from SAC import SACDeploymentActor, SACActor
 
-        policy = SACActor(state_dim, net_width, max_action).cpu()
+        policy = SACActor(
+            state_dim,
+            net_width,
+            max_action,
+            action_order="final" if final_action_order else "legacy",
+        ).cpu()
         actor = SACDeploymentActor(policy).cpu()
         checkpoint_actor = policy
     else:
-        actor = Actor(state_dim, 2, net_width, max_action).cpu()
+        actor_class = FinalActor if final_action_order else Actor
+        actor = actor_class(state_dim, 2, net_width, max_action).cpu()
         checkpoint_actor = actor
     try:
         state_dict = torch.load(checkpoint, map_location="cpu", weights_only=True)
@@ -294,6 +339,32 @@ def classify_termination(
 
 
 def _build_world(context):
+    if context.protocol_mode == "final":
+        return World(
+            length=PROTOCOL.world_length,
+            width=PROTOCOL.world_length,
+            uav_num=1,
+            dist_max=PROTOCOL.world_speed_max,
+            delta_t=PROTOCOL.delta_t_s,
+            t=context.total_steps,
+            uav_h=float(context.config["uav_h"]),
+            data_size=300,
+            data_sizes=context.payloads_mb,
+            outage_max_s=context.outage_max_s,
+            state_outage_max_s=float(context.config["outage_max_s"]),
+            ini_loc=PROTOCOL.start_world,
+            end_loc=PROTOCOL.end_world,
+            users_name=str(ROOT / "results" / "datas" / "Users_8.txt"),
+            BS_loc=PROTOCOL.gbs_world,
+            traverse_sequence=list(context.order),
+            variant=context.variant,
+            a2g_blind=context.a2g_blind,
+            outage_probability_threshold=context.outage_probability_threshold,
+            qos_enforcement=context.qos_enforcement,
+            bandwidth_mhz=context.bandwidth_mhz,
+            data_rate_in_mb=context.data_rate_in_mb,
+            protocol_mode="final",
+        )
     return World(
         length=context.length,
         width=context.width,
@@ -329,6 +400,12 @@ def evaluate_checkpoint(context, checkpoint):
         context.net_width,
         algorithm=context.algorithm,
         max_distance=context.dist_max,
+        max_action_value=(
+            context.max_speed_mps
+            if context.protocol_mode == "final"
+            else context.dist_max
+        ),
+        final_action_order=context.protocol_mode == "final",
     )
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)
@@ -349,6 +426,13 @@ def rollout(context, world, act, action_repeat=None):
     )
     if action_repeat <= 0:
         raise ValueError("action_repeat must be positive")
+    if hasattr(context, "action_bounds"):
+        lower, upper = context.action_bounds()
+    elif getattr(context, "protocol_mode", "legacy") == "final":
+        lower, upper = PROTOCOL.action_bounds()
+    else:
+        lower = np.asarray([-math.pi, 0.0])
+        upper = np.asarray([math.pi, context.dist_max])
     with contextlib.redirect_stdout(io.StringIO()):
         state, step = world.reset()
     positions = [[world.UAVs[0].x, world.UAVs[0].y]]
@@ -374,14 +458,14 @@ def rollout(context, world, act, action_repeat=None):
         if action_repeat == 1:
             action = np.clip(
                 np.asarray(act(state), dtype=float),
-                [-math.pi, 0.0],
-                [math.pi, context.dist_max],
+                lower,
+                upper,
             )
         elif held_absolute_heading is None or step % action_repeat == 0:
             policy_action = np.clip(
                 np.asarray(act(state), dtype=float),
-                [-math.pi, 0.0],
-                [math.pi, context.dist_max],
+                lower,
+                upper,
             )
             absolute = world.action_to_absolute(policy_action)
             held_absolute_heading = float(absolute[0])
@@ -392,8 +476,8 @@ def rollout(context, world, act, action_repeat=None):
             ))
             action = np.clip(
                 action,
-                [-math.pi, 0.0],
-                [math.pi, context.dist_max],
+                lower,
+                upper,
             )
         else:
             action = world.absolute_to_action(np.array(
@@ -402,8 +486,8 @@ def rollout(context, world, act, action_repeat=None):
             ))
             action = np.clip(
                 action,
-                [-math.pi, 0.0],
-                [math.pi, context.dist_max],
+                lower,
+                upper,
             )
         previous_position = np.array([world.UAVs[0].x, world.UAVs[0].y])
         previous_visit = world.Traverse_order
@@ -513,7 +597,7 @@ def rollout(context, world, act, action_repeat=None):
         "inspection_order": list(context.order),
         "payloads_mb": context.payloads_mb.tolist(),
         "visits": visits,
-        "map_hashes": _map_hashes(),
+        "map_hashes": _map_hashes(context.protocol_mode),
     }
     return report, trace
 

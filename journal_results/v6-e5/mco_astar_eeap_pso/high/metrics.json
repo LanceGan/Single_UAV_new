@@ -1,0 +1,420 @@
+{
+  "algorithm": "MCO-A* + EEAP-PSO",
+  "pipeline_id": "mco_astar_eeap_pso",
+  "level": "high",
+  "protocol_version": "paper-final-v1",
+  "protocol": {
+    "version": "paper-final-v1",
+    "area_m": 2000.0,
+    "map_size": 401,
+    "map_resolution_m": 5.0,
+    "uav_altitude_m": 100.0,
+    "gbs_height_m": 25.0,
+    "start_xy_m": [
+      262.0,
+      265.0
+    ],
+    "end_xy_m": [
+      1895.0,
+      1112.0
+    ],
+    "inspection_xy_m": [
+      [
+        850.0,
+        435.0
+      ],
+      [
+        555.0,
+        1145.0
+      ],
+      [
+        955.0,
+        1795.0
+      ],
+      [
+        1550.0,
+        1690.0
+      ],
+      [
+        1230.0,
+        1320.0
+      ],
+      [
+        1370.0,
+        665.0
+      ],
+      [
+        100.0,
+        1900.0
+      ],
+      [
+        1900.0,
+        100.0
+      ]
+    ],
+    "payload_low_mb": [
+      60.0,
+      75.0,
+      45.0,
+      55.0,
+      60.0,
+      45.0,
+      55.0,
+      55.0
+    ],
+    "payload_medium_mb": [
+      120.0,
+      150.0,
+      90.0,
+      110.0,
+      120.0,
+      90.0,
+      110.0,
+      110.0
+    ],
+    "payload_high_mb": [
+      165.0,
+      170.0,
+      210.0,
+      200.0,
+      195.0,
+      180.0,
+      190.0,
+      190.0
+    ],
+    "gbs_xyz_m": [
+      [
+        477.0,
+        456.0,
+        25.0
+      ],
+      [
+        1489.0,
+        489.0,
+        25.0
+      ],
+      [
+        463.0,
+        1378.0,
+        25.0
+      ],
+      [
+        1348.0,
+        1489.0,
+        25.0
+      ]
+    ],
+    "delta_t_s": 0.1,
+    "horizon_steps": 10000,
+    "mission_horizon_s": 1000.0,
+    "speed_max_mps": 20.0,
+    "acceptance_radius_m": 5.0,
+    "outage_probability_threshold": 0.5,
+    "outage_budget_s": 5.0,
+    "bandwidth_mhz": 20.0,
+    "carrier_frequency_ghz": 2.0,
+    "g2a_sinr_threshold_db": 0.0,
+    "g2a_noise_dbm": -91.99,
+    "a2g_noise_dbm": -95.99,
+    "gbs_power_dbm": 46.0,
+    "uav_power_dbm": 20.0,
+    "downtilt_deg": 12.0,
+    "rician_k_db": 15.0,
+    "map_pilot_samples": 10000,
+    "map_evaluation_samples": 10000,
+    "building_seed": 1,
+    "training_seed": 1,
+    "training_episodes": 3000,
+    "gamma": 0.999,
+    "priga_population": 25,
+    "priga_generations": 500,
+    "priga_parent_ratio": 0.2,
+    "priga_mutation_probability": 0.05,
+    "map_directory": "/Users/ganruijie.1/grj/Single_UAV_new/results/radio_maps_v6"
+  },
+  "inspection_order": [
+    8,
+    6,
+    1,
+    2,
+    7,
+    3,
+    5,
+    4
+  ],
+  "payloads_mb": [
+    165.0,
+    170.0,
+    210.0,
+    200.0,
+    195.0,
+    180.0,
+    190.0,
+    190.0
+  ],
+  "success": true,
+  "mission_complete": true,
+  "qos_feasible": true,
+  "termination_reason": "success",
+  "failure": null,
+  "visited_inspection_points": 8,
+  "expected_inspection_points": 8,
+  "uploaded_mb": 1500.0,
+  "expected_upload_mb": 1500.0,
+  "task_time_s": 532.0,
+  "transmission_delay_s": 82.10000000000001,
+  "objective_s": 614.1,
+  "max_continuous_outage_s": 4.153718800000009,
+  "cumulative_probability_integral_s": 84.88143920000027,
+  "qos_limit_s": 5.0,
+  "trajectory_steps": 5320,
+  "boundary_clips": 0,
+  "planner": {
+    "algorithm": "MCO-A* adapted to final 2 m / 0.1 s execution",
+    "profile": "final-hard-qos-binary-outage-state",
+    "qos_constraint": "max_contiguous_outage",
+    "qos_slots": 50,
+    "searches": 21,
+    "expansions": 7967713,
+    "generated_states": 8070724,
+    "runtime_s": 25.867961040697992,
+    "failures": [
+      {
+        "purpose": "upload_hub",
+        "status": "expansion_limit",
+        "message": "maximum expansions reached before the goal"
+      },
+      {
+        "purpose": "upload_hub",
+        "status": "expansion_limit",
+        "message": "maximum expansions reached before the goal"
+      },
+      {
+        "purpose": "upload_hub",
+        "status": "expansion_limit",
+        "message": "maximum expansions reached before the goal"
+      },
+      {
+        "purpose": "upload_hub",
+        "status": "expansion_limit",
+        "message": "maximum expansions reached before the goal"
+      }
+    ],
+    "plans": [
+      {
+        "traverse_order": 0,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 132263,
+        "target_node": 51000,
+        "goal_node": 51000,
+        "path_nodes": 902,
+        "path_steps": 901,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 1,
+        "purpose": "upload_hub",
+        "transmit": false,
+        "start_node": 53001,
+        "target_node": 333017,
+        "goal_node": 53001,
+        "path_nodes": 1,
+        "path_steps": 0,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 1,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 53001,
+        "target_node": 333017,
+        "goal_node": 333017,
+        "path_nodes": 545,
+        "path_steps": 544,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 2,
+        "purpose": "upload_hub",
+        "transmit": false,
+        "start_node": 331015,
+        "target_node": 217642,
+        "goal_node": 331015,
+        "path_nodes": 1,
+        "path_steps": 0,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 2,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 331015,
+        "target_node": 217642,
+        "goal_node": 217642,
+        "path_nodes": 374,
+        "path_steps": 373,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 3,
+        "purpose": "upload_hub",
+        "transmit": false,
+        "start_node": 219645,
+        "target_node": 572849,
+        "goal_node": 219645,
+        "path_nodes": 1,
+        "path_steps": 0,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 3,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 219645,
+        "target_node": 572849,
+        "goal_node": 572849,
+        "path_nodes": 533,
+        "path_steps": 532,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 4,
+        "purpose": "upload_hub",
+        "transmit": false,
+        "start_node": 571848,
+        "target_node": 951000,
+        "goal_node": 571848,
+        "path_nodes": 1,
+        "path_steps": 0,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 4,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 571848,
+        "target_node": 951000,
+        "goal_node": 951000,
+        "path_nodes": 607,
+        "path_steps": 606,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 5,
+        "purpose": "upload_hub",
+        "transmit": false,
+        "start_node": 948999,
+        "target_node": 898374,
+        "goal_node": 932124,
+        "path_nodes": 160,
+        "path_steps": 159,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 5,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 949092,
+        "target_node": 898374,
+        "goal_node": 898374,
+        "path_nodes": 385,
+        "path_steps": 384,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 6,
+        "purpose": "upload_hub",
+        "transmit": false,
+        "start_node": 900375,
+        "target_node": 661275,
+        "goal_node": 900375,
+        "path_nodes": 1,
+        "path_steps": 0,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 6,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 900375,
+        "target_node": 661275,
+        "goal_node": 661275,
+        "path_nodes": 379,
+        "path_steps": 378,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 7,
+        "purpose": "upload_hub",
+        "transmit": false,
+        "start_node": 663276,
+        "target_node": 846620,
+        "goal_node": 663276,
+        "path_nodes": 1,
+        "path_steps": 0,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 7,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 663276,
+        "target_node": 846620,
+        "goal_node": 846620,
+        "path_nodes": 345,
+        "path_steps": 344,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 8,
+        "purpose": "upload_hub",
+        "transmit": false,
+        "start_node": 844617,
+        "target_node": 557503,
+        "goal_node": 844617,
+        "path_nodes": 1,
+        "path_steps": 0,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      },
+      {
+        "traverse_order": 8,
+        "purpose": "target",
+        "transmit": true,
+        "start_node": 844617,
+        "target_node": 557503,
+        "goal_node": 557503,
+        "path_nodes": 461,
+        "path_steps": 460,
+        "outage_streak_end_slots": 0,
+        "status": "success"
+      }
+    ],
+    "optimality_scope": "shortest feasible trajectory per planned segment on the adapted lattice"
+  },
+  "planning_note": "MCO-A* uses a conservative binary outage-state approximation during search; the reported QoS metrics come from the final World's P_out*dt continuous-outage ledger.",
+  "map_hashes": {
+    "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
+    "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
+  },
+  "sequence_meta": {
+    "method": "precomputed EEAP-PSO order",
+    "order_source": "command line"
+  }
+}

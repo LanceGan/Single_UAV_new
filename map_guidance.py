@@ -16,33 +16,55 @@ class MapGuide:
     def __init__(self, world, use_a2g=True):
         self.world = world
         self.use_a2g = bool(use_a2g)
-        self.shape = world.radio_maps.a2g_snr.shape
-        yy, xx = np.indices(self.shape)
-        self.xy = np.column_stack((xx.ravel(), yy.ravel())) / 10.0
+        if getattr(world, "protocol_mode", "legacy") == "final":
+            self.shape = world.radio_maps.shape
+            yy, xx = np.indices(self.shape)
+            x_coordinates = world.radio_maps.x_m
+            y_coordinates = world.radio_maps.y_m
+            self.xy = np.column_stack(
+                (
+                    x_coordinates[xx.ravel()],
+                    y_coordinates[yy.ravel()],
+                )
+            ) / 100.0
+            self.resolution_world = (
+                float(x_coordinates[1] - x_coordinates[0]) / 100.0
+            )
+            a2g_snr = world.radio_maps.a2g_mean_snr_db_grid
+            g2a_outage = world.radio_maps.g2a_outage_probability_grid
+        else:
+            self.shape = world.radio_maps.a2g_snr.shape
+            yy, xx = np.indices(self.shape)
+            self.xy = np.column_stack((xx.ravel(), yy.ravel())) / 10.0
+            self.resolution_world = 0.1
+            a2g_snr = world.radio_maps.a2g_snr
+            g2a_outage = world.radio_maps.g2a_outage
         if getattr(world, "data_rate_in_mb", True):
-            self.rate = np.asarray([
-                data_rate_mb_s(snr_db, world.BandWidth)
-                for snr_db in world.radio_maps.a2g_snr.ravel()
-            ])
+            self.rate = (
+                float(world.BandWidth)
+                * np.log2(1.0 + 10.0 ** (a2g_snr / 10.0))
+                / 8.0
+            ).ravel()
         else:
             self.rate = (
-                np.log2(1 + 10 ** (world.radio_maps.a2g_snr.ravel() / 10))
+                np.log2(1 + 10 ** (a2g_snr.ravel() / 10))
                 * world.BandWidth
             )
         threshold = getattr(world, "outage_probability_threshold", 0.5)
-        self.outage = (
-            world.radio_maps.g2a_outage.ravel()
-            >= threshold
-        )
+        self.outage = g2a_outage.ravel() >= threshold
         self.key = None
         self.route = []
         self.index = 0
+        self._base_graph_cache = None
 
     def _node(self, xy):
-        x, y = np.rint(np.asarray(xy) * 10).astype(int)
+        scale = 20.0 if getattr(self.world, "protocol_mode", "legacy") == "final" else 10.0
+        x, y = np.rint(np.asarray(xy) * scale).astype(int)
         return int(np.clip(y, 0, self.shape[0] - 1) * self.shape[1] + np.clip(x, 0, self.shape[1] - 1))
 
     def _graph(self, blocked=None):
+        if blocked is None and self._base_graph_cache is not None:
+            return self._base_graph_cache
         ids = np.arange(len(self.xy)).reshape(self.shape)
         sources, targets, costs = [], [], []
         speed = self.world.dist_max / self.world.delta_T
@@ -53,10 +75,16 @@ class MapGuide:
             dst = ids[y0+dy:y1+dy, x0+dx:x1+dx].ravel()
             valid = np.ones(len(src), dtype=bool) if blocked is None else ~(blocked[src] | blocked[dst])
             src, dst = src[valid], dst[valid]
-            dt = math.hypot(dx, dy) * 0.1 / speed
+            dt = math.hypot(dx, dy) * self.resolution_world / speed
             sources.append(src); targets.append(dst)
             costs.append(dt * (1 + 10 * self.outage[dst]))
-        return coo_matrix((np.concatenate(costs), (np.concatenate(sources), np.concatenate(targets))), shape=(len(self.xy), len(self.xy))).tocsr()
+        graph = coo_matrix(
+            (np.concatenate(costs), (np.concatenate(sources), np.concatenate(targets))),
+            shape=(len(self.xy), len(self.xy)),
+        ).tocsr()
+        if blocked is None:
+            self._base_graph_cache = graph
+        return graph
 
     def _reconstruct(self, source, destination, predecessors):
         nodes = [destination]
@@ -77,7 +105,8 @@ class MapGuide:
             self.route = self._reconstruct(source, target, predecessors) + [np.asarray(w.target_loc)]
         else:
             # Never enter the next target's acceptance disk before clearing data.
-            blocked = np.linalg.norm(self.xy - w.target_loc, axis=1) <= w.distance + 0.15
+            guard = 0.15 if getattr(w, "protocol_mode", "legacy") == "legacy" else 0.0
+            blocked = np.linalg.norm(self.xy - w.target_loc, axis=1) <= w.distance + guard
             # Exploration may place the UAV in the 0.15-wide guard ring without
             # actually entering the target's acceptance disk.  Removing that
             # source node would isolate Dijkstra at its starting point, so let
@@ -119,19 +148,47 @@ class MapGuide:
         delta = self.route[end] - position
         distance = min(float(np.linalg.norm(delta)), w.dist_max)
         self.index = end
-        action = np.array([math.atan2(delta[1], delta[0]), distance])
+        final = getattr(w, "protocol_mode", "legacy") == "final"
+        if final:
+            speed = distance * 100.0 / w.delta_T
+            action = np.array([speed, math.atan2(delta[1], delta[0])])
+        else:
+            action = np.array([math.atan2(delta[1], delta[0]), distance])
         if rng is None or (angle_noise == 0.0 and distance_noise == 0.0):
             return action
-        noisy = action + rng.normal(0.0, [angle_noise, distance_noise])
-        noisy[0] = (noisy[0] + math.pi) % (2 * math.pi) - math.pi
-        noisy[1] = np.clip(noisy[1], 0.0, w.dist_max)
-        endpoint = position + noisy[1] * np.array([math.cos(noisy[0]), math.sin(noisy[0])])
+        if final:
+            noisy = action + rng.normal(
+                0.0, [distance_noise, angle_noise]
+            )
+            noisy[0] = np.clip(noisy[0], 0.0, w.final_protocol.speed_max_mps)
+            noisy[1] = (noisy[1] + math.pi) % (2 * math.pi) - math.pi
+            speed_index, heading_index = 0, 1
+        else:
+            noisy = action + rng.normal(0.0, [angle_noise, distance_noise])
+            noisy[0] = (noisy[0] + math.pi) % (2 * math.pi) - math.pi
+            speed_index, heading_index = 1, 0
+        if final:
+            speed_max = w.final_protocol.speed_max_mps
+            noisy[speed_index] = np.clip(noisy[speed_index], 0.0, speed_max)
+            displacement = noisy[speed_index] * w.delta_T / 100.0
+        else:
+            noisy[speed_index] = np.clip(noisy[speed_index], 0.0, w.dist_max)
+            displacement = noisy[speed_index]
+        endpoint = position + displacement * np.array(
+            [math.cos(noisy[heading_index]), math.sin(noisy[heading_index])]
+        )
         if np.any(endpoint < 0) or endpoint[0] > w.length or endpoint[1] > w.width:
             return action
         if not w.transmit and np.linalg.norm(endpoint - w.target_loc) <= w.distance:
             return action
         # Guidance noise must not turn a safe planned step into an outage step.
-        intended = position + action[1] * np.array([math.cos(action[0]), math.sin(action[0])])
+        if final:
+            intended_displacement = action[speed_index] * w.delta_T / 100.0
+        else:
+            intended_displacement = action[speed_index]
+        intended = position + intended_displacement * np.array(
+            [math.cos(action[heading_index]), math.sin(action[heading_index])]
+        )
         threshold = getattr(w, "outage_probability_threshold", 0.5)
         if (w.get_g2a_outage_probability([endpoint]) >= threshold
                 > w.get_g2a_outage_probability([intended])):

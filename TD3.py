@@ -5,7 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.tensorboard import SummaryWriter
 from demonstration import behavior_cloning_loss
-from td3_actor import Actor
+from td3_actor import Actor, FinalActor
 
 def _default_device():
     if torch.cuda.is_available():
@@ -81,12 +81,17 @@ class TD3(object):
 		a_lr=1e-4,
 		c_lr=1e-4,
 		Q_batchsize = 256,
-		device=None
+		device=None,
+		action_order="legacy",
 	):
+		if action_order not in ("legacy", "final"):
+			raise ValueError("action_order must be 'legacy' or 'final'")
+		self.action_order = action_order
 		self.device = torch.device(device) if device is not None else _default_device()
 		self.writer = SummaryWriter(train_path)
 		max_action = torch.tensor(max_action, dtype=torch.float32).to(self.device)
-		self.actor = Actor(state_dim, action_dim, net_width, max_action).to(self.device)
+		actor_class = FinalActor if action_order == "final" else Actor
+		self.actor = actor_class(state_dim, action_dim, net_width, max_action).to(self.device)
 		self.actor_optimizer = torch.optim.Adam(self.actor.parameters(), lr=a_lr)
 		self.actor_target = copy.deepcopy(self.actor)
 
@@ -97,10 +102,17 @@ class TD3(object):
 		self.env_with_Dead = env_with_Dead
 		self.action_dim = action_dim
 		self.max_action = max_action
-		self.min_action = torch.stack((-max_action[0], torch.zeros_like(max_action[1])))
+		if action_order == "final":
+			self.min_action = torch.stack((torch.zeros_like(max_action[0]), -max_action[1]))
+		else:
+			self.min_action = torch.stack((-max_action[0], torch.zeros_like(max_action[1])))
 		self.gamma = gamma
-		self.policy_noise = 0.2*max_action
-		self.noise_clip = 0.5*max_action
+		if action_order == "final":
+			self.policy_noise = torch.tensor([2.0, 0.2], device=self.device)
+			self.noise_clip = torch.tensor([4.0, 0.5], device=self.device)
+		else:
+			self.policy_noise = 0.2*max_action
+			self.noise_clip = 0.5*max_action
 		self.tau = 0.005
 		self.Q_batchsize = Q_batchsize
 		self.delay_counter = -1
@@ -155,7 +167,13 @@ class TD3(object):
 			# Update Actor
 			pred = self.actor(s)
 			q_term = -self.q_critic.Q1(s, pred).mean()
-			bc_term = behavior_cloning_loss(pred, a, demo_mask, self.max_action[1])
+			bc_term = behavior_cloning_loss(
+				pred,
+				a,
+				demo_mask,
+				float(self.max_action[-1 if self.action_order == "legacy" else 0]),
+				speed_first=self.action_order == "final",
+			)
 			a_loss = q_term + self.bc_weight * bc_term
 			self.writer.add_scalar('a_loss', q_term, self.a_iteration)
 			self.writer.add_scalar('bc_loss', bc_term, self.a_iteration)

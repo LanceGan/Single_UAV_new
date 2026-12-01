@@ -6,7 +6,7 @@ class ReplayBuffer(object):
     """Separate online and demonstration replay with fixed-ratio mixing."""
 
     def __init__(self, state_dim, action_dim, max_size=int(1e6),
-                 demo_max_size=None, demo_fraction=0.25):
+                 demo_max_size=None, demo_fraction=0.25, device=None):
         if not 0.0 <= demo_fraction <= 1.0:
             raise ValueError("demo_fraction must be between 0 and 1")
         self.max_size = int(max_size)
@@ -29,7 +29,9 @@ class ReplayBuffer(object):
         self.demo_next_state = np.zeros((self.demo_max_size, state_dim))
         self.demo_dead = np.zeros((self.demo_max_size, 1))
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        if device is None:
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = torch.device(device)
 
     @property
     def total_size(self):
@@ -76,7 +78,7 @@ class ReplayBuffer(object):
         permutation = np.random.permutation(online_count + demo_count)
         return [array[permutation] for array in arrays], mask[permutation]
 
-    def sample(self, batch_size, with_demo=False):
+    def sample(self, batch_size, with_demo=False, device=None):
         if self.total_size == 0:
             raise ValueError("cannot sample an empty replay buffer")
         batch_size = int(batch_size)
@@ -93,7 +95,13 @@ class ReplayBuffer(object):
             online_count = batch_size - demo_count
 
         arrays, demo_mask = self._arrays(online_count, demo_count)
-        tensors = tuple(torch.FloatTensor(array).to(self.device) for array in arrays)
+        target_device = self.device if device is None else torch.device(device)
+        tensors = tuple(
+            torch.as_tensor(array, dtype=torch.float32, device=target_device)
+            for array in arrays
+        )
         if with_demo:
-            tensors += (torch.FloatTensor(demo_mask).to(self.device),)
+            tensors += (
+                torch.as_tensor(demo_mask, dtype=torch.float32, device=target_device),
+            )
         return tensors

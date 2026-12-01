@@ -8,6 +8,7 @@ from fixed_radio_maps import FixedRadioMaps
 from numpy import linalg as LA
 from rural_world import Rural_world
 from evaluation_protocol import DEFAULT_BANDWIDTH_MHZ, data_rate_mb_s
+from simulation_protocol import load_protocol
 
 
 class World(object):
@@ -38,7 +39,8 @@ class World(object):
                  objective_w1=0.5, objective_w2=0.5, state_outage_max_s=None,
                  outage_probability_threshold=0.5, qos_enforcement="hard",
                  bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
-                 data_rate_in_mb=True):
+                 data_rate_in_mb=True, protocol_mode="legacy",
+                 map_directory=None, fading_seed=None):
         if variant not in self.VARIANTS:
             raise ValueError(f"unknown variant {variant!r}; expected one of {self.VARIANTS}")
         if qos_enforcement not in self.QOS_ENFORCEMENT_MODES:
@@ -46,6 +48,12 @@ class World(object):
                 f"unknown qos_enforcement {qos_enforcement!r}; "
                 f"expected one of {self.QOS_ENFORCEMENT_MODES}"
             )
+        if protocol_mode not in ("legacy", "final"):
+            raise ValueError("protocol_mode must be 'legacy' or 'final'")
+        self.protocol_mode = protocol_mode
+        self.final_protocol = load_protocol(map_directory) if protocol_mode == "final" else None
+        if protocol_mode == "final" and qos_enforcement != "continue":
+            raise ValueError("the frozen final protocol requires qos_enforcement='continue'")
         self.variant = variant
         self.qos_enforcement = qos_enforcement
         self.relative_heading = variant in ("A", "AB")
@@ -119,9 +127,36 @@ class World(object):
             raise ValueError("bandwidth_mhz must be positive")
         self.data_rate_in_mb = bool(data_rate_in_mb)
         self.data_rate_divisor = 8.0 if self.data_rate_in_mb else 1.0
-        self.radio_maps = FixedRadioMaps('results/datas')
-        self.a2g_snr_min = float(self.radio_maps.a2g_snr.min())
-        self.a2g_snr_max = float(self.radio_maps.a2g_snr.max())
+        if self.protocol_mode == "final":
+            from journal.final_radio_maps import FinalRadioMaps
+
+            protocol = self.final_protocol
+            if not np.isclose(self.length, protocol.world_length):
+                raise ValueError("final World length disagrees with the frozen protocol")
+            if not np.isclose(self.width, protocol.world_length):
+                raise ValueError("final World width disagrees with the frozen protocol")
+            if not np.isclose(self.delta_T, protocol.delta_t_s):
+                raise ValueError("final World delta_t disagrees with the frozen protocol")
+            if not 0.0 < self.dist_max <= protocol.world_speed_max + 1e-12:
+                raise ValueError("final World dist_max exceeds one legal 0.1 s move")
+            self.radio_maps = FinalRadioMaps(protocol.map_directory)
+            self.a2g_snr_min = float(np.min(self.radio_maps.a2g_mean_snr_db_grid))
+            self.a2g_snr_max = float(np.max(self.radio_maps.a2g_mean_snr_db_grid))
+            self.fading_rng = np.random.default_rng(
+                protocol.training_seed if fading_seed is None else int(fading_seed)
+            )
+            self.SIR_THRESHOLD_COMM = float(protocol.g2a_sinr_threshold_db)
+            self.distance = float(protocol.acceptance_radius_m) / 100.0
+            self.outage_probability_threshold = float(protocol.outage_probability_threshold)
+            self.outage_max_s = float(outage_max_s)
+            if not np.isclose(self.outage_max_s, protocol.outage_budget_s):
+                raise ValueError("final World outage budget disagrees with the frozen protocol")
+            self.boundary_clip_count = 0
+        else:
+            self.fading_rng = None
+            self.radio_maps = FixedRadioMaps('results/datas')
+            self.a2g_snr_min = float(self.radio_maps.a2g_snr.min())
+            self.a2g_snr_max = float(self.radio_maps.a2g_snr.max())
         self.current_a2g_snr = 0.0
         self.current_g2a_outage_probability = 0.0
         self.transmit = False # 是否完成数据传输
@@ -150,8 +185,12 @@ class World(object):
         self.target_pre_loc = np.array([self.initial_loc[0],self.initial_loc[1]]) #上一个目标的位置，初始为起点
         
         
-        self.urban_world = Rural_world(self.GT_loc)
-        self.HeightMapMatrix = self.urban_world.Buliding_construct()
+        if self.protocol_mode == "final":
+            self.urban_world = None
+            self.HeightMapMatrix = None
+        else:
+            self.urban_world = Rural_world(self.GT_loc)
+            self.HeightMapMatrix = self.urban_world.Buliding_construct()
         
 
     def set_users(self):
@@ -187,6 +226,8 @@ class World(object):
         
     # 重置位置，各种时间清0
     def reset(self):
+        if self.protocol_mode == "final":
+            return self._reset_final()
         self.reset_target()
         self.set_uavs_loc()
         self.terminal = False
@@ -270,6 +311,11 @@ class World(object):
 
     def action_to_absolute(self, action):
         """Convert a policy action to the absolute [heading, distance] World executes."""
+        if self.protocol_mode == "final":
+            action = np.asarray(action, dtype=float).reshape(2).copy()
+            speed = float(np.clip(action[0], 0.0, self.final_protocol.speed_max_mps))
+            heading = math.atan2(math.sin(action[1]), math.cos(action[1]))
+            return np.asarray([speed, heading])
         heading, distance = float(action[0]), float(action[1])
         if self.relative_heading:
             heading = self.target_bearing() + heading
@@ -277,6 +323,8 @@ class World(object):
 
     def absolute_to_action(self, absolute):
         """Inverse of action_to_absolute; used to label demonstrations in policy coordinates."""
+        if self.protocol_mode == "final":
+            return self.action_to_absolute(absolute)
         heading, distance = float(absolute[0]), float(absolute[1])
         if self.relative_heading:
             heading -= self.target_bearing()
@@ -314,10 +362,21 @@ class World(object):
 
 
     def get_date_rate_A2G(self, location): #空对地
+        if self.protocol_mode == "final":
+            point_m = np.asarray(location, dtype=float).reshape(-1)[:2] * 100.0
+            return self.radio_maps.a2g_mean_snr_db(point_m)
         point_km = np.asarray(location, dtype=float).reshape(-1)[:2] / 10
         return self.radio_maps.a2g_snr_db(point_km)
     
     def get_date_rate_G2A(self, location): #地对空
+        if self.protocol_mode == "final":
+            # The final G2A map is outage-probability based.  Retain a finite
+            # diagnostic SINR derived from the map's lower-bound field.
+            point_m = np.asarray(location, dtype=float).reshape(-1)[:2] * 100.0
+            if hasattr(self.radio_maps, "g2a_sinr_db"):
+                return float(self.radio_maps.g2a_sinr_db(point_m))
+            linear = self.radio_maps.g2a_expected_sinr_linear(point_m)
+            return float(10.0 * math.log10(max(float(linear), 1e-15)))
         point_km = np.asarray(location, dtype=float).reshape(-1)[:2] / 10
         return self.radio_maps.g2a_snr_db(point_km)
 
@@ -325,10 +384,15 @@ class World(object):
         return self.get_g2a_outage_probability(location) >= self.outage_probability_threshold
 
     def get_g2a_outage_probability(self, location):
+        if self.protocol_mode == "final":
+            point_m = np.asarray(location, dtype=float).reshape(-1)[:2] * 100.0
+            return self.radio_maps.g2a_probability(point_m)
         point_km = np.asarray(location, dtype=float).reshape(-1)[:2] / 10
         return self.radio_maps.g2a_outage_probability(point_km)
 
     def step_inside(self, actions,s,t): # 输入动作，状态值，时间步,输出下一状态和其他标志
+        if self.protocol_mode == "final":
+            return self._step_final(actions, s, t)
         fa = 0.0
         reward = 0.0
         fly_energy = 0.0
@@ -477,6 +541,247 @@ class World(object):
         
  
         return state_, self.r,done,self.t,self.terminal
+
+    @staticmethod
+    def _segment_disk_distance(start_xy, end_xy, center_xy):
+        """Minimum Euclidean distance from a finite segment to a point."""
+        start = np.asarray(start_xy, dtype=float)
+        end = np.asarray(end_xy, dtype=float)
+        center = np.asarray(center_xy, dtype=float)
+        delta = end - start
+        length_squared = float(delta @ delta)
+        if length_squared == 0.0:
+            return float(np.linalg.norm(center - start))
+        fraction = float(np.clip((center - start) @ delta / length_squared, 0.0, 1.0))
+        return float(np.linalg.norm(center - (start + fraction * delta)))
+
+    def _reset_final(self):
+        self.reset_target()
+        self.set_uavs_loc()
+        self.terminal = False
+        self.stall_steps = 0
+        self.max_stall_run = 0
+        self._stall_run = 0
+        self.trans_delay_start = 0
+        self.trans_delay_end = self.T
+        self.trans_delay = 0
+        self.data_size = 0.0
+        self.current_payload = 0.0
+        self.last_uploaded_data = 0.0
+        self.transmit = True
+        self.t = 0
+        self.fa = 0
+        self.out_time = 0.0
+        self.current_contiguous_outage_s = 0.0
+        self.max_contiguous_outage_s = 0.0
+        self.qos_violated = False
+        self.total_engy = 0.0
+        self.reward_term_totals = self._empty_reward_terms()
+        self.uploaded_data_mb = 0.0
+        self.last_upload_selected_sector = None
+        self.last_instantaneous_snr_linear = None
+        self.boundary_clip_count = 0
+        initial_location = np.array([[self.UAVs[0].x, self.UAVs[0].y]])
+        self.current_a2g_snr = self.get_date_rate_A2G(initial_location)
+        self.current_g2a_outage_probability = self.get_g2a_outage_probability(initial_location)
+        self._final_previous_position = initial_location[0].copy()
+        return self.observe(self.target_loc), self.t
+
+    def _final_upload(self):
+        position_m = (
+            np.asarray([self.UAVs[0].x, self.UAVs[0].y], dtype=float) * 100.0
+        )
+        if hasattr(self.radio_maps, "instantaneous_a2g_upload"):
+            report = self.radio_maps.instantaneous_a2g_upload(
+                position_m,
+                self.data_size if not self.transmit else 0.0,
+                self.delta_T,
+                self.fading_rng,
+            )
+            return (
+                float(report["rate_mb_s"]),
+                float(report["uploaded_mb"]),
+                int(report["selected_sector"]),
+                float(report["instantaneous_snr_linear"]),
+            )
+
+        sector_mean = np.asarray(
+            self.radio_maps.a2g_sector_vector(position_m), dtype=float
+        ).reshape(-1)
+        sector_los = np.asarray(
+            self.radio_maps.a2g_sector_los_at(position_m), dtype=bool
+        ).reshape(-1)
+        k_linear = 10.0 ** (self.final_protocol.rician_k_db / 10.0)
+        rayleigh = (
+            self.fading_rng.standard_normal(sector_mean.size)
+            + 1j * self.fading_rng.standard_normal(sector_mean.size)
+        ) / math.sqrt(2.0)
+        alpha = rayleigh.copy()
+        if np.any(sector_los):
+            alpha[sector_los] = (
+                math.sqrt(k_linear / (k_linear + 1.0))
+                + math.sqrt(1.0 / (k_linear + 1.0)) * rayleigh[sector_los]
+            )
+        instantaneous = sector_mean * np.abs(alpha) ** 2
+        selected = int(np.argmax(instantaneous))
+        rate_mb_s = (
+            self.final_protocol.bandwidth_mhz
+            * math.log2(1.0 + float(instantaneous[selected]))
+            / 8.0
+        )
+        uploaded = (
+            0.0
+            if self.transmit
+            else min(float(self.data_size), rate_mb_s * self.delta_T)
+        )
+        return rate_mb_s, uploaded, selected, float(instantaneous[selected])
+
+    def _step_final(self, action, state, t):
+        if self.terminal:
+            raise RuntimeError("cannot step a completed final-protocol mission")
+        action = self.action_to_absolute(action)
+        speed_mps, heading = float(action[0]), float(action[1])
+        displacement_m = speed_mps * self.delta_T
+        displacement_world = displacement_m / 100.0
+        start_position = np.asarray(
+            [self.UAVs[0].x, self.UAVs[0].y], dtype=float
+        )
+        end_position = start_position + displacement_world * np.array(
+            [math.cos(heading), math.sin(heading)]
+        )
+
+        fa = 0.0
+        out_of_bounds = (
+            end_position[0] < self.min_x
+            or end_position[0] > self.max_x
+            or end_position[1] < self.min_y
+            or end_position[1] > self.max_y
+        )
+        if out_of_bounds:
+            fa = self.boundary_margin_value(end_position)
+            self.fa += 1
+            self.boundary_clip_count += 1
+            end_position = np.clip(
+                end_position,
+                [self.min_x, self.min_y],
+                [self.max_x, self.max_y],
+            )
+        self.UAVs[0].x, self.UAVs[0].y = map(float, end_position)
+        self._final_previous_position = end_position.copy()
+        self.t = int(t) + 1
+
+        actual_move_m = float(np.linalg.norm(end_position - start_position) * 100.0)
+        if actual_move_m < self.STALL_DISTANCE * 100.0:
+            self.stall_steps += 1
+            self._stall_run += 1
+            self.max_stall_run = max(self.max_stall_run, self._stall_run)
+        else:
+            self._stall_run = 0
+
+        distance_before = self._segment_disk_distance(
+            start_position, start_position, self.target_loc
+        )
+        distance_after = self._segment_disk_distance(
+            start_position, end_position, self.target_loc
+        )
+        self.target_dis = distance_after
+        self.min_target_distance = min(self.min_target_distance, distance_after)
+        progress_m = max(0.0, (distance_before - distance_after) * 100.0)
+
+        location = end_position.reshape(1, 2)
+        self.current_a2g_snr = self.get_date_rate_A2G(location)
+        self.current_g2a_outage_probability = self.get_g2a_outage_probability(location)
+        outage_probability = float(self.current_g2a_outage_probability)
+        self.out_time += outage_probability * self.delta_T
+        if outage_probability >= self.outage_probability_threshold:
+            self.current_contiguous_outage_s += outage_probability * self.delta_T
+            self.max_contiguous_outage_s = max(
+                self.max_contiguous_outage_s,
+                self.current_contiguous_outage_s,
+            )
+        else:
+            self.current_contiguous_outage_s = 0.0
+
+        rate_mb_s, uploaded, selected_sector, instantaneous_snr = self._final_upload()
+        self.data_rate = rate_mb_s
+        self.last_uploaded_data = uploaded
+        self.last_upload_selected_sector = selected_sector
+        self.last_instantaneous_snr_linear = instantaneous_snr
+        pending_upload = not self.transmit
+        if pending_upload:
+            self.data_size = max(0.0, float(self.data_size) - uploaded)
+            self.uploaded_data_mb += uploaded
+            self.trans_delay += 1
+            if self.data_size <= 1e-12:
+                self.data_size = 0.0
+                self.transmit = True
+                self.trans_delay_end = self.t
+
+        reward = self.get_reward(fa, progress_m, pending_upload)
+        if uploaded > 0.0 and self.current_payload > 0.0:
+            reward += self.add_scaled_term(
+                "upload",
+                self.UPLOAD_LEG_REWARD * uploaded / self.current_payload,
+            )
+
+        if (
+            self.max_contiguous_outage_s > self.outage_max_s
+            and not self.qos_violated
+        ):
+            self.qos_violated = True
+            reward += self.add_scaled_term("qos", -self.INFEASIBLE_PENALTY)
+
+        done = False
+        arrival_radius_world = self.distance
+        if distance_after <= arrival_radius_world:
+            if not self.transmit:
+                reward += self.add_scaled_term(
+                    "incomplete_upload", -self.INFEASIBLE_PENALTY
+                )
+                done = True
+                self.terminal = False
+            elif self.Traverse_order >= len(self.Traverse):
+                self.terminal = True
+                done = True
+                reward += self.add_scaled_term("completion", self.COMPLETION_REWARD)
+            else:
+                reward += self.add_scaled_term("arrival", self.ARRIVAL_REWARD)
+                self.target_pre_loc = self.target_loc
+                self.data_size = self.payload_for_user(
+                    self.Traverse[self.Traverse_order]
+                )
+                self.current_payload = self.data_size
+                self.transmit = self.data_size <= 0.0
+                self.trans_delay_start = self.t
+                self.Traverse_order += 1
+                if self.Traverse_order < len(self.Traverse):
+                    self.target = self.Users[
+                        self.Traverse[self.Traverse_order] - 1
+                    ]
+                    self.target_loc = np.array([self.target.x, self.target.y])
+                else:
+                    self.target_loc = np.asarray(self.end_loc, dtype=float)
+                self.target_dis = float(np.linalg.norm(end_position - self.target_loc))
+                self.min_target_distance = self.target_dis
+
+        if not done and self.t >= self.T:
+            done = True
+            self.terminal = False
+            reward += self.add_scaled_term("timeout", -self.INFEASIBLE_PENALTY)
+
+        self.r = reward
+        return self.observe(self.target_loc), reward, done, self.t, self.terminal
+
+    def boundary_margin_value(self, position):
+        center = np.array([
+            (self.max_x + self.min_x) / 2.0,
+            (self.max_y + self.min_y) / 2.0,
+        ])
+        exceed = np.maximum(
+            np.abs(position - center) - np.array([self.max_x, self.max_y]) / 2.0,
+            0.0,
+        )
+        return float(100.0 / self.uav_num * np.sum(exceed ** 2))
 
     #计算出界惩罚fa=1
     def boundary_margin(self, uav):

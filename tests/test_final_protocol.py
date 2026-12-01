@@ -1,0 +1,113 @@
+import math
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from World import World
+from simulation_protocol import PROTOCOL
+
+
+def _final_world(*, total_steps=100):
+    return World(
+        length=PROTOCOL.world_length,
+        width=PROTOCOL.world_length,
+        uav_num=1,
+        dist_max=PROTOCOL.world_speed_max,
+        delta_t=PROTOCOL.delta_t_s,
+        t=total_steps,
+        data_sizes=PROTOCOL.payloads("low"),
+        outage_max_s=PROTOCOL.outage_budget_s,
+        ini_loc=PROTOCOL.start_world,
+        end_loc=PROTOCOL.end_world,
+        users_name="results/datas/Users_8.txt",
+        BS_loc=PROTOCOL.gbs_world,
+        traverse_sequence=list(range(1, 9)),
+        outage_probability_threshold=PROTOCOL.outage_probability_threshold,
+        qos_enforcement="continue",
+        bandwidth_mhz=PROTOCOL.bandwidth_mhz,
+        protocol_mode="final",
+    )
+
+
+def test_frozen_protocol_values_and_payload_conservation():
+    assert PROTOCOL.delta_t_s == 0.1
+    assert PROTOCOL.horizon_steps == 10000
+    assert PROTOCOL.mission_horizon_s == 1000.0
+    assert PROTOCOL.speed_max_mps == 20.0
+    assert PROTOCOL.world_speed_max == 0.02
+    assert PROTOCOL.outage_budget_s == 5.0
+    assert PROTOCOL.g2a_sinr_threshold_db == 0.0
+    assert PROTOCOL.downtilt_deg == 12.0
+    assert len(PROTOCOL.inspection_xy_m) == 8
+    assert [PROTOCOL.payloads(level).sum() for level in ("low", "medium", "high")] == [
+        450.0,
+        900.0,
+        1500.0,
+    ]
+
+
+def test_radio_map_config_cannot_drift_from_canonical_protocol():
+    config_path = Path(__file__).resolve().parents[1] / "configs" / "radio_map_v6.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    assert config["area_m"] == PROTOCOL.area_m
+    assert config["grid_m"] == PROTOCOL.map_resolution_m
+    assert config["uav_height_m"] == PROTOCOL.uav_altitude_m
+    assert config["bs_height_m"] == PROTOCOL.gbs_height_m
+    assert config["fc_dl_ghz"] == PROTOCOL.carrier_frequency_ghz
+    assert config["fc_ul_ghz"] == PROTOCOL.carrier_frequency_ghz
+    assert config["bandwidth_dl_hz"] == PROTOCOL.bandwidth_mhz * 1e6
+    assert config["bandwidth_ul_hz"] == PROTOCOL.bandwidth_mhz * 1e6
+    assert config["sinr_threshold_db"] == PROTOCOL.g2a_sinr_threshold_db
+    assert config["downtilt_deg"] == PROTOCOL.downtilt_deg
+    assert config["rician_k_db"] == PROTOCOL.rician_k_db
+    assert config["samples"] == PROTOCOL.map_pilot_samples
+    assert config["building_seed"] == PROTOCOL.building_seed
+
+
+def test_final_action_is_speed_then_absolute_heading_and_moves_two_metres():
+    world = _final_world()
+    state, step = world.reset()
+    start = np.asarray([world.UAVs[0].x, world.UAVs[0].y])
+    state, _, _, step, _ = world.step_inside(
+        np.asarray([PROTOCOL.speed_max_mps, 0.0]), state, step
+    )
+    end = np.asarray([world.UAVs[0].x, world.UAVs[0].y])
+    assert step == 1
+    assert np.linalg.norm(end - start) == pytest.approx(0.02)
+    assert state.shape == (8,)
+
+
+def test_segment_disk_arrival_uses_closest_point_not_only_endpoint():
+    start = np.asarray([0.0, 0.0])
+    end = np.asarray([0.1, 0.0])
+    center = np.asarray([0.05, 0.04])
+    assert World._segment_disk_distance(start, end, center) == pytest.approx(0.04)
+
+
+def test_continuous_outage_integrates_probability_and_resets_current_value():
+    world = _final_world()
+    state, step = world.reset()
+    probabilities = iter((0.8, 0.6, 0.4))
+    world.get_g2a_outage_probability = lambda location: next(probabilities)
+
+    state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
+    assert world.current_contiguous_outage_s == pytest.approx(0.08)
+    state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
+    assert world.current_contiguous_outage_s == pytest.approx(0.14)
+    state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
+    assert world.current_contiguous_outage_s == 0.0
+    assert world.max_contiguous_outage_s == pytest.approx(0.14)
+
+
+def test_upload_uses_instantaneous_rate_and_never_exceeds_remaining_payload():
+    world = _final_world()
+    state, step = world.reset()
+    world.transmit = False
+    world.data_size = 100.0
+    world.current_payload = 100.0
+    _, _, _, _, _ = world.step_inside([20.0, -math.pi / 2.0], state, step)
+    assert 0.0 <= world.last_uploaded_data <= 100.0
+    assert world.last_uploaded_data <= world.data_rate * PROTOCOL.delta_t_s + 1e-12
+    assert world.last_upload_selected_sector is not None

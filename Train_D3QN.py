@@ -17,7 +17,7 @@ import torch
 from D3QN import D3QNAgent, DiscreteReplayBuffer, NStepAssembler
 from World import World
 from demonstration import linear_decay
-from discrete_actions import DiscreteActionCodec
+from discrete_actions import DiscreteActionCodec, FinalDiscreteActionCodec
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
     STATE_SCHEMA,
@@ -39,6 +39,7 @@ from sequence_optimizers import (
     service_sa_order,
 )
 from training_config import load_fixed_payloads
+from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
@@ -101,6 +102,8 @@ def create_parser():
             "sa_distance: distance-only SA used by SA-D3QN"
         ),
     )
+    parser.add_argument("--order", default=None,
+                        help="comma-separated precomputed order; overrides sequence_method")
     parser.add_argument("--demo_weight", type=float, default=1.0, help="weight on the DQfD margin loss")
     parser.add_argument("--demo_margin", type=float, default=0.8, help="Q margin required around demonstrated actions")
     parser.add_argument("--guided_warmup_episodes", type=int, default=400,
@@ -128,6 +131,7 @@ def create_parser():
     parser.add_argument("--pretrain_updates", type=int, default=20_000,
                         help="demo-only gradient updates before online interaction")
     parser.add_argument("--device", default=None)
+    parser.add_argument("--protocol_mode", choices=("legacy", "final"), default="legacy")
     return parser
 
 
@@ -154,11 +158,16 @@ def evaluation_action(agent, codec):
     return act
 
 
-def _map_hashes():
-    data_dir = ROOT / "results" / "datas"
+def _map_hashes(protocol_mode="legacy"):
+    if protocol_mode == "final":
+        data_dir = Path(PROTOCOL.map_directory)
+        names = ("RadioMap_G2A.npz", "RadioMap_A2G.npz")
+    else:
+        data_dir = ROOT / "results" / "datas"
+        names = ("Radio_datas.npz", "Radio_datas_A2G.npz")
     return {
         name: hashlib.sha256((data_dir / name).read_bytes()).hexdigest()
-        for name in ("Radio_datas.npz", "Radio_datas_A2G.npz")
+        for name in names
     }
 
 
@@ -171,7 +180,32 @@ def _make_world(
     a2g_blind=False,
     total_steps=1000,
     qos_enforcement="hard",
+    protocol_mode="legacy",
 ):
+    if protocol_mode == "final":
+        return World(
+            length=PROTOCOL.world_length,
+            width=PROTOCOL.world_length,
+            uav_num=1,
+            dist_max=PROTOCOL.world_speed_max,
+            delta_t=PROTOCOL.delta_t_s,
+            t=int(total_steps),
+            uav_h=uav_h,
+            data_size=300,
+            data_sizes=payloads,
+            outage_max_s=outage_max_s,
+            ini_loc=PROTOCOL.start_world,
+            end_loc=PROTOCOL.end_world,
+            users_name=str(ROOT / "results" / "datas" / "Users_8.txt"),
+            BS_loc=PROTOCOL.gbs_world,
+            traverse_sequence=list(order),
+            variant="baseline",
+            a2g_blind=a2g_blind,
+            qos_enforcement=qos_enforcement,
+            outage_probability_threshold=PROTOCOL.outage_probability_threshold,
+            bandwidth_mhz=PROTOCOL.bandwidth_mhz,
+            protocol_mode="final",
+        )
     return World(
         length=20,
         width=20,
@@ -198,13 +232,14 @@ def _make_world(
 
 
 def _rollout_context(run_dir, config, state_dim):
+    final = config.get("protocol_mode") == "final"
     return SimpleNamespace(
         run_dir=Path(run_dir),
         config=config,
         algorithm="d3qn",
         state_dim=int(state_dim),
         net_width=int(config["net_width"]),
-        variant="A",
+        variant="baseline" if final else "A",
         order=tuple(config["order"]),
         payloads_mb=np.asarray(config["payloads_mb"], dtype=float),
         outage_max_s=float(config["outage_max_s"]),
@@ -212,12 +247,20 @@ def _rollout_context(run_dir, config, state_dim):
             config.get("outage_probability_threshold", 0.5)
         ),
         a2g_blind=bool(config.get("a2g_blind", False)),
-        total_steps=int(config.get("total_steps", 1000)),
+        total_steps=int(config.get("total_steps", PROTOCOL.horizon_steps if final else 1000)),
         qos_enforcement=str(config.get("qos_enforcement", "hard")),
         length=20.0,
         width=20.0,
-        delta_t=0.5,
-        dist_max=0.25,
+        delta_t=PROTOCOL.delta_t_s if final else 0.5,
+        dist_max=PROTOCOL.world_speed_max if final else 0.25,
+        protocol_mode="final" if final else "legacy",
+        max_speed_mps=PROTOCOL.speed_max_mps if final else 0.25,
+        protocol=PROTOCOL,
+        action_repeat=1,
+        policy_interval_s=PROTOCOL.delta_t_s if final else 0.5,
+        source_delta_t=0.5,
+        bandwidth_mhz=PROTOCOL.bandwidth_mhz if final else 1.0,
+        data_rate_in_mb=True,
     )
 
 
@@ -250,6 +293,7 @@ def run_training(
     demo_factory=None,
     guide_factory=MapGuide,
 ):
+    final = getattr(args, "protocol_mode", "legacy") == "final"
     if args.episodes <= 0:
         raise ValueError("episodes must be positive")
     if args.eval_interval <= 0 or args.checkpoint_interval <= 0:
@@ -271,12 +315,21 @@ def run_training(
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
-    payloads = load_fixed_payloads(args.data_level)
+    payloads = PROTOCOL.payloads(args.data_level) if final else load_fixed_payloads(args.data_level)
     a2g_blind = bool(getattr(args, "a2g_blind", False))
     if a2g_blind and getattr(args, "teacher", "none") == "astar":
         raise ValueError("A* demonstration pairs do not support a2g_blind")
     sequence_selector = getattr(args, "sequence_method", "iga")
-    if sequence_selector == "distance_tsp":
+    if getattr(args, "order", None):
+        order = [int(value) for value in args.order.split(",") if value.strip()]
+        sequence_meta = {
+            "method": "precomputed final order",
+            "order_source": "command line --order",
+            "uses_g2a": None,
+            "uses_a2g": None,
+            "uses_payloads": None,
+        }
+    elif sequence_selector == "distance_tsp":
         order, sequence_meta = distance_tsp_order()
     elif sequence_selector in ("priga", "iga"):
         if order_solver is not solve_ga_order:
@@ -315,7 +368,7 @@ def run_training(
     run_dir = Path(args.output_root).resolve() / args.data_level / "d3qn"
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    codec = DiscreteActionCodec()
+    codec = FinalDiscreteActionCodec() if final else DiscreteActionCodec()
     demo = demo_factory(order, codec) if demo_factory is not None else None
     if guided_enabled:
         guidance = ("whole-episode MapGuide demonstrations replayed into a persistent demo "
@@ -327,18 +380,21 @@ def run_training(
     config = {
         **vars(args),
         "algorithm": "d3qn",
-        "variant": "A",
+        "variant": "baseline" if final else "A",
         "state_dim": state_dim,
         "state_schema": state_schema,
         "a2g_blind": a2g_blind,
-        "total_steps": int(getattr(args, "total_steps", 1000)),
+        "total_steps": int(getattr(args, "total_steps", PROTOCOL.horizon_steps if final else 1000)),
         "qos_enforcement": str(getattr(args, "qos_enforcement", "hard")),
         "qos_constraint": "max_contiguous_outage",
         "action_count": 33,
-        "action_schema": ACTION_SCHEMA,
+        "action_schema": (
+            "hover + 16 absolute headings at 10 and 20 m/s"
+            if final else ACTION_SCHEMA
+        ),
         "order": order,
         "payloads_mb": payloads.tolist(),
-        "map_hashes": _map_hashes(),
+        "map_hashes": _map_hashes("final" if final else "legacy"),
         "sequence_selector": sequence_selector,
         "sequence_method": sequence_meta["method"],
         "sequence_meta": sequence_meta,
@@ -351,7 +407,7 @@ def run_training(
         "demo_sampling_fraction": demo_fraction if guided_enabled else 0.0,
         "dqfd_margin": margin if guided_enabled else 0.0,
         "n_step": int(getattr(args, "n_step", 1)),
-        "action_repeat": int(getattr(args, "action_repeat", 1)),
+        "action_repeat": 1 if final else int(getattr(args, "action_repeat", 1)),
         "pretrain": (f"{int(getattr(args, 'pretrain_demo_episodes', 0))} guided episodes, "
                      f"{int(getattr(args, 'pretrain_updates', 0))} demo-only updates"
                      if guided_enabled else "none"),
@@ -362,6 +418,11 @@ def run_training(
         "model_selection": "eval_best: feasible first, then minimum T + tau",
         "checkpoint_schema": D3QNAgent.CHECKPOINT_SCHEMA,
         "done_mask": "all episode endings disable bootstrap",
+        "protocol_mode": "final" if final else "legacy",
+        "protocol_version": PROTOCOL.version if final else None,
+        "protocol": PROTOCOL.as_dict() if final else None,
+        "delta_t_s": PROTOCOL.delta_t_s if final else 0.5,
+        "dist_max": PROTOCOL.world_speed_max if final else 0.25,
     }
     (run_dir / "run_config.json").write_text(
         json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"
@@ -373,8 +434,11 @@ def run_training(
         "uav_h": args.uav_h,
         "outage_max_s": args.outage_max_s,
         "a2g_blind": a2g_blind,
-        "total_steps": int(getattr(args, "total_steps", 1000)),
+        "total_steps": int(
+            getattr(args, "total_steps", PROTOCOL.horizon_steps if final else 1000)
+        ),
         "qos_enforcement": str(getattr(args, "qos_enforcement", "hard")),
+        "protocol_mode": "final" if final else "legacy",
     }
     training_world = world_factory(**world_arguments)
     evaluation_world = world_factory(**world_arguments)
@@ -419,7 +483,10 @@ def run_training(
     best_reward = -float("inf")
     global_step = 0
 
-    action_repeat = max(1, int(getattr(args, "action_repeat", 1)))
+    action_repeat = (
+        1 if final
+        else max(1, int(getattr(args, "action_repeat", 1)))
+    )
     n_step = max(1, int(getattr(args, "n_step", 1)))
     decision_gamma = float(args.gamma) ** action_repeat
     guide_box = {"guide": None}

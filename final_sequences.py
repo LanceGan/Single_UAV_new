@@ -1,0 +1,357 @@
+"""Inspection-order algorithms for the frozen eight-point final protocol."""
+
+from __future__ import annotations
+
+import itertools
+import math
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from journal.final_radio_maps import FinalRadioMaps
+from sequence_optimizers import (
+    distance_matrix_m,
+    distance_sa_order,
+    eeap_pso_order,
+    eega_order,
+    sa_order,
+    service_sa_order,
+    yang_order,
+)
+from simulation_protocol import PROTOCOL
+
+
+ROOT = Path(__file__).resolve().parent
+SPEED_MPS = PROTOCOL.speed_max_mps
+
+
+def final_nodes_km() -> np.ndarray:
+    nodes_m = np.vstack(
+        (
+            np.asarray(PROTOCOL.start_xy_m, dtype=float),
+            np.asarray(PROTOCOL.inspection_xy_m, dtype=float),
+            np.asarray(PROTOCOL.end_xy_m, dtype=float),
+        )
+    )
+    return nodes_m / 1000.0
+
+
+class FinalMapAdapterKm:
+    """Expose the final maps with the historical kilometre-query signature."""
+
+    def __init__(self, maps: FinalRadioMaps | None = None):
+        self.maps = FinalRadioMaps(PROTOCOL.map_directory) if maps is None else maps
+
+    @staticmethod
+    def _metres(point) -> np.ndarray:
+        return np.asarray(point, dtype=float).reshape(-1)[:2] * 1000.0
+
+    def g2a_outage_probability(self, point) -> float:
+        return self.maps.g2a_probability(self._metres(point))
+
+    def g2a_snr_db(self, point) -> float:
+        return self.maps.g2a_sinr_db(self._metres(point))
+
+    def a2g_snr_db(self, point) -> float:
+        return self.maps.a2g_mean_snr_db(self._metres(point))
+
+
+def _payloads(payloads_or_level) -> tuple[str, np.ndarray]:
+    if isinstance(payloads_or_level, str):
+        level = payloads_or_level.lower()
+        return level, PROTOCOL.payloads(level)
+    return "custom", np.asarray(payloads_or_level, dtype=float)
+
+
+def _path_cost(matrix, order) -> float:
+    route = (0, *map(int, order), matrix.shape[0] - 1)
+    return float(sum(matrix[source, target] for source, target in zip(route, route[1:])))
+
+
+def _sample_edge_features(
+    maps: FinalRadioMaps,
+    nodes_m: np.ndarray,
+    sample_spacing_m: float = 2.0,
+) -> dict[str, np.ndarray]:
+    count = len(nodes_m)
+    distance = np.zeros((count, count), dtype=float)
+    mean_rate = np.zeros((count, count), dtype=float)
+    outage_risk = np.zeros((count, count), dtype=float)
+    outage_peak = np.zeros((count, count), dtype=float)
+    for source in range(count):
+        for target in range(count):
+            if source == target:
+                continue
+            start, end = nodes_m[source], nodes_m[target]
+            distance[source, target] = float(np.linalg.norm(end - start))
+            samples = max(
+                2,
+                int(math.ceil(distance[source, target] / sample_spacing_m)) + 1,
+            )
+            points = np.linspace(start, end, samples)
+            rates = np.asarray(
+                [maps.a2g_nominal_rate_mb_s(point) for point in points],
+                dtype=float,
+            )
+            probabilities = np.asarray(
+                [maps.g2a_probability(point) for point in points],
+                dtype=float,
+            )
+            slot_s = distance[source, target] / SPEED_MPS / max(samples - 1, 1)
+            mean_rate[source, target] = max(float(np.mean(rates)), 1e-12)
+            outage_risk[source, target] = float(
+                np.sum(
+                    probabilities
+                    * (probabilities >= PROTOCOL.outage_probability_threshold)
+                    * slot_s
+                )
+            )
+            current = peak = 0.0
+            for probability in probabilities:
+                if probability >= PROTOCOL.outage_probability_threshold:
+                    current += float(probability) * slot_s
+                    peak = max(peak, current)
+                else:
+                    current = 0.0
+            outage_peak[source, target] = peak
+    return {
+        "distance_m": distance,
+        "mean_rate_mb_s": mean_rate,
+        "outage_risk_s": outage_risk,
+        "outage_peak_s": outage_peak,
+    }
+
+
+@lru_cache(maxsize=3)
+def _weighted_matrices(level: str):
+    _, payloads = _payloads(level)
+    nodes_m = final_nodes_km() * 1000.0
+    maps = FinalRadioMaps(PROTOCOL.map_directory)
+    features = _sample_edge_features(maps, nodes_m)
+    node_payloads = np.concatenate(([0.0], payloads, [0.0]))
+    flight = features["distance_m"] / SPEED_MPS
+    upload = node_payloads[:, None] / np.maximum(
+        features["mean_rate_mb_s"], 1e-12
+    )
+    priga = flight + upload + features["outage_risk_s"]
+    communication = upload + features["outage_risk_s"] + 1e-6 * flight
+    weighted = flight + upload + 0.5 * features["outage_risk_s"]
+    np.fill_diagonal(priga, 0.0)
+    np.fill_diagonal(communication, 0.0)
+    np.fill_diagonal(weighted, 0.0)
+    return payloads, features, priga, communication, weighted
+
+
+def _roulette_select(ranked, costs, count, rng):
+    inverse = 1.0 / np.maximum(np.asarray(costs, dtype=float), 1e-12)
+    probability = inverse / inverse.sum()
+    indices = rng.choice(len(ranked), size=count, replace=False, p=probability)
+    return [list(ranked[int(index)]) for index in indices]
+
+
+def _two_point(parent_a, parent_b, rng):
+    first, second = sorted(rng.choice(len(parent_a), 2, replace=False))
+    child = [None] * len(parent_a)
+    child[first:second + 1] = parent_a[first:second + 1]
+    fill = [node for node in parent_b if node not in child]
+    for index in range(len(child)):
+        if child[index] is None:
+            child[index] = fill.pop(0)
+    return [int(node) for node in child]
+
+
+def _segment_reverse(order, rng):
+    first, second = sorted(rng.choice(len(order), 2, replace=False))
+    order[first:second + 1] = reversed(order[first:second + 1])
+
+
+def solve_final_priga(
+    level_or_payloads="low",
+    *,
+    seed=PROTOCOL.training_seed,
+    population=PROTOCOL.priga_population,
+    generations=PROTOCOL.priga_generations,
+):
+    """Pure best-so-far PRIGA; no exact-enumeration fallback is ever used."""
+    level, _ = _payloads(level_or_payloads)
+    _, _, cost_matrix, _, _ = _weighted_matrices(level)
+    rng = np.random.default_rng(int(seed))
+    nodes = list(range(1, 9))
+    population_list = [list(rng.permutation(nodes)) for _ in range(int(population))]
+    best_order = list(population_list[0])
+    best_cost = _path_cost(cost_matrix, best_order)
+    history = []
+    for generation in range(1, int(generations) + 1):
+        ranked = sorted(population_list, key=lambda order: _path_cost(cost_matrix, order))
+        costs = [_path_cost(cost_matrix, order) for order in ranked]
+        if costs[0] < best_cost:
+            best_order, best_cost = list(ranked[0]), float(costs[0])
+        parent_count = max(2, int(round(len(ranked) * PROTOCOL.priga_parent_ratio)))
+        parents = _roulette_select(ranked, costs, parent_count, rng)
+        next_population = [list(best_order)]
+        while len(next_population) < len(population_list):
+            parent_a = parents[int(rng.integers(parent_count))]
+            parent_b = parents[int(rng.integers(parent_count))]
+            child = _two_point(parent_a, parent_b, rng)
+            if rng.random() < PROTOCOL.priga_mutation_probability:
+                _segment_reverse(child, rng)
+            next_population.append(child)
+        population_list = next_population
+        if generation == 1 or generation % 25 == 0 or generation == generations:
+            history.append(
+                {"generation": generation, "best_cost": float(best_cost)}
+            )
+    return [int(node) for node in best_order], {
+        "method": "PRIGA (pure GA, best-so-far)",
+        "seed": int(seed),
+        "population": int(population),
+        "generations": int(generations),
+        "parent_ratio": PROTOCOL.priga_parent_ratio,
+        "mutation_probability": PROTOCOL.priga_mutation_probability,
+        "selection": "roulette",
+        "crossover": "two-point permutation",
+        "mutation": "segment reversal",
+        "best_cost": float(best_cost),
+        "exact_fallback_used": False,
+        "uses_g2a": True,
+        "uses_a2g": True,
+        "uses_payloads": True,
+        "history": history,
+    }
+
+
+def distance_tsp_final(level_or_payloads="low", *, seed=None, **_):
+    nodes = final_nodes_km()
+    matrix = distance_matrix_m(nodes)
+    inner = tuple(range(1, 9))
+    order = min(itertools.permutations(inner), key=lambda candidate: _path_cost(matrix, candidate))
+    return list(order), {
+        "method": "exact Distance-TSP",
+        "distance_m": _path_cost(matrix, order),
+        "uses_g2a": False,
+        "uses_a2g": False,
+        "uses_payloads": False,
+        "exact": True,
+    }
+
+
+def communication_tsp_final(level_or_payloads="low", *, seed=None, **_):
+    level, _ = _payloads(level_or_payloads)
+    _, features, _, matrix, _ = _weighted_matrices(level)
+    order = min(
+        itertools.permutations(range(1, 9)),
+        key=lambda candidate: _path_cost(matrix, candidate),
+    )
+    return list(order), {
+        "method": "exact Communication-oriented TSP",
+        "objective": _path_cost(matrix, order),
+        "uses_g2a": True,
+        "uses_a2g": True,
+        "uses_payloads": True,
+        "formula": "payload/A2G_mean_rate + G2A_outage_risk + tiny flight tie-break",
+        "exact": True,
+        "mean_rate_mb_s": float(features["mean_rate_mb_s"][features["mean_rate_mb_s"] > 0].mean()),
+    }
+
+
+def weighted_tsp_final(level_or_payloads="low", *, seed=None, **_):
+    level, _ = _payloads(level_or_payloads)
+    _, _, _, _, matrix = _weighted_matrices(level)
+    order = min(
+        itertools.permutations(range(1, 9)),
+        key=lambda candidate: _path_cost(matrix, candidate),
+    )
+    return list(order), {
+        "method": "exact Weighted-TSP adaptation",
+        "objective": _path_cost(matrix, order),
+        "uses_g2a": True,
+        "uses_a2g": True,
+        "uses_payloads": True,
+        "formula": "flight + payload/A2G_rate + 0.5*G2A_outage_risk",
+        "exact": True,
+    }
+
+
+def eega_final(level_or_payloads="low", *, seed=PROTOCOL.training_seed, **_):
+    _, payloads = _payloads(level_or_payloads)
+    order, meta = eega_order(
+        payloads,
+        nodes_km=final_nodes_km(),
+        maps=FinalMapAdapterKm(),
+        seed=int(seed),
+        population=24,
+        generations=200,
+    )
+    return [int(node) for node in order], meta
+
+
+def sa_distance_final(level_or_payloads="low", *, seed=PROTOCOL.training_seed, **_):
+    order, meta = distance_sa_order(
+        nodes_km=final_nodes_km(),
+        seed=int(seed),
+        sweeps=4000,
+    )
+    return [int(node) for node in order], meta
+
+
+def sa_g2a_final(level_or_payloads="low", *, seed=PROTOCOL.training_seed, **_):
+    order, meta = sa_order(
+        nodes_km=final_nodes_km(),
+        maps=FinalMapAdapterKm(),
+        seed=int(seed),
+        sweeps=4000,
+        outage_probability_threshold=PROTOCOL.outage_probability_threshold,
+    )
+    return [int(node) for node in order], meta
+
+
+def service_sa_final(level_or_payloads="low", *, seed=PROTOCOL.training_seed, **_):
+    _, payloads = _payloads(level_or_payloads)
+    order, meta = service_sa_order(
+        payloads,
+        nodes_km=final_nodes_km(),
+        maps=FinalMapAdapterKm(),
+        seed=int(seed),
+        sweeps=4000,
+    )
+    return [int(node) for node in order], meta
+
+
+def mco_astar_eeap_pso_final(
+    level_or_payloads="low",
+    *,
+    seed=PROTOCOL.training_seed,
+    **_,
+):
+    _, payloads = _payloads(level_or_payloads)
+    order, meta = eeap_pso_order(
+        payloads,
+        nodes_km=final_nodes_km(),
+        maps=FinalMapAdapterKm(),
+        seed=int(seed),
+        particles=80,
+        iterations=200,
+    )
+    meta = {
+        **meta,
+        "pipeline": "MCO-A* + EEAP-PSO",
+        "order_layer": "EEAP-PSO",
+        "trajectory_layer": "MCO-A*",
+        "fixed_priga_order": False,
+    }
+    return [int(node) for node in order], meta
+
+
+__all__ = [
+    "communication_tsp_final",
+    "distance_tsp_final",
+    "eega_final",
+    "final_nodes_km",
+    "mco_astar_eeap_pso_final",
+    "sa_distance_final",
+    "sa_g2a_final",
+    "service_sa_final",
+    "solve_final_priga",
+    "weighted_tsp_final",
+]

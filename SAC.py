@@ -25,16 +25,23 @@ class SACActor(nn.Module):
     LOG_STD_MIN = -5.0
     LOG_STD_MAX = 2.0
 
-    def __init__(self, state_dim, net_width, max_action):
+    def __init__(self, state_dim, net_width, max_action, action_order="legacy"):
         super().__init__()
         self.l1 = nn.Linear(state_dim, net_width)
         self.l2 = nn.Linear(net_width, net_width)
         self.mean = nn.Linear(net_width, 2)
         self.log_std = nn.Linear(net_width, 2)
         self.register_buffer("max_action", torch.as_tensor(max_action, dtype=torch.float32))
+        if action_order not in ("legacy", "final"):
+            raise ValueError("action_order must be 'legacy' or 'final'")
+        self.action_order = action_order
 
     def _bounded(self, raw):
         tanh_raw = torch.tanh(raw)
+        if self.action_order == "final":
+            speed = (tanh_raw[:, :1] + 1.0) * 0.5 * self.max_action[0]
+            heading = tanh_raw[:, 1:2] * self.max_action[1]
+            return torch.cat((speed, heading), dim=1)
         heading = tanh_raw[:, :1] * self.max_action[0]
         distance = (tanh_raw[:, 1:2] + 1.0) * 0.5 * self.max_action[1]
         return torch.cat((heading, distance), dim=1)
@@ -58,10 +65,11 @@ class SACActor(nn.Module):
                 torch.clamp(1.0 - tanh_raw.pow(2), min=1e-6)
             )
             # Account for the different heading and distance action scales.
-            scale = torch.stack(
-                (
-                    self.max_action[0],
-                    0.5 * self.max_action[1],
+            scale = (
+                torch.stack((0.5 * self.max_action[0], self.max_action[1]))
+                if self.action_order == "final"
+                else torch.stack(
+                    (self.max_action[0], 0.5 * self.max_action[1])
                 )
             ).to(state.device)
             log_prob = distribution.log_prob(raw) - correction - torch.log(scale)
@@ -124,11 +132,15 @@ class SAC:
         tau=0.005,
         init_alpha=0.2,
         device=None,
+        action_order="legacy",
     ):
+        self.action_order = action_order
         self.device = torch.device(device) if device is not None else _default_device()
         self.writer = SummaryWriter(train_path)
         max_action = torch.as_tensor(max_action, dtype=torch.float32, device=self.device)
-        self.actor = SACActor(state_dim, net_width, max_action).to(self.device)
+        self.actor = SACActor(
+            state_dim, net_width, max_action, action_order=action_order
+        ).to(self.device)
         self.actor_optimizer = torch.optim.Adam(self.actor.parameters(), lr=a_lr)
         self.critic = SACCritic(state_dim, action_dim, net_width).to(self.device)
         self.critic_target = copy.deepcopy(self.critic)
@@ -164,7 +176,11 @@ class SAC:
             action = action.cpu().numpy().reshape(-1)
         if noise > 0.0:
             action = action + np.random.normal(0.0, float(noise), size=action.shape)
-        lower = np.asarray([-float(self.max_action[0]), 0.0])
+        lower = (
+            np.asarray([0.0, -float(self.max_action[1])])
+            if self.action_order == "final"
+            else np.asarray([-float(self.max_action[0]), 0.0])
+        )
         upper = self.max_action.cpu().numpy()
         return np.clip(action, lower, upper)
 
@@ -192,7 +208,11 @@ class SAC:
         q1_pi, q2_pi = self.critic(states, new_action)
         q_pi = torch.minimum(q1_pi, q2_pi)
         bc_term = behavior_cloning_loss(
-            new_action, actions, demo_mask, float(self.max_action[1].item())
+            new_action,
+            actions,
+            demo_mask,
+            float(self.max_action[0].item() if self.action_order == "final" else self.max_action[1].item()),
+            speed_first=self.action_order == "final",
         )
         actor_loss = (self.alpha.detach() * log_prob - q_pi).mean()
         actor_loss = actor_loss + self.bc_weight * bc_term

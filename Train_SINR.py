@@ -24,6 +24,7 @@ from astar_teacher import AStarTeacher, load_or_plan_teacher_path
 from demonstration import linear_decay
 from mission_preflight import run_preflight
 from evaluate_policy import STATE_SCHEMA, A2G_BLIND_STATE_SCHEMA, load_run_context, _build_world, rollout, selection_key
+from simulation_protocol import PROTOCOL
 import json
 import random
 import numpy as np
@@ -110,10 +111,21 @@ def create_parser():
                         help="inspection order: data-aware IGA (proposed), exact distance TSP, "
                              "G2A-only simulated annealing, ordinary GA proxy, EEGA weighted GA, "
                              "or Yang-style weighted order (the last two use G2A-reciprocity throughput)")
+    parser.add_argument(
+        "--order",
+        default=None,
+        help="comma-separated precomputed 8-point order; overrides sequence_method",
+    )
     parser.add_argument("--variant", choices=World.VARIANTS, default="baseline",
                         help="ablation: baseline (absolute heading), A (target-relative heading), AB (A + map neighborhood)")
     parser.add_argument("--device", default=None,
                         help="training device override, e.g. cuda or mps")
+    parser.add_argument(
+        "--protocol_mode",
+        choices=("legacy", "final"),
+        default="legacy",
+        help="legacy keeps archived six-node settings; final uses simulation_protocol.py",
+    )
     return parser
 
 class AdaptiveExploration:
@@ -177,13 +189,19 @@ class OrnsteinUhlenbeckNoise:
     def reset(self):
         self.state = np.ones(self.size) * self.mu
 
-def epsilon_greedy_exploration(model, s, epsilon, max_action):
+def epsilon_greedy_exploration(model, s, epsilon, max_action, final_order=False):
     """ε-贪婪探索策略"""
     if np.random.random() < epsilon:
         # 随机动作
-        action = np.random.uniform(-max_action, max_action)
-        action[0] = np.random.uniform(-np.pi, np.pi)  # 角度
-        action[1] = np.random.uniform(0, max_action[1])  # 距离
+        if final_order:
+            action = np.array([
+                np.random.uniform(0.0, max_action[0]),
+                np.random.uniform(-np.pi, np.pi),
+            ])
+        else:
+            action = np.random.uniform(-max_action, max_action)
+            action[0] = np.random.uniform(-np.pi, np.pi)
+            action[1] = np.random.uniform(0, max_action[1])
         return action
     else:
         return model.select_action(s)
@@ -228,6 +246,7 @@ def draw_location(x_uav, y_uav, t, savepath):
 # 参数解析
 parser = create_parser()
 args = parser.parse_args()
+FINAL_PROTOCOL = args.protocol_mode == "final"
 random.seed(args.seed)
 np.random.seed(args.seed)
 torch.manual_seed(args.seed)
@@ -252,7 +271,7 @@ if not 0.0 < args.outage_probability_threshold <= 1.0:
     parser.error("--outage_probability_threshold must be in (0, 1]")
 train_memory_size_arg = args.train_memory_size
 guided_warmup_episodes = args.guided_warmup_episodes
-payloads = load_fixed_payloads(data_level)
+payloads = PROTOCOL.payloads(data_level) if FINAL_PROTOCOL else load_fixed_payloads(data_level)
 output_paths = build_output_paths(args.output_root, data_level, algorithm, variant=args.variant)
 
 train_path = str(output_paths["logs"])
@@ -261,19 +280,31 @@ writer = SummaryWriter(train_path)
 
 # 环境参数
 uav_num = 1
-user_num = 6
+user_num = 8 if FINAL_PROTOCOL else 6
 T = int(args.total_steps)
 Length = 20
 Width = 20
 a_dim = uav_num*2
 
-V_max = 0.50
-delta_t = 0.5
+V_max = PROTOCOL.world_speed_max if FINAL_PROTOCOL else 0.50
+delta_t = PROTOCOL.delta_t_s if FINAL_PROTOCOL else 0.5
 dist_max = delta_t * V_max
 distance_noise_cap = min(0.05, dist_max)
 
-max_action = np.array([math.pi, dist_max])
-min_action = np.array([-math.pi, 0])
+if FINAL_PROTOCOL:
+    max_action = np.array([PROTOCOL.speed_max_mps, math.pi])
+    min_action = np.array([0.0, -math.pi])
+else:
+    max_action = np.array([math.pi, dist_max])
+    min_action = np.array([-math.pi, 0])
+
+
+def policy_noise(angle_noise, second_noise):
+    return (
+        np.asarray([second_noise, angle_noise], dtype=float)
+        if FINAL_PROTOCOL
+        else np.asarray([angle_noise, second_noise], dtype=float)
+    )
 total_episode = args.episodes
 sample_episode = 1000
 
@@ -282,10 +313,23 @@ train_memory_size = min(train_memory_size_arg, buffer // 10)
 train_freq = 2  # 每4步训练一次
 data_size = 300
 
-ini_loc = [2.62, 2.65]
-end_loc = [18.95, 11.12]
-BS_loc = np.array([[4.77,4.56,0.25],[14.89,4.89,0.25],[4.63,13.78,0.25],[13.48,14.89,0.25]])
-if args.sequence_method == "distance_tsp":
+ini_loc = PROTOCOL.start_world if FINAL_PROTOCOL else [2.62, 2.65]
+end_loc = PROTOCOL.end_world if FINAL_PROTOCOL else [18.95, 11.12]
+BS_loc = (
+    PROTOCOL.gbs_world
+    if FINAL_PROTOCOL
+    else np.array([[4.77,4.56,0.25],[14.89,4.89,0.25],[4.63,13.78,0.25],[13.48,14.89,0.25]])
+)
+if args.order:
+    trave_order = [int(value) for value in args.order.split(",") if value.strip()]
+    sequence_meta = {
+        "method": "precomputed final order",
+        "order_source": "command line --order",
+        "uses_g2a": None,
+        "uses_a2g": None,
+        "uses_payloads": None,
+    }
+elif args.sequence_method == "distance_tsp":
     trave_order, sequence_meta = distance_tsp_order()
 elif args.sequence_method in ("priga", "iga"):
     trave_order, sequence_meta = priga_order(
@@ -313,6 +357,8 @@ elif args.sequence_method == "yang":
     trave_order, sequence_meta = yang_order(payloads)
 else:
     raise ValueError(f"unsupported sequence method: {args.sequence_method}")
+if sorted(int(node) for node in trave_order) != list(range(1, len(payloads) + 1)):
+    raise ValueError("inspection order must contain each payload node exactly once")
 sequence_meta["outage_probability_threshold"] = float(
     args.outage_probability_threshold
 )
@@ -327,21 +373,29 @@ if args.teacher == "astar" and profile["guide_prob"] > 0.0:
     )
     print("A* demonstration teacher:", {k: teacher_meta.get(k) for k in ("objective_s", "from_cache", "expansions")}, flush=True)
 
-world = World(length=Length, width=Width, uav_num=uav_num, dist_max=dist_max, delta_t=delta_t, t=T, uav_h=uav_h,
-              data_size=data_size, ini_loc=ini_loc, end_loc=end_loc,
-              users_name='results/datas/Users_'+str(user_num)+'.txt',
-              BS_loc=BS_loc, traverse_sequence=trave_order, data_sizes=payloads, outage_max_s=outage_max_s,
-              variant=args.variant, a2g_blind=args.a2g_blind,
-              objective_w1=args.objective_w1, objective_w2=args.objective_w2,
-              outage_probability_threshold=args.outage_probability_threshold,
-              qos_enforcement=args.qos_enforcement)
+world_kwargs = dict(
+    length=Length, width=Width, uav_num=uav_num, dist_max=dist_max,
+    delta_t=delta_t, t=T, uav_h=uav_h, data_size=data_size,
+    ini_loc=ini_loc, end_loc=end_loc,
+    users_name='results/datas/Users_'+str(user_num)+'.txt',
+    BS_loc=BS_loc, traverse_sequence=trave_order, data_sizes=payloads,
+    outage_max_s=outage_max_s, variant=args.variant,
+    a2g_blind=args.a2g_blind, objective_w1=args.objective_w1,
+    objective_w2=args.objective_w2,
+    outage_probability_threshold=args.outage_probability_threshold,
+    qos_enforcement=args.qos_enforcement,
+)
+if FINAL_PROTOCOL:
+    world_kwargs["protocol_mode"] = "final"
+world = World(**world_kwargs)
 s_dim = world.state_dim
 
 preflight = run_preflight(data_level, output_paths["root"] / "preflight", order=trave_order,
                           outage_max_s=outage_max_s, total_steps=T,
                           a2g_blind=args.a2g_blind,
                           outage_probability_threshold=args.outage_probability_threshold,
-                          qos_enforcement=args.qos_enforcement)
+                          qos_enforcement=args.qos_enforcement,
+                          protocol_mode=args.protocol_mode)
 print("Mission preflight:", {k: preflight[k] for k in (
     "success", "time_s", "outage_s", "total_outage_s", "uploaded_mb", "visited_points"
 )}, flush=True)
@@ -387,6 +441,13 @@ if args.preflight_only:
     "demo_buffer_capacity": int(buffer),
     "demo_sampling_fraction": profile["demo_fraction"],
     "boundary_handling": "per-coordinate clip to map bounds with boundary penalty",
+    "protocol_mode": args.protocol_mode,
+    "protocol_version": PROTOCOL.version if FINAL_PROTOCOL else None,
+    "protocol": PROTOCOL.as_dict() if FINAL_PROTOCOL else None,
+    "delta_t_s": float(delta_t),
+    "dist_max": float(dist_max),
+    "bandwidth_mhz": float(PROTOCOL.bandwidth_mhz if FINAL_PROTOCOL else 20.0),
+    "uav_h": float(uav_h),
 }, indent=2), encoding="utf-8")
 # A separate world keeps evaluation from disturbing the training episode state.
 eval_context = load_run_context(output_paths["root"])
@@ -421,13 +482,14 @@ kwargs = {
     "c_lr": 1e-3,
     "Q_batchsize": 256,
     "device": args.device,
+    "action_order": "final" if FINAL_PROTOCOL else "legacy",
 }
 model = TD3(**kwargs) if profile["base"] == "td3" else DDPG(**kwargs)
 model_path = str(output_paths["model_prefix"])
 mkdir(str(output_paths["model_prefix"].parent))
 replay_buffer = ReplayBuffer.ReplayBuffer(
     s_dim, a_dim, max_size=int(buffer), demo_max_size=int(buffer),
-    demo_fraction=profile["demo_fraction"])
+    demo_fraction=profile["demo_fraction"], device=model.device)
 
 # 早停和最佳模型保存
 best_reward = -float('inf')
@@ -438,9 +500,6 @@ no_improve_count = 0
 ep_rewards = []
 ep_guided = []  # reward curves can separate MapGuide episodes from actor episodes
 ep_exploration_noise = []
-x0_uav = np.zeros([total_episode+1, T + 1, world.uav_num])
-y0_uav = np.zeros([total_episode+1, T + 1, world.uav_num])
-z0_uav = np.zeros([total_episode+1, T + 1, world.uav_num])
 location = np.zeros([3, world.uav_num])
 
 print(f"开始训练，探索策略: {exploration_strategy}")
@@ -472,10 +531,6 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         location[0][i] = uav.x
         location[1][i] = uav.y
         location[2][i] = uav.h
-    x0_uav[episode][0] = location[0]
-    y0_uav[episode][0] = location[1]
-    z0_uav[episode][0] = location[2]
-    
     sum_reward = 0
     sum_fly_v = 0
     done = False
@@ -489,6 +544,8 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         # 选择动作和探索策略
         target_distance = np.linalg.norm(np.array([world.UAVs[0].x, world.UAVs[0].y]) - world.target_loc)
         angle_noise, distance_noise = exploration_scales(episode, total_episode, target_distance)
+        if FINAL_PROTOCOL:
+            distance_noise *= PROTOCOL.speed_max_mps
 
         if exploration_strategy == "guided":
             if guided_episode:
@@ -499,7 +556,9 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
                     # MapGuide plans absolute headings; store them in the policy's action frame.
                     a = world.absolute_to_action(demo_actor.action(angle_noise, distance_noise, np.random))
             else:
-                a = model.select_action(s) + np.random.normal(0, [angle_noise, distance_noise], size=a_dim)
+                a = model.select_action(s) + np.random.normal(
+                    0, policy_noise(angle_noise, distance_noise), size=a_dim
+                )
             current_noise = angle_noise
         elif exploration_strategy == "adaptive":
             current_noise = explorer.get_noise()
@@ -507,26 +566,34 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
             a = model.select_action(s) + np.random.normal(0, [current_noise, distance_noise], size=a_dim)
             
         elif exploration_strategy == "ou_noise":
-            noise = ou_noise.sample() * np.array([angle_noise, distance_noise])
+            noise = ou_noise.sample() * policy_noise(angle_noise, distance_noise)
             a = model.select_action(s) + noise
             current_noise = expl_noise
             
         elif exploration_strategy == "epsilon_greedy":
             epsilon = max(min_exploration, max_exploration * (1 - episode / total_episode))
-            a = epsilon_greedy_exploration(model, s, epsilon, max_action)
+            a = epsilon_greedy_exploration(
+                model, s, epsilon, max_action, final_order=FINAL_PROTOCOL
+            )
             current_noise = epsilon
             
         else:  # 线性衰减
             current_noise = max(min_exploration, max_exploration * (1 - episode / total_episode))
-            a = model.select_action(s) + np.random.normal(0, [angle_noise, distance_noise], size=a_dim)
+            a = model.select_action(s) + np.random.normal(
+                0, policy_noise(angle_noise, distance_noise), size=a_dim
+            )
         
         # 动作裁剪
         a = np.clip(a, min_action, max_action)
         angle_noise_sum += angle_noise
         distance_noise_sum += distance_noise
         
-        fly_dis += a[1]
-        sum_fly_v += a[1] * 100 / delta_t
+        selected_speed = a[0] if FINAL_PROTOCOL else a[1]
+        fly_dis += selected_speed * delta_t if FINAL_PROTOCOL else selected_speed
+        sum_fly_v += (
+            selected_speed if FINAL_PROTOCOL
+            else selected_speed * 100 / delta_t
+        )
         
         s_, r, done, t, terminal = world.step_inside(a, s, t)
         sum_reward += r
@@ -540,14 +607,6 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         s = s_
         
         # 记录位置
-        for i, uav in enumerate(world.UAVs):
-            location[0][i] = uav.x
-            location[1][i] = uav.y
-            location[2][i] = uav.h
-        x0_uav[episode][t] = location[0]
-        y0_uav[episode][t] = location[1]
-        z0_uav[episode][t] = location[2]
-    
     print("Reward_per_Episode:",sum_reward,"Data_Volume:",data_total)
     
     
@@ -674,9 +733,22 @@ if len(ep_rewards) > 200:
     return_mov_avg = get_moving_average(ep_rewards, 200)
     np.savez(output_paths["root"] / 'UAV_TD3_improved', return_mov_avg=return_mov_avg, 
              ep_rewards=ep_rewards, ep_guided=ep_guided, exploration_noise=ep_exploration_noise)
+    np.savez(
+        output_paths["root"] / "training_history.npz",
+        episode_rewards=np.asarray(ep_rewards),
+        episode_guided=np.asarray(ep_guided, dtype=bool),
+        exploration_noise=np.asarray(ep_exploration_noise),
+        return_moving_average=np.asarray(return_mov_avg),
+    )
 else:
     np.savez(output_paths["root"] / 'UAV_TD3_improved', ep_rewards=ep_rewards, ep_guided=ep_guided, 
              exploration_noise=ep_exploration_noise)
+    np.savez(
+        output_paths["root"] / "training_history.npz",
+        episode_rewards=np.asarray(ep_rewards),
+        episode_guided=np.asarray(ep_guided, dtype=bool),
+        exploration_noise=np.asarray(ep_exploration_noise),
+    )
 
 writer.close()
 print("训练数据已保存到 UAV_TD3_improved.npz")
