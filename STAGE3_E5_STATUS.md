@@ -67,3 +67,17 @@ with:
 ```bash
 python3 summarize_final_e5.py --output_root journal_results/v6-e5
 ```
+
+## First progress checkpoint
+
+At 2026-12-01 20:37 CST:
+
+- `3/24` result cells complete (all three MCO levels);
+- `12` CA-TD3 / TD3 jobs are active;
+- `9` jobs remain queued;
+- each active learning job had completed 7 of 3000 training episodes;
+- no child process had exited with an error.
+
+The runner detects only fully written runs as complete. A machine shutdown,
+manual interruption, or sleeping laptop does not fabricate completed cells;
+rerunning the command resumes from the first missing or invalid result.
