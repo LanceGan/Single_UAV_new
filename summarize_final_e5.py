@@ -17,8 +17,13 @@ def _commit() -> str:
     ).strip()
 
 
-def _read_result(pipeline, level: str, output_root: Path) -> dict:
-    directory = run_dir(output_root, pipeline, level)
+def _read_result(
+    pipeline,
+    level: str,
+    output_root: Path,
+    component_root: Path | None = None,
+) -> dict:
+    directory = run_dir(output_root, pipeline, level, component_root)
     if pipeline.trainer == "deterministic_mco":
         metrics_path = directory / "metrics.json"
         config_path = directory / "run_config.json"
@@ -94,7 +99,10 @@ def _read_result(pipeline, level: str, output_root: Path) -> dict:
         "visited_inspection_points": best.get(
             "visited_inspection_points", best.get("visited_inspection_points")
         ),
-        "training_episodes": config.get("episodes"),
+        "training_episodes": config.get(
+            "training_episodes",
+            0 if pipeline.trainer == "deterministic_mco" else config.get("episodes"),
+        ),
         "evaluation_episodes": len(history),
         "eval_best_episode": best.get("episode"),
         "protocol_version": config.get("protocol_version"),
@@ -120,15 +128,34 @@ def main() -> None:
         choices=tuple(pipeline.pipeline_id for pipeline in PIPELINES),
         help="summarize only selected pipelines; repeat to select several",
     )
+    parser.add_argument("--component-root", type=Path, default=None)
+    parser.add_argument("--include-shared", action="store_true")
     args = parser.parse_args()
     output_root = args.output_root.resolve()
+    requested = set(args.pipeline or ())
     selected = tuple(
         pipeline
         for pipeline in PIPELINES
-        if not args.pipeline or pipeline.pipeline_id in set(args.pipeline)
+        if (
+            pipeline.pipeline_id in requested
+            if requested
+            else args.include_shared or pipeline.reuse_group is None
+        )
+    )
+    if (
+        any(pipeline.reuse_group is not None for pipeline in selected)
+        and args.component_root is None
+    ):
+        raise ValueError(
+            "--component-root is required when summarizing reused E1/E3 pipelines"
+        )
+    component_root = (
+        args.component_root.resolve()
+        if args.component_root is not None
+        else None
     )
     records = [
-        _read_result(pipeline, level, output_root)
+        _read_result(pipeline, level, output_root, component_root)
         for pipeline in selected
         for level in ("low", "medium", "high")
     ]

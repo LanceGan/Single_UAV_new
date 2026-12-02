@@ -79,6 +79,13 @@ class RadioMapBundle:
         "outage_probability",
         "coverage_probability",
         "selected_sector",
+        "sector_outage_pilot",
+        "sector_outage_evaluation",
+        "ideal_instantaneous_best_outage",
+        "expected_sinr_lower_bound_linear",
+        "sector_sinr_lower_bound_linear",
+        "sector_mean_received_power_w",
+        "sector_los",
         "x_m",
         "y_m",
         "metadata_json",
@@ -212,6 +219,35 @@ class RadioMapBundle:
             raise ValueError("G2A outage_probability is outside [0, 1]")
         if not np.allclose(g2a["coverage_probability"], 1.0 - p):
             raise ValueError("G2A coverage_probability is not 1 - outage_probability")
+        sector_shape = (*shape, 12)
+        for key in (
+            "sector_outage_pilot",
+            "sector_outage_evaluation",
+            "sector_sinr_lower_bound_linear",
+            "sector_mean_received_power_w",
+        ):
+            field = g2a[key]
+            if field.shape != sector_shape:
+                raise ValueError(f"G2A {key} has shape {field.shape}, expected {sector_shape}")
+            _require_finite(f"G2A {key}", field)
+        for key in ("sector_outage_pilot", "sector_outage_evaluation"):
+            field = g2a[key]
+            if np.any((field < 0.0) | (field > 1.0)):
+                raise ValueError(f"G2A {key} is outside [0, 1]")
+        if np.any(g2a["sector_sinr_lower_bound_linear"] < 0.0):
+            raise ValueError("G2A sector SINR lower bounds must be non-negative")
+        if np.any(g2a["sector_mean_received_power_w"] < 0.0):
+            raise ValueError("G2A received powers must be non-negative")
+        for key in ("ideal_instantaneous_best_outage", "expected_sinr_lower_bound_linear"):
+            field = g2a[key]
+            if field.shape != shape:
+                raise ValueError(f"G2A {key} has shape {field.shape}, expected {shape}")
+            _require_finite(f"G2A {key}", field)
+        if np.any((g2a["ideal_instantaneous_best_outage"] < 0.0) | (g2a["ideal_instantaneous_best_outage"] > 1.0)):
+            raise ValueError("G2A ideal instantaneous outage is outside [0, 1]")
+        g2a_los = g2a["sector_los"]
+        if g2a_los.shape != sector_shape or g2a_los.dtype != np.bool_:
+            raise ValueError("G2A sector_los must be boolean [y, x, sector]")
 
         for key in ("mean_snr_linear", "mean_snr_db"):
             field = a2g[key]
@@ -226,6 +262,11 @@ class RadioMapBundle:
         if np.any(sectors < 0.0) or np.any(a2g["mean_snr_linear"] < 0.0):
             raise ValueError("A2G linear SNR fields must be non-negative")
         _require_finite("A2G sector_mean_snr_linear", sectors)
+        if not np.allclose(
+            a2g["mean_snr_linear"],
+            np.max(sectors, axis=2),
+        ):
+            raise ValueError("A2G mean_snr_linear is not the best-sector mean")
         los = a2g["sector_los"]
         if los.shape != sectors.shape or los.dtype != np.bool_:
             raise ValueError("A2G sector_los must be boolean [y, x, sector]")
@@ -242,6 +283,24 @@ class RadioMapBundle:
                 selected > ((n_sectors - 1) if n_sectors is not None else 11)
             ):
                 raise ValueError(f"{name} selected_sector is out of range")
+        if not np.array_equal(
+            a2g["selected_sector"],
+            np.argmax(a2g["sector_mean_snr_linear"], axis=2),
+        ):
+            raise ValueError("A2G selected_sector does not select the best mean SNR sector")
+        expected_mean_db = np.where(
+            a2g["mean_snr_linear"] > 0.0,
+            10.0 * np.log10(a2g["mean_snr_linear"]),
+            -np.inf,
+        )
+        if not np.allclose(a2g["mean_snr_db"], expected_mean_db):
+            raise ValueError("A2G mean_snr_db is inconsistent with mean_snr_linear")
+        y_idx, x_idx = np.indices(shape)
+        if not np.allclose(
+            p,
+            g2a["sector_outage_evaluation"][y_idx, x_idx, g2a["selected_sector"]],
+        ):
+            raise ValueError("G2A outage_probability does not match the selected sector evaluation")
 
     def _point(self, xy: np.ndarray) -> tuple[float, float, bool]:
         point = np.asarray(xy, dtype=float)

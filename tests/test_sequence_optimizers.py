@@ -72,6 +72,15 @@ def test_g2a_edge_seconds_counts_outage_fraction():
     assert blocked_outage == pytest.approx(blocked_flight)
 
 
+def test_g2a_edge_seconds_accepts_final_speed():
+    flight_s, outage_s = g2a_edge_seconds(
+        [0, 0], [1, 0], _StubMaps(), speed_mps=20.0
+    )
+
+    assert flight_s == pytest.approx(1000.0 / 20.0)
+    assert outage_s == 0.0
+
+
 def test_sa_reaches_exact_optimum_on_clear_map_and_is_seed_deterministic():
     nodes = _square_nodes()
     exact, exact_meta = distance_tsp_order(nodes)
@@ -113,6 +122,7 @@ def test_service_sa_is_deterministic_and_uses_payload_with_g2a_rate():
     assert meta["uses_a2g"] is False
     assert meta["uses_payloads"] is True
     assert meta["throughput_estimate"] == "G2A reciprocity"
+    assert meta["speed_mps"] == 50.0
 
 
 def test_ga_proxy_returns_plain_int_permutation_and_is_seed_deterministic():

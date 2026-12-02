@@ -7,6 +7,10 @@ import sys
 
 import pytest
 
+import numpy as np
+
+from simulation_protocol import PROTOCOL
+
 
 def test_load_run_context_accepts_ddpg_configuration(tmp_path):
     from evaluate_policy import STATE_SCHEMA, load_run_context
@@ -84,6 +88,99 @@ def test_load_run_context_reads_v5_horizon_and_qos_mode(tmp_path):
     assert context.qos_enforcement == "continue"
     assert _build_world(context).T == 2000
     assert _build_world(context).qos_enforcement == "continue"
+
+
+def _final_config():
+    from evaluate_policy import STATE_SCHEMA, _map_hashes
+
+    return {
+        "algorithm": "td3_bc",
+        "data_level": "low",
+        "episodes": PROTOCOL.training_episodes,
+        "map_hashes": _map_hashes("final"),
+        "net_width": 256,
+        "order": list(range(1, 9)),
+        "outage_max_s": PROTOCOL.outage_budget_s,
+        "payloads_mb": PROTOCOL.payloads("low").tolist(),
+        "state_dim": 8,
+        "qos_constraint": "max_contiguous_outage",
+        "uav_h": PROTOCOL.uav_altitude_m / 100.0,
+        "state_schema": STATE_SCHEMA,
+        "variant": "baseline",
+        "total_steps": PROTOCOL.horizon_steps,
+        "qos_enforcement": "continue",
+        "outage_probability_threshold": PROTOCOL.outage_probability_threshold,
+        "protocol_mode": "final",
+        "protocol_version": PROTOCOL.version,
+        "protocol": PROTOCOL.as_dict(),
+        "delta_t_s": PROTOCOL.delta_t_s,
+        "dist_max": PROTOCOL.world_speed_max,
+        "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
+    }
+
+
+def test_final_context_accepts_exact_protocol(tmp_path):
+    from evaluate_policy import load_run_context
+
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(_final_config()), encoding="utf-8"
+    )
+
+    context = load_run_context(tmp_path)
+    assert context.protocol_mode == "final"
+    assert context.dist_max == pytest.approx(PROTOCOL.world_speed_max)
+
+
+def test_final_context_rejects_wrong_step_distance(tmp_path):
+    from evaluate_policy import load_run_context
+
+    config = _final_config()
+    config["dist_max"] = 0.002
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config), encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match="dist_max"):
+        load_run_context(tmp_path)
+
+
+def test_final_context_allows_scanned_budget_only_with_explicit_override(tmp_path):
+    from evaluate_policy import load_run_context
+
+    config = _final_config()
+    config["outage_max_s"] = 3.0
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="explicit override"):
+        load_run_context(tmp_path)
+
+    config["allow_qos_budget_override"] = True
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config), encoding="utf-8"
+    )
+    context = load_run_context(tmp_path)
+    assert context.outage_max_s == pytest.approx(3.0)
+
+
+def test_final_trajectory_plot_uses_eight_point_v6_maps(tmp_path):
+    from evaluate_policy import load_run_context, plot_trajectory
+
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(_final_config()), encoding="utf-8"
+    )
+    context = load_run_context(tmp_path)
+    positions_m = np.asarray(
+        [PROTOCOL.start_xy_m, PROTOCOL.inspection_xy_m[0], PROTOCOL.end_xy_m],
+        dtype=float,
+    )
+    trace = {"positions": positions_m / 100.0}
+    output = tmp_path / "trajectory"
+
+    plot_trajectory(context, trace, output, "final")
+
+    assert output.with_suffix(".pdf").is_file()
+    assert output.with_suffix(".png").is_file()
 
 
 def test_load_run_context_scales_time_slots_without_changing_horizon(tmp_path):
@@ -213,6 +310,22 @@ def test_training_provenance_flags_guidance_eligible_best_episode(best_episode, 
     assert provenance["exploration_strategy"] == "guided"
     assert provenance["guided_warmup_episodes"] == 200
     assert provenance["training_best_in_guided_period"] is expected
+
+
+def test_training_provenance_handles_persistent_mapguide_floor():
+    from evaluate_policy import training_provenance
+
+    provenance = training_provenance(
+        {
+            "exploration_strategy": "guided",
+            "guided_warmup_episodes": 400,
+            "guide_prob": 0.5,
+            "guide_min_prob": 0.5,
+        },
+        2000,
+    )
+
+    assert provenance["training_best_in_guided_period"] is True
 
 
 def test_evaluator_import_does_not_initialize_cuda():

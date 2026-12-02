@@ -25,9 +25,9 @@ from evaluate_policy import (
     rollout,
     selection_key,
 )
-from exploration import exploration_scales
 from map_guidance import MapGuide
 from mission_preflight import run_preflight
+from training_actions import demonstration_action
 from sequence_optimizers import (
     distance_astar_order,
     distance_pso_order,
@@ -98,7 +98,12 @@ def create_parser():
     parser.add_argument("--bc_min_weight", type=float, default=0.25)
     parser.add_argument("--bc_decay_episodes", type=int, default=600)
     parser.add_argument("--demo_fraction", type=float, default=0.25)
-    parser.add_argument("--demo_noise_scale", type=float, default=0.25)
+    parser.add_argument(
+        "--demo_noise_scale",
+        type=float,
+        default=0.25,
+        help="Deprecated compatibility argument; MapGuide demonstrations are noise-free.",
+    )
     parser.add_argument("--net_width", type=int, default=256)
     parser.add_argument("--learning_rate", type=float, default=3e-4)
     parser.add_argument("--critic_learning_rate", type=float, default=3e-4)
@@ -202,22 +207,11 @@ def make_world(args, order, payloads):
 
 
 def _guided_action(world, guide, episode, episodes, noise_scale):
-    uav = world.UAVs[0]
-    target_distance = float(np.linalg.norm(
-        np.asarray([uav.x, uav.y]) - world.target_loc
-    ))
-    angle_noise, distance_noise = exploration_scales(
-        episode, max(int(episodes), 1), target_distance
-    )
-    if getattr(world, "protocol_mode", "legacy") == "final":
-        distance_noise *= PROTOCOL.speed_max_mps
-    absolute = guide.action(
-        angle_noise * noise_scale,
-        distance_noise * noise_scale,
-        np.random,
-    )
+    """Return a clean MapGuide action; actor noise is never applied here."""
+    del episode, episodes, noise_scale
+    absolute = demonstration_action(world, guide, "mapguide")
     return np.clip(
-        world.absolute_to_action(absolute),
+        absolute,
         [0.0, -np.pi]
         if getattr(world, "protocol_mode", "legacy") == "final"
         else [-np.pi, 0.0],
@@ -229,6 +223,16 @@ def _guided_action(world, guide, episode, episodes, noise_scale):
 
 def save_actor(agent, model_dir, label):
     agent.save_actor(model_dir / f"sac_sac_actor{label}.pth")
+
+
+def _fresh_evaluation_world(context):
+    numpy_state = np.random.get_state()
+    python_state = random.getstate()
+    try:
+        return _build_world(context)
+    finally:
+        np.random.set_state(numpy_state)
+        random.setstate(python_state)
 
 
 def main():
@@ -374,12 +378,12 @@ def main():
             agent.train(replay)
 
     eval_context = load_run_context(run_dir)
-    eval_world = _build_world(eval_context)
     eval_history = []
     eval_best = None
 
     def evaluate(episode):
         nonlocal eval_best
+        eval_world = _fresh_evaluation_world(eval_context)
         report, _ = rollout(
             eval_context,
             eval_world,

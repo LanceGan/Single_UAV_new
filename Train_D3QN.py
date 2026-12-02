@@ -24,9 +24,9 @@ from evaluate_policy import (
     rollout,
     selection_key,
 )
-from exploration import exploration_scales
 from astar_teacher import d3qn_demo_pairs
 from map_guidance import MapGuide
+from mission_preflight import run_preflight
 from sequence_runner import solve_ga_order
 from sequence_optimizers import (
     distance_astar_order,
@@ -39,6 +39,7 @@ from sequence_optimizers import (
     service_sa_order,
 )
 from training_config import load_fixed_payloads
+from training_actions import demonstration_action
 from simulation_protocol import PROTOCOL
 
 
@@ -63,8 +64,7 @@ def create_parser():
         "--total_steps",
         type=int,
         default=1000,
-        help="mission horizon in slots (1000 slots = 500 s); "
-             "2000 slots are used for the V5 1000 s protocol",
+        help="mission horizon in slots; final protocol uses 10000 slots = 1000 s",
     )
     parser.add_argument(
         "--qos_enforcement",
@@ -132,6 +132,12 @@ def create_parser():
                         help="demo-only gradient updates before online interaction")
     parser.add_argument("--device", default=None)
     parser.add_argument("--protocol_mode", choices=("legacy", "final"), default="legacy")
+    parser.add_argument(
+        "--allow_preflight_failure",
+        action="store_true",
+        help="Explicitly retain an infeasible preflight and continue training.",
+    )
+    parser.add_argument("--preflight_only", action="store_true")
     return parser
 
 
@@ -424,10 +430,6 @@ def run_training(
         "delta_t_s": PROTOCOL.delta_t_s if final else 0.5,
         "dist_max": PROTOCOL.world_speed_max if final else 0.25,
     }
-    (run_dir / "run_config.json").write_text(
-        json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
-
     world_arguments = {
         "payloads": payloads,
         "order": order,
@@ -441,12 +443,54 @@ def run_training(
         "protocol_mode": "final" if final else "legacy",
     }
     training_world = world_factory(**world_arguments)
-    evaluation_world = world_factory(**world_arguments)
     if int(training_world.state_dim) != state_dim:
         raise ValueError(
             f"D3QN baseline requires a {state_dim}D observation, "
             f"got {training_world.state_dim}"
         )
+    preflight = None
+    if final:
+        preflight = run_preflight(
+            args.data_level,
+            output_dir=run_dir / "preflight",
+            order=order,
+            outage_max_s=args.outage_max_s,
+            total_steps=world_arguments["total_steps"],
+            a2g_blind=a2g_blind,
+            outage_probability_threshold=float(
+                getattr(args, "outage_probability_threshold", 0.5)
+            ),
+            qos_enforcement=world_arguments["qos_enforcement"],
+            protocol_mode=world_arguments["protocol_mode"],
+        )
+        if not preflight["success"] and not getattr(
+            args, "allow_preflight_failure", False
+        ):
+            raise RuntimeError(
+                "Full mission preflight failed; see preflight.json or pass "
+                "--allow_preflight_failure to retain an explicitly infeasible run."
+            )
+    config.update(
+        {
+            "map_hashes": (
+                preflight["map_hashes"] if preflight is not None
+                else config["map_hashes"]
+            ),
+            "preflight_success": (
+                bool(preflight["success"]) if preflight is not None else None
+            ),
+            "preflight_allowed_failure": bool(
+                preflight is not None
+                and getattr(args, "allow_preflight_failure", False)
+                and not preflight["success"]
+            ),
+        }
+    )
+    (run_dir / "run_config.json").write_text(
+        json.dumps(config, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    if getattr(args, "preflight_only", False):
+        return run_dir
     # World construction may alter NumPy's global RNG through legacy terrain code.
     np.random.seed(args.seed)
     random.seed(args.seed)
@@ -492,18 +536,14 @@ def run_training(
     guide_box = {"guide": None}
 
     def guided_action_index(episode):
-        uav = training_world.UAVs[0]
-        target_distance = float(np.linalg.norm(
-            np.array([uav.x, uav.y]) - training_world.target_loc
-        ))
-        angle_noise, distance_noise = exploration_scales(
-            episode, args.episodes, target_distance
+        del episode
+        # Demonstrations are clean teacher trajectories. Agent exploration
+        # noise applies only to actor-controlled episodes.
+        return codec.encode(
+            demonstration_action(
+                training_world, guide_box["guide"], "mapguide"
+            )
         )
-        # MapGuide plans absolute headings; snap them onto the discrete
-        # codec so the stored index is exactly what the world executes.
-        return codec.encode(training_world.absolute_to_action(
-            guide_box["guide"].action(angle_noise, distance_noise, np.random)
-        ))
 
     def run_episode(episode, guided_run, learning):
         nonlocal global_step
@@ -586,6 +626,13 @@ def run_training(
             agent.save(paths["final"].parent / f"d3qn_episode_{episode}.pt", metadata)
 
         if episode % args.eval_interval == 0 or episode == args.episodes:
+            numpy_state = np.random.get_state()
+            python_state = random.getstate()
+            try:
+                evaluation_world = world_factory(**world_arguments)
+            finally:
+                np.random.set_state(numpy_state)
+                random.setstate(python_state)
             report = evaluator(agent, codec, context, evaluation_world)
             item = {"episode": episode, **report}
             eval_history.append(item)

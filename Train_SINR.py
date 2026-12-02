@@ -59,13 +59,17 @@ def create_parser():
     parser.add_argument("--outage_max_s", type=float, default=100.0,
                         help="hard maximum-continuous G2A outage budget")
     parser.add_argument("--total_steps", type=int, default=1000,
-                        help="mission horizon in slots (1000 slots = 500 s); "
-                             "2000 slots are used for the V5 1000 s protocol")
+                        help="mission horizon in slots; final protocol uses 10000 slots = 1000 s")
     parser.add_argument(
         "--qos_enforcement",
         choices=World.QOS_ENFORCEMENT_MODES,
         default="hard",
         help="hard keeps legacy termination; continue records violations but finishes the mission",
+    )
+    parser.add_argument(
+        "--allow_qos_budget_override",
+        action="store_true",
+        help="explicitly allow a final-protocol run to vary the default 5 s QoS budget",
     )
     parser.add_argument("--outage_probability_threshold", type=float, default=0.5,
                         help="G2A outage event threshold kappa_out in (0, 1]")
@@ -316,7 +320,7 @@ sample_episode = 1000
 
 # 改进的训练参数
 train_memory_size = min(train_memory_size_arg, buffer // 10)
-train_freq = 2  # 每4步训练一次
+train_freq = 2  # Train once every two environment steps.
 data_size = 300
 
 ini_loc = PROTOCOL.start_world if FINAL_PROTOCOL else [2.62, 2.65]
@@ -393,6 +397,9 @@ world_kwargs = dict(
 )
 if FINAL_PROTOCOL:
     world_kwargs["protocol_mode"] = "final"
+    world_kwargs["allow_budget_override"] = bool(
+        args.allow_qos_budget_override
+    )
 world = World(**world_kwargs)
 s_dim = world.state_dim
 
@@ -401,7 +408,10 @@ preflight = run_preflight(data_level, output_paths["root"] / "preflight", order=
                           a2g_blind=args.a2g_blind,
                           outage_probability_threshold=args.outage_probability_threshold,
                           qos_enforcement=args.qos_enforcement,
-                          protocol_mode=args.protocol_mode)
+                          protocol_mode=args.protocol_mode,
+                          allow_budget_override=bool(
+                              args.allow_qos_budget_override
+                          ))
 print("Mission preflight:", {k: preflight[k] for k in (
     "success", "time_s", "outage_s", "total_outage_s", "uploaded_mb", "visited_points"
 )}, flush=True)
@@ -455,9 +465,8 @@ if args.preflight_only:
     "bandwidth_mhz": float(PROTOCOL.bandwidth_mhz if FINAL_PROTOCOL else 20.0),
     "uav_h": float(uav_h),
 }, indent=2), encoding="utf-8")
-# A separate world keeps evaluation from disturbing the training episode state.
+# Build a fresh fixed-seed evaluation world for each checkpoint comparison.
 eval_context = load_run_context(output_paths["root"])
-eval_world = _build_world(eval_context)
 eval_best_report = None
 eval_history = []
 
@@ -647,6 +656,7 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
                      episode)
     log_reward_terms(writer, world.reward_summary(), episode)
     if episode % args.eval_interval == 0 or episode == total_episode:
+        eval_world = _build_world(eval_context)
         report, _ = rollout(eval_context, eval_world, model.select_action)
         eval_history.append({"episode": episode, **{k: report[k] for k in (
             "success", "termination_reason", "visited_inspection_points", "uploaded_mb",

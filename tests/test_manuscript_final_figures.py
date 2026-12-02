@@ -3,10 +3,16 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 
 MANUSCRIPT = (
     Path(__file__).resolve().parents[1] / ".." / "P3" / "journal.tex"
 ).resolve()
+pytestmark = pytest.mark.skipif(
+    not MANUSCRIPT.is_file(),
+    reason="external P3 manuscript snapshot is unavailable",
+)
 
 
 def _manuscript() -> str:

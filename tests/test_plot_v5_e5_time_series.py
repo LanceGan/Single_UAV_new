@@ -3,10 +3,17 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT.parent / "P3" / "figs" / "v5" / "source_data"
+pytestmark = pytest.mark.skip(
+    reason=(
+        "legacy V5 source table predates the final eight-pipeline amendment; "
+        "final-v6 E5 validation uses the v6 runners and summaries"
+    )
+)
 
 
 def test_e5_low_time_series_cover_seven_pipelines():

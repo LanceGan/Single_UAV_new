@@ -70,9 +70,11 @@ class PPOAgent:
         self.log_std = nn.Parameter(
             torch.tensor([-1.4, -1.5], dtype=torch.float32, device=self.device)
         )
-        # Heading uses radians directly; distance is scaled to avoid huge noise.
+        # The first action component keeps physical scale; heading/distance noise
+        # is deliberately smaller because those components use radians or a
+        # bounded displacement.
         self.std_scale = torch.tensor(
-            [0.1, 1.0] if action_order == "final" else [1.0, 0.1],
+            [1.0, 0.1],
             dtype=torch.float32,
             device=self.device,
         )
@@ -91,14 +93,71 @@ class PPOAgent:
     def _tensor_state(self, state):
         return torch.as_tensor(state, dtype=torch.float32, device=self.device).reshape(1, -1)
 
+    def _raw_mean(self, states):
+        hidden = torch.tanh(self.actor.l1(states))
+        hidden = torch.tanh(self.actor.l2(hidden))
+        hidden = torch.tanh(self.actor.l3(hidden))
+        return self.actor.l4(hidden)
+
+    def _bounded_action(self, raw):
+        tanh_raw = torch.tanh(raw)
+        if self.action_order == "final":
+            speed = (tanh_raw[:, :1] + 1.0) * 0.5 * self.max_action[0]
+            heading = tanh_raw[:, 1:2] * self.max_action[1]
+            return torch.cat((speed, heading), dim=1)
+        heading = tanh_raw[:, :1] * self.max_action[0]
+        distance = (tanh_raw[:, 1:2] + 1.0) * 0.5 * self.max_action[1]
+        return torch.cat((heading, distance), dim=1)
+
+    def _unbounded_action(self, action):
+        action = torch.as_tensor(
+            action, dtype=torch.float32, device=self.device
+        )
+        if self.action_order == "final":
+            normalized = torch.stack(
+                (
+                    action[:, 0] / self.max_action[0] * 2.0 - 1.0,
+                    action[:, 1] / self.max_action[1],
+                ),
+                dim=1,
+            )
+        else:
+            normalized = torch.stack(
+                (
+                    action[:, 0] / self.max_action[0],
+                    action[:, 1] / self.max_action[1] * 2.0 - 1.0,
+                ),
+                dim=1,
+            )
+        eps = 1e-6
+        normalized = torch.clamp(normalized, -1.0 + eps, 1.0 - eps)
+        return torch.atanh(normalized)
+
+    def _transformed_log_prob(self, raw, distribution):
+        tanh_raw = torch.tanh(raw)
+        scale = (
+            torch.stack((0.5 * self.max_action[0], self.max_action[1]))
+            if self.action_order == "final"
+            else torch.stack((self.max_action[0], 0.5 * self.max_action[1]))
+        )
+        correction = torch.log(
+            torch.clamp(1.0 - tanh_raw.pow(2), min=1e-6)
+        ) + torch.log(scale)
+        return (distribution.log_prob(raw) - correction).sum(dim=-1)
+
     def _distribution(self, states):
-        mean = self.actor(states)
-        std = torch.exp(torch.clamp(self.log_std, -5.0, 1.0)).expand_as(mean) * self.std_scale
-        return mean, torch.distributions.Normal(mean, std)
+        raw_mean = self._raw_mean(states)
+        std = (
+            torch.exp(torch.clamp(self.log_std, -5.0, 1.0))
+            .expand_as(raw_mean)
+            * self.std_scale
+        )
+        return raw_mean, torch.distributions.Normal(raw_mean, std)
 
     def deterministic_action(self, state):
         with torch.no_grad():
-            return self.actor(self._tensor_state(state))[0].cpu().numpy()
+            raw_mean = self._raw_mean(self._tensor_state(state))
+            return self._bounded_action(raw_mean)[0].cpu().numpy()
 
     def value_of(self, state):
         with torch.no_grad():
@@ -107,10 +166,10 @@ class PPOAgent:
     def sample_action(self, state):
         with torch.no_grad():
             states = self._tensor_state(state)
-            mean, distribution = self._distribution(states)
-            action = distribution.sample()
-            action = torch.maximum(self.min_action, torch.minimum(action, self.max_action))
-            log_prob = distribution.log_prob(action).sum(dim=-1)
+            _, distribution = self._distribution(states)
+            raw = distribution.rsample()
+            action = self._bounded_action(raw)
+            log_prob = self._transformed_log_prob(raw, distribution)
             value = self.value(states)
         return (
             action[0].cpu().numpy(),
@@ -132,7 +191,8 @@ class PPOAgent:
 
     def evaluate_actions(self, states, actions):
         _, distribution = self._distribution(states)
-        log_prob = distribution.log_prob(actions).sum(dim=-1)
+        raw = self._unbounded_action(actions)
+        log_prob = self._transformed_log_prob(raw, distribution)
         entropy = distribution.entropy().sum(dim=-1)
         return log_prob, entropy
 

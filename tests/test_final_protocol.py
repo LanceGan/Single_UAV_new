@@ -111,3 +111,54 @@ def test_upload_uses_instantaneous_rate_and_never_exceeds_remaining_payload():
     assert 0.0 <= world.last_uploaded_data <= 100.0
     assert world.last_uploaded_data <= world.data_rate * PROTOCOL.delta_t_s + 1e-12
     assert world.last_upload_selected_sector is not None
+
+
+def test_full_speed_progress_reward_matches_time_slot_scale():
+    world = _final_world()
+    reward = world.get_reward(
+        0.0,
+        PROTOCOL.speed_max_mps * PROTOCOL.delta_t_s,
+        False,
+    )
+
+    expected_progress = (
+        world.PROGRESS_WEIGHT * PROTOCOL.delta_t_s * world.REWARD_SCALE
+    )
+    expected_time = (
+        -PROTOCOL.delta_t_s
+        * 2.0
+        * world.objective_w1
+        * world.REWARD_SCALE
+    )
+    assert reward == pytest.approx(expected_progress + expected_time)
+
+
+def test_final_budget_override_requires_explicit_opt_in():
+    kwargs = dict(
+        length=PROTOCOL.world_length,
+        width=PROTOCOL.world_length,
+        uav_num=1,
+        dist_max=PROTOCOL.world_speed_max,
+        delta_t=PROTOCOL.delta_t_s,
+        t=100,
+        data_sizes=PROTOCOL.payloads("low"),
+        ini_loc=PROTOCOL.start_world,
+        end_loc=PROTOCOL.end_world,
+        users_name="results/datas/Users_8.txt",
+        BS_loc=PROTOCOL.gbs_world,
+        traverse_sequence=list(range(1, 9)),
+        outage_probability_threshold=PROTOCOL.outage_probability_threshold,
+        qos_enforcement="continue",
+        bandwidth_mhz=PROTOCOL.bandwidth_mhz,
+        protocol_mode="final",
+    )
+
+    with pytest.raises(ValueError, match="outage budget"):
+        World(outage_max_s=3.0, **kwargs)
+
+    world = World(
+        outage_max_s=3.0,
+        allow_budget_override=True,
+        **kwargs,
+    )
+    assert world.outage_max_s == pytest.approx(3.0)

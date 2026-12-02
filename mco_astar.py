@@ -3,8 +3,8 @@
 The implemented search follows the load-bearing idea of the MCO-A* baseline
 from Cao et al.: the state contains both position and the current contiguous
 G2A outage duration, and transitions exceeding the outage budget are pruned.
-The original 10 m continuous-time grid is mapped to the repository's 25 m,
-0.5 s control lattice so that planner and World replay use identical moves.
+The original grid is adapted to the active World lattice. The final protocol
+uses a 2 m step on a 0.1 s time slot so planner and replay use identical moves.
 
 The source method does not model uplink offloading.  For integration into the
 inspection task, this module therefore pairs its trajectory search with an

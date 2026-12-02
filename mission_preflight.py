@@ -22,7 +22,8 @@ def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
                   outage_probability_threshold=0.5,
                   qos_enforcement="hard", delta_t=0.5,
                   bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
-                  protocol_mode="legacy"):
+                  protocol_mode="legacy",
+                  allow_budget_override=False):
     final = protocol_mode == "final"
     payloads = PROTOCOL.payloads(level) if final else load_fixed_payloads(level)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -61,6 +62,7 @@ def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
                 qos_enforcement=qos_enforcement,
                 bandwidth_mhz=bandwidth_mhz,
                 protocol_mode="final",
+                allow_budget_override=allow_budget_override,
             )
         else:
             world = World(length=20, width=20, uav_num=1,

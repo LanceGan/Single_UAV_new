@@ -20,7 +20,7 @@ from fixed_radio_maps import FixedRadioMaps
 from sequence_runner import load_planning_nodes
 
 ROOT = Path(__file__).resolve().parent
-SPEED_MPS = 50.0  # 25 m per 0.5 s slot, the World kinematic bound
+SPEED_MPS = 50.0  # Legacy 25 m per 0.5 s slot; final callers pass 20 m/s explicitly.
 
 
 def _path_cost(cost_matrix, order):
@@ -416,6 +416,7 @@ def priga_cost_matrix(
     outage_probability_threshold=0.5,
     outage_total_weight=0.25,
     outage_max_weight=1.0,
+    speed_mps=SPEED_MPS,
 ):
     """Payload/radio-informed edge matrix for the V5 PRIGA surrogate.
 
@@ -448,12 +449,12 @@ def priga_cost_matrix(
                 maps.g2a_outage_probability(point) >= outage_probability_threshold
                 for point in points
             ], dtype=bool)
-            slot_s = distance_m / SPEED_MPS / max(samples - 1, 1)
+            slot_s = distance_m / float(speed_mps) / max(samples - 1, 1)
             current_run = max_run = 0
             for outage in outages:
                 current_run = current_run + 1 if outage else 0
                 max_run = max(max_run, current_run)
-            flight_s = distance_m / SPEED_MPS
+            flight_s = distance_m / float(speed_mps)
             mean_rate = float(np.mean(rates))
             upload_s = float(payloads[source]) / max(mean_rate, 1e-9)
             outage_total_s = float(np.sum(outages) * slot_s)
@@ -508,12 +509,12 @@ def priga_order(
 
 
 def g2a_edge_seconds(a_km, b_km, maps, sample_spacing_m=25.0,
-                     outage_probability_threshold=0.5):
+                     outage_probability_threshold=0.5, speed_mps=SPEED_MPS):
     """Flight seconds and estimated outage seconds along a straight segment."""
     a_km = np.asarray(a_km, dtype=float)
     b_km = np.asarray(b_km, dtype=float)
     distance_m = float(np.linalg.norm(b_km - a_km)) * 1000.0
-    flight_s = distance_m / SPEED_MPS
+    flight_s = distance_m / float(speed_mps)
     samples = max(2, int(math.ceil(distance_m / sample_spacing_m)) + 1)
     points = np.linspace(a_km, b_km, samples)
     outage_fraction = float(np.mean([
@@ -523,7 +524,12 @@ def g2a_edge_seconds(a_km, b_km, maps, sample_spacing_m=25.0,
     return flight_s, flight_s * outage_fraction
 
 
-def g2a_cost_matrix_s(nodes_km, maps=None, outage_probability_threshold=0.5):
+def g2a_cost_matrix_s(
+    nodes_km,
+    maps=None,
+    outage_probability_threshold=0.5,
+    speed_mps=SPEED_MPS,
+):
     maps = maps if maps is not None else FixedRadioMaps(ROOT / "results" / "datas")
     count = len(nodes_km)
     cost = np.zeros((count, count), dtype=float)
@@ -536,6 +542,7 @@ def g2a_cost_matrix_s(nodes_km, maps=None, outage_probability_threshold=0.5):
                 nodes_km[j],
                 maps,
                 outage_probability_threshold=outage_probability_threshold,
+                speed_mps=speed_mps,
             )
             cost[i, j] = flight_s + outage_s
     return cost
@@ -617,7 +624,7 @@ def g2a_reciprocal_rate(a_km, b_km, maps, sample_spacing_m=25.0):
     return max(float(np.mean(rates)), 1e-9)
 
 
-def _leg_tables(nodes_km, payloads_mb, maps):
+def _leg_tables(nodes_km, payloads_mb, maps, speed_mps=SPEED_MPS):
     """Flight seconds, reciprocal-rate and departure payload for every leg."""
     maps = maps if maps is not None else FixedRadioMaps(ROOT / "results" / "datas")
     node_payloads = np.concatenate(([0.0], np.asarray(payloads_mb, dtype=float), [0.0]))
@@ -629,12 +636,17 @@ def _leg_tables(nodes_km, payloads_mb, maps):
             if i == j:
                 continue
             distance_m = float(np.linalg.norm(nodes_km[j] - nodes_km[i])) * 1000.0
-            flight_s[i, j] = distance_m / SPEED_MPS
+            flight_s[i, j] = distance_m / float(speed_mps)
             rate[i, j] = g2a_reciprocal_rate(nodes_km[i], nodes_km[j], maps)
     return flight_s, rate, node_payloads
 
 
-def eega_cost_matrix(nodes_km, payloads_mb, maps=None):
+def eega_cost_matrix(
+    nodes_km,
+    payloads_mb,
+    maps=None,
+    speed_mps=SPEED_MPS,
+):
     """EEGA edge weight L_ij = (I_i / Q_ij) * E_ij with E_ij ∝ flight seconds.
 
     I_i is the payload collected at the departure node (uploaded on this leg),
@@ -642,14 +654,20 @@ def eega_cost_matrix(nodes_km, payloads_mb, maps=None):
     are literally zero-cost under the published formula; this is recorded, not
     silently patched.
     """
-    flight_s, rate, node_payloads = _leg_tables(np.asarray(nodes_km, dtype=float), payloads_mb, maps)
+    flight_s, rate, node_payloads = _leg_tables(
+        np.asarray(nodes_km, dtype=float),
+        payloads_mb,
+        maps,
+        speed_mps=speed_mps,
+    )
     cost = (node_payloads[:, None] / rate) * flight_s
     np.fill_diagonal(cost, 0.0)
     return cost
 
 
 def eega_order(payloads_mb, nodes_km=None, maps=None, seed=1, population=24,
-               generations=200, crossover_rate=0.9, mutation_rate=0.2, elite=2):
+               generations=200, crossover_rate=0.9, mutation_rate=0.2, elite=2,
+               speed_mps=SPEED_MPS):
     """EEGA-style GA on the weighted edge matrix ("EEGA-TD3" sequence stage).
 
     The published edge weight is implemented exactly; the adaptive operator
@@ -657,7 +675,7 @@ def eega_order(payloads_mb, nodes_km=None, maps=None, seed=1, population=24,
     operators are used and disclosed.
     """
     nodes = load_planning_nodes() if nodes_km is None else np.asarray(nodes_km, dtype=float)
-    cost = eega_cost_matrix(nodes, payloads_mb, maps)
+    cost = eega_cost_matrix(nodes, payloads_mb, maps, speed_mps=speed_mps)
     rng = np.random.default_rng(seed)
     inner = list(range(1, len(nodes) - 1))
 
@@ -688,13 +706,14 @@ def eega_order(payloads_mb, nodes_km=None, maps=None, seed=1, population=24,
         "uses_g2a": True,
         "uses_a2g": False,
         "uses_payloads": True,
+        "speed_mps": float(speed_mps),
         "adaptation_notes": "Q_ij from G2A reciprocity; adaptive GA operator schedule unpublished, "
                             "standard tournament/OX/swap used; start legs zero-cost per the literal formula",
     }
     return best, meta
 
 
-def yang_order(payloads_mb, nodes_km=None, maps=None):
+def yang_order(payloads_mb, nodes_km=None, maps=None, speed_mps=SPEED_MPS):
     """Yang-style weighted traversal order, solved exactly over all permutations.
 
     Edge cost = flight seconds + I_i/Q_ij (estimated offload seconds), so data
@@ -703,7 +722,12 @@ def yang_order(payloads_mb, nodes_km=None, maps=None):
     "+TD3" pairing is this project's adaptation and must be declared as such.
     """
     nodes = load_planning_nodes() if nodes_km is None else np.asarray(nodes_km, dtype=float)
-    flight_s, rate, node_payloads = _leg_tables(nodes, payloads_mb, maps)
+    flight_s, rate, node_payloads = _leg_tables(
+        nodes,
+        payloads_mb,
+        maps,
+        speed_mps=speed_mps,
+    )
     cost = flight_s + node_payloads[:, None] / rate
     np.fill_diagonal(cost, 0.0)
     inner = tuple(range(1, len(nodes) - 1))
@@ -714,6 +738,7 @@ def yang_order(payloads_mb, nodes_km=None, maps=None):
         "uses_g2a": True,
         "uses_a2g": False,
         "uses_payloads": True,
+        "speed_mps": float(speed_mps),
         "adaptation_notes": "original trajectory method is SCA/BCD; TD3 pairing is an adaptation; "
                             "Q_ij from G2A reciprocity",
     }
@@ -721,7 +746,8 @@ def yang_order(payloads_mb, nodes_km=None, maps=None):
 
 
 def sa_order(nodes_km=None, maps=None, seed=1, initial_temperature=None,
-             cooling=0.995, sweeps=4000, outage_probability_threshold=0.5):
+             cooling=0.995, sweeps=4000, outage_probability_threshold=0.5,
+             speed_mps=SPEED_MPS):
     """Simulated annealing on G2A-only edge seconds (conference DRL-SA style).
 
     Swap neighbourhood, Metropolis acceptance, exponential cooling. The
@@ -733,6 +759,7 @@ def sa_order(nodes_km=None, maps=None, seed=1, initial_temperature=None,
         nodes,
         maps,
         outage_probability_threshold=outage_probability_threshold,
+        speed_mps=speed_mps,
     )
     rng = np.random.default_rng(seed)
     current = list(range(1, len(nodes) - 1))
@@ -761,6 +788,7 @@ def sa_order(nodes_km=None, maps=None, seed=1, initial_temperature=None,
         "uses_a2g": False,
         "uses_payloads": False,
         "outage_probability_threshold": float(outage_probability_threshold),
+        "speed_mps": float(speed_mps),
     }
     return best, meta
 
@@ -804,14 +832,20 @@ def distance_sa_order(nodes_km=None, seed=1, initial_temperature=None,
 
 
 def service_sa_order(payloads_mb, nodes_km=None, maps=None, seed=1,
-                     initial_temperature=None, cooling=0.995, sweeps=4000):
+                     initial_temperature=None, cooling=0.995, sweeps=4000,
+                     speed_mps=SPEED_MPS):
     """Simulated annealing on flight plus payload offload time (DRL-SA).
 
     The baseline is A2G-map-unaware, so the throughput estimate comes from G2A
     reciprocity. Upload physics remains active in the real environment.
     """
     nodes = load_planning_nodes() if nodes_km is None else np.asarray(nodes_km, dtype=float)
-    flight_s, rate, node_payloads = _leg_tables(nodes, payloads_mb, maps)
+    flight_s, rate, node_payloads = _leg_tables(
+        nodes,
+        payloads_mb,
+        maps,
+        speed_mps=speed_mps,
+    )
     cost_matrix = flight_s + node_payloads[:, None] / np.maximum(rate, 1e-9)
     rng = np.random.default_rng(seed)
     current = list(range(1, len(nodes) - 1))
@@ -844,4 +878,5 @@ def service_sa_order(payloads_mb, nodes_km=None, maps=None, seed=1,
         "uses_a2g": False,
         "uses_payloads": True,
         "throughput_estimate": "G2A reciprocity",
+        "speed_mps": float(speed_mps),
     }

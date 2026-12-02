@@ -2,6 +2,7 @@
   "algorithm": "mco_deterministic",
   "protocol_mode": "final",
   "protocol_version": "paper-final-v1",
+  "data_level": "low",
   "protocol": {
     "version": "paper-final-v1",
     "area_m": 2000.0,
@@ -131,8 +132,10 @@
     "priga_mutation_probability": 0.05,
     "map_directory": "/Users/ganruijie.1/grj/Single_UAV_new/results/radio_maps_v6"
   },
-  "episodes": 3000,
+  "episodes": 0,
+  "training_episodes": 0,
   "total_steps": 10000,
+  "seed": 1,
   "order": [
     8,
     6,
@@ -157,5 +160,9 @@
     "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
     "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
   },
+  "qos_enforcement": "continue",
+  "qos_constraint": "max_contiguous_outage",
+  "dist_max": 0.02,
+  "delta_t_s": 0.1,
   "planning_note": "MCO-A* uses a conservative binary outage-state approximation during search; the reported QoS metrics come from the final World's P_out*dt continuous-outage ledger."
 }

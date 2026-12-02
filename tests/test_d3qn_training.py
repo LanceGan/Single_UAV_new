@@ -18,6 +18,7 @@ from Train_D3QN import (
 )
 from discrete_actions import DiscreteActionCodec
 from evaluate_d3qn import load_d3qn_checkpoint, load_d3qn_run_context
+from simulation_protocol import PROTOCOL
 
 
 def _map_hashes():
@@ -77,6 +78,55 @@ def test_formal_d3qn_defaults_match_the_three_thousand_episode_recipe():
     assert args.pretrain_updates == 20_000
     assert args.sequence_method == "iga"
     assert args.a2g_blind is False
+
+
+def test_final_d3qn_run_context_and_world_use_frozen_protocol(tmp_path):
+    from evaluate_d3qn import _build_world
+    from evaluate_policy import STATE_SCHEMA
+
+    map_directory = Path(PROTOCOL.map_directory)
+    map_hashes = {
+        name: hashlib.sha256((map_directory / name).read_bytes()).hexdigest()
+        for name in ("RadioMap_G2A.npz", "RadioMap_A2G.npz")
+    }
+    config = {
+        "algorithm": "d3qn",
+        "data_level": "low",
+        "episodes": PROTOCOL.training_episodes,
+        "map_hashes": map_hashes,
+        "net_width": 64,
+        "order": list(range(1, 9)),
+        "outage_max_s": PROTOCOL.outage_budget_s,
+        "payloads_mb": PROTOCOL.payloads("low").tolist(),
+        "state_dim": 8,
+        "state_schema": STATE_SCHEMA,
+        "qos_constraint": "max_contiguous_outage",
+        "uav_h": PROTOCOL.uav_altitude_m / 100.0,
+        "variant": "baseline",
+        "action_count": 33,
+        "action_schema": "hover + 16 absolute headings at 10 and 20 m/s",
+        "protocol_mode": "final",
+        "protocol_version": PROTOCOL.version,
+        "protocol": PROTOCOL.as_dict(),
+        "total_steps": PROTOCOL.horizon_steps,
+        "delta_t_s": PROTOCOL.delta_t_s,
+        "dist_max": PROTOCOL.world_speed_max,
+        "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
+        "outage_probability_threshold": PROTOCOL.outage_probability_threshold,
+        "qos_enforcement": "continue",
+    }
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config), encoding="utf-8"
+    )
+
+    context = load_d3qn_run_context(tmp_path)
+    world = _build_world(context)
+
+    assert context.protocol_mode == "final"
+    assert context.variant == "baseline"
+    assert context.dist_max == pytest.approx(PROTOCOL.world_speed_max)
+    assert world.protocol_mode == "final"
+    assert world.T == PROTOCOL.horizon_steps
 
 
 def test_periodic_evaluation_action_is_argmax_only_and_guide_free():
@@ -324,7 +374,7 @@ class _StraightGuide:
     def __init__(self, world):
         self.world = world
 
-    def action(self, angle_noise=0.0, distance_noise=0.0, rng=None):
+    def action(self):
         return np.array([0.3, 0.2])
 
 

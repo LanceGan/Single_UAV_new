@@ -64,7 +64,7 @@ class DiscreteActionCodec:
 class FinalDiscreteActionCodec:
     """Hover plus 16 absolute headings at each of two legal speeds.
 
-    The final protocol defines the continuous action as ``[heading, speed]``.
+    The final protocol defines the continuous action as ``[speed, heading]``.
     The discrete baseline therefore uses absolute headings and physical speed
     in m/s rather than the archived target-relative displacement encoding.
     """

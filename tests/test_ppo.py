@@ -1,10 +1,11 @@
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import torch
 
 from PPO import PPOAgent, generalized_advantage_estimate
-from Train_PPO import create_parser
+from Train_PPO import collect_mapguide_demonstrations, create_parser
 
 
 def _agent():
@@ -31,6 +32,86 @@ def test_ppo_actions_are_bounded_and_log_probs_are_finite():
         assert 0.0 <= action[1] <= 0.25
     assert np.isfinite(log_prob)
     assert np.isfinite(value)
+
+
+def test_ppo_bounded_log_prob_matches_tanh_squashed_distribution():
+    agent = PPOAgent(
+        state_dim=8,
+        action_dim=2,
+        max_action=np.array([20.0, math.pi], dtype=np.float32),
+        net_width=32,
+        seed=5,
+        device="cpu",
+        action_order="final",
+    )
+    states = torch.zeros((1, 8), dtype=torch.float32)
+    with torch.no_grad():
+        _, distribution = agent._distribution(states)
+        raw = distribution.sample()
+        bounded = agent._bounded_action(raw)
+        actual, _ = agent.evaluate_actions(states, bounded)
+        tanh_raw = torch.tanh(raw)
+        scale = torch.tensor([10.0, math.pi], dtype=torch.float32)
+        expected = (
+            distribution.log_prob(raw)
+            - torch.log(torch.clamp(1.0 - tanh_raw.pow(2), min=1e-6))
+            - torch.log(scale)
+        ).sum(dim=-1)
+
+    torch.testing.assert_close(actual, expected, rtol=1e-5, atol=1e-5)
+
+
+def test_ppo_final_exploration_scale_does_not_collapse_speed_noise():
+    agent = PPOAgent(
+        state_dim=8,
+        action_dim=2,
+        max_action=np.array([20.0, math.pi], dtype=np.float32),
+        net_width=32,
+        seed=5,
+        device="cpu",
+        action_order="final",
+    )
+    with torch.no_grad():
+        _, distribution = agent._distribution(torch.zeros((1, 8)))
+
+    assert distribution.stddev[0, 0].item() > 0.1
+    assert distribution.stddev[0, 1].item() < 0.1
+
+
+def test_ppo_demonstrations_call_mapguide_without_exploration_noise():
+    class World:
+        protocol_mode = "legacy"
+        dist_max = 0.25
+
+        def reset(self):
+            return np.zeros(7, dtype=np.float32), 0
+
+        def absolute_to_action(self, action):
+            return np.asarray(action, dtype=float)
+
+        def step_inside(self, action, state, step):
+            return state, 0.0, True, step + 1, False
+
+    class Guide:
+        def __init__(self, world, use_a2g=True):
+            self.world = world
+            self.use_a2g = use_a2g
+
+        def action(self):
+            return np.array([0.2, 0.1])
+
+    args = SimpleNamespace(
+        demo_capacity=8,
+        a2g_blind=False,
+        protocol_mode="legacy",
+        episodes=1,
+    )
+    states, actions = collect_mapguide_demonstrations(
+        args, World(), episodes=1, guide_factory=Guide
+    )
+
+    assert states.shape == (1, 7)
+    np.testing.assert_allclose(actions[0], [0.2, 0.1])
 
 
 def test_ppo_update_changes_actor_and_returns_finite_losses():
@@ -84,5 +165,6 @@ def test_ppo_parser_defaults_match_fixed_training_budget():
     assert args.teacher == "mapguide"
     assert args.pretrain_demo_episodes == 40
     assert args.pretrain_updates == 20000
+    assert args.demo_capacity == 100_000
     assert args.learning_rate == 3e-4
     assert args.gamma == 0.995

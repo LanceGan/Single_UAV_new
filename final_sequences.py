@@ -282,6 +282,7 @@ def eega_final(level_or_payloads="low", *, seed=PROTOCOL.training_seed, **_):
         seed=int(seed),
         population=24,
         generations=200,
+        speed_mps=PROTOCOL.speed_max_mps,
     )
     return [int(node) for node in order], meta
 
@@ -302,6 +303,7 @@ def sa_g2a_final(level_or_payloads="low", *, seed=PROTOCOL.training_seed, **_):
         seed=int(seed),
         sweeps=4000,
         outage_probability_threshold=PROTOCOL.outage_probability_threshold,
+        speed_mps=PROTOCOL.speed_max_mps,
     )
     return [int(node) for node in order], meta
 
@@ -314,6 +316,18 @@ def service_sa_final(level_or_payloads="low", *, seed=PROTOCOL.training_seed, **
         maps=FinalMapAdapterKm(),
         seed=int(seed),
         sweeps=4000,
+        speed_mps=PROTOCOL.speed_max_mps,
+    )
+    return [int(node) for node in order], meta
+
+
+def yang_final(level_or_payloads="low", *, seed=PROTOCOL.training_seed, **_):
+    _, payloads = _payloads(level_or_payloads)
+    order, meta = yang_order(
+        payloads,
+        nodes_km=final_nodes_km(),
+        maps=FinalMapAdapterKm(),
+        speed_mps=PROTOCOL.speed_max_mps,
     )
     return [int(node) for node in order], meta
 
@@ -354,4 +368,5 @@ __all__ = [
     "service_sa_final",
     "solve_final_priga",
     "weighted_tsp_final",
+    "yang_final",
 ]

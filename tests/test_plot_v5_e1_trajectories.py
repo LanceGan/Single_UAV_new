@@ -1,7 +1,23 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from plot_v5_e1_trajectories import evaluate_all
+import plot_v5_e1_trajectories as figure_module
+
+
+ROOT = Path(__file__).resolve().parents[1]
+pytestmark = pytest.mark.skipif(
+    not (ROOT.parent / "P3" / "figs" / "v5" / "panels").is_dir()
+    or not figure_module.D3QN_ACTOR.is_file()
+    or any(
+        not spec["actor"].is_file()
+        for spec in figure_module.CONTINUOUS_RUNS.values()
+        if "actor" in spec
+    ),
+    reason="legacy V5 actor/P3 figure snapshot is unavailable",
+)
 
 
 def test_all_e1_low_actor_replays_match_eval_best():

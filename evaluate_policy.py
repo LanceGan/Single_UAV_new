@@ -17,6 +17,7 @@ import numpy as np
 import torch
 
 from World import World
+from journal.final_radio_maps import FinalRadioMaps
 from evaluation_protocol import (
     DEFAULT_BANDWIDTH_MHZ,
     DEFAULT_EVAL_DELTA_T_S,
@@ -51,6 +52,59 @@ REQUIRED_CONFIG_FIELDS = {
     "uav_h",
     "variant",
 }
+
+
+def validate_final_run_config(config):
+    """Reject final runs whose stored physics or training contract drifted."""
+    nested = config.get("protocol")
+    if not isinstance(nested, dict):
+        raise ValueError("final run_config.json is missing the frozen protocol object")
+    expected = json.loads(json.dumps(PROTOCOL.as_dict()))
+    stored = json.loads(json.dumps(nested))
+    expected.pop("map_directory", None)
+    stored.pop("map_directory", None)
+    if stored != expected:
+        raise ValueError("run_config protocol object differs from the frozen final protocol")
+    if config.get("protocol_version") != PROTOCOL.version:
+        raise ValueError("final run protocol_version is stale")
+    if int(config.get("total_steps", -1)) != PROTOCOL.horizon_steps:
+        raise ValueError("final run total_steps differs from the frozen protocol")
+    if not math.isclose(
+        float(config.get("delta_t_s", -1.0)), PROTOCOL.delta_t_s
+    ):
+        raise ValueError("final run delta_t_s differs from the frozen protocol")
+    if not math.isclose(
+        float(config.get("dist_max", -1.0)), PROTOCOL.world_speed_max
+    ):
+        raise ValueError("final run dist_max differs from the frozen protocol")
+    if not math.isclose(
+        float(config.get("bandwidth_mhz", -1.0)), PROTOCOL.bandwidth_mhz
+    ):
+        raise ValueError("final run bandwidth differs from the frozen protocol")
+    if not math.isclose(
+        float(config.get("uav_h", -1.0)),
+        PROTOCOL.uav_altitude_m / 100.0,
+    ):
+        raise ValueError("final run UAV height differs from the frozen protocol")
+    if config.get("qos_enforcement") != "continue":
+        raise ValueError("final run must use qos_enforcement='continue'")
+    if not math.isclose(
+        float(config.get("outage_probability_threshold", -1.0)),
+        PROTOCOL.outage_probability_threshold,
+    ):
+        raise ValueError("final run outage probability threshold is stale")
+    outage_budget = float(config.get("outage_max_s", 0.0))
+    if outage_budget <= 0.0:
+        raise ValueError("final run outage budget must be positive")
+    if (
+        not math.isclose(outage_budget, PROTOCOL.outage_budget_s)
+        and not bool(config.get("allow_qos_budget_override", False))
+    ):
+        raise ValueError(
+            "non-default final outage budget requires explicit override provenance"
+        )
+    if config.get("map_hashes") != _map_hashes("final"):
+        raise ValueError("final run radio-map hashes do not match the frozen maps")
 
 
 @dataclass(frozen=True)
@@ -131,6 +185,8 @@ def load_run_context(
     if protocol_mode not in ("legacy", "final"):
         raise ValueError(f"unsupported protocol_mode: {protocol_mode!r}")
     final = protocol_mode == "final"
+    if final:
+        validate_final_run_config(config)
     missing = sorted(REQUIRED_CONFIG_FIELDS - config.keys())
     if missing:
         raise ValueError(f"run_config.json missing required fields: {', '.join(missing)}")
@@ -150,6 +206,8 @@ def load_run_context(
     target_delta_t = (
         source_delta_t if delta_t is None else float(delta_t)
     )
+    if final and not math.isclose(target_delta_t, PROTOCOL.delta_t_s):
+        raise ValueError("final evaluation delta_t_s must equal the frozen protocol")
     target_total_steps = (
         equivalent_step_count(
             source_total_steps,
@@ -168,6 +226,10 @@ def load_run_context(
             source_delta_t if policy_interval_s is None else policy_interval_s
         )
     action_repeat_count(target_policy_interval, target_delta_t)
+    if final and not math.isclose(
+        target_policy_interval, PROTOCOL.delta_t_s
+    ):
+        raise ValueError("final evaluation policy interval must equal delta_t_s")
     source_bandwidth_mhz = float(config.get("bandwidth_mhz", 1.0))
     target_bandwidth_mhz = (
         source_bandwidth_mhz if bandwidth_mhz is None else float(bandwidth_mhz)
@@ -364,6 +426,9 @@ def _build_world(context):
             bandwidth_mhz=context.bandwidth_mhz,
             data_rate_in_mb=context.data_rate_in_mb,
             protocol_mode="final",
+            allow_budget_override=not math.isclose(
+                context.outage_max_s, PROTOCOL.outage_budget_s
+            ),
         )
     return World(
         length=context.length,
@@ -603,25 +668,44 @@ def rollout(context, world, act, action_repeat=None):
 
 
 def plot_trajectory(context, trace, output_stem, title):
-    data_dir = ROOT / "results" / "datas"
-    g2a = np.load(data_dir / "Radio_datas.npz")
-    a2g = np.load(data_dir / "Radio_datas_A2G.npz")
-    users = np.loadtxt(data_dir / "Users_6.txt")[:, :2] * 100.0
     trajectory = trace["positions"] * 100.0
-    start = np.array([2.62, 2.65]) * 100.0
-    end = np.array([18.95, 11.12]) * 100.0
+    if context.protocol_mode == "final":
+        maps = FinalRadioMaps(PROTOCOL.map_directory)
+        users = np.asarray(PROTOCOL.inspection_xy_m, dtype=float)
+        start = np.asarray(PROTOCOL.start_xy_m, dtype=float)
+        end = np.asarray(PROTOCOL.end_xy_m, dtype=float)
+        panels = (
+            (maps.x_m, maps.y_m, 1.0 - maps.g2a_outage_probability_grid,
+             "G2A coverage probability", "Coverage probability"),
+            (maps.x_m, maps.y_m, maps.a2g_mean_snr_db_grid,
+             "A2G mean SNR", "Mean SNR (dB)"),
+        )
+    else:
+        data_dir = ROOT / "results" / "datas"
+        g2a = np.load(data_dir / "Radio_datas.npz")
+        a2g = np.load(data_dir / "Radio_datas_A2G.npz")
+        users = np.loadtxt(data_dir / "Users_6.txt")[:, :2] * 100.0
+        start = np.array([2.62, 2.65]) * 100.0
+        end = np.array([18.95, 11.12]) * 100.0
+        panels = (
+            (np.asarray(g2a["arr_2"]) * 10.0,
+             np.asarray(g2a["arr_3"]) * 10.0,
+             1.0 - g2a["arr_0"],
+             "G2A coverage probability", "Coverage probability"),
+            (np.asarray(a2g["arr_2"]) * 10.0,
+             np.asarray(a2g["arr_3"]) * 10.0,
+             a2g["arr_1"],
+             "A2G SNR", "SNR (dB)"),
+        )
 
     figure, axes = plt.subplots(1, 2, figsize=(15, 6), constrained_layout=True)
-    panels = (
-        (axes[0], 1.0 - g2a["arr_0"], g2a, "G2A coverage probability", "Coverage probability"),
-        (axes[1], a2g["arr_1"], a2g, "A2G SNR", "SNR (dB)"),
-    )
-    for axis, background, map_data, panel_title, color_label in panels:
-        contour = axis.contourf(
-            np.asarray(map_data["arr_2"]) * 10.0,
-            np.asarray(map_data["arr_3"]) * 10.0,
+    for axis, panel in zip(axes, panels):
+        x_values, y_values, background, panel_title, color_label = panel
+        contour = axis.pcolormesh(
+            x_values,
+            y_values,
             background,
-            levels=30,
+            shading="auto",
         )
         axis.plot(
             trajectory[:, 0],
@@ -668,15 +752,34 @@ def training_provenance(config, best_episode):
     warmup = int(config.get("guided_warmup_episodes", 0))
     in_guided_period = None
     if best_episode is not None:
-        # Older runs predate guide_prob and always mixed in MapGuide during warmup.
-        guided = strategy == "guided" and float(config.get("guide_prob", 0.5) or 0.0) > 0.0
-        in_guided_period = bool(guided and best_episode <= warmup)
+        legacy_guidance = (
+            "guide_prob" not in config and "guide_min_prob" not in config
+        )
+        guide_probability = float(config.get("guide_prob", 0.5) or 0.0)
+        guide_floor = float(
+            config.get("guide_min_prob", guide_probability) or 0.0
+        )
+        if legacy_guidance:
+            probability_at_best = 1.0 if best_episode <= warmup else 0.0
+        elif best_episode <= warmup and warmup > 0:
+            fraction = max(
+                0.0, 1.0 - (best_episode - 1) / float(warmup)
+            )
+            probability_at_best = guide_floor + (
+                guide_probability - guide_floor
+            ) * fraction
+        else:
+            probability_at_best = guide_floor
+        in_guided_period = bool(
+            strategy == "guided" and probability_at_best > 0.0
+        )
     return {
         "exploration_strategy": strategy,
         "guided_warmup_episodes": warmup,
         "training_best_in_guided_period": in_guided_period,
         "training_best_guidance_note": (
-            "The episode was eligible for per-step MapGuide sampling; this does not mean every action was guided."
+            "The episode was eligible for whole-episode MapGuide demonstrations; "
+            "this does not mean every action was guided."
             if in_guided_period
             else "The episode was outside the configured MapGuide warmup period."
             if in_guided_period is False
@@ -698,8 +801,8 @@ def main():
     parser.add_argument(
         "--policy-interval",
         type=float,
-        default=DEFAULT_POLICY_INTERVAL_S,
-        help="How long one held actor command spans; must be a multiple of delta-t",
+        default=None,
+        help="Held-control interval; final defaults to delta-t, legacy to source delta-t",
     )
     parser.add_argument(
         "--total-steps",

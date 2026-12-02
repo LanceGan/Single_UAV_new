@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import torch
 
 from D3QN import D3QNAgent, DuelingQNetwork
 from World import World
-from discrete_actions import DiscreteActionCodec
+from discrete_actions import DiscreteActionCodec, FinalDiscreteActionCodec
 from evaluation_protocol import (
     DEFAULT_BANDWIDTH_MHZ,
     DEFAULT_EVAL_DELTA_T_S,
@@ -25,13 +26,16 @@ from evaluate_policy import (
     STATE_SCHEMA,
     plot_trajectory,
     rollout,
+    validate_final_run_config,
 )
+from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
 D3QN_STATE_SCHEMA = STATE_SCHEMA
 D3QN_G2A_STATE_SCHEMA = A2G_BLIND_STATE_SCHEMA
 ACTION_SCHEMA = "hover + 16 relative headings at 0.125 + 16 relative headings at 0.25"
+FINAL_ACTION_SCHEMA = "hover + 16 absolute headings at 10 and 20 m/s"
 REQUIRED_CONFIG_FIELDS = {
     "algorithm", "data_level", "episodes", "map_hashes", "net_width", "order",
     "outage_max_s", "payloads_mb", "state_dim", "state_schema", "qos_constraint",
@@ -64,17 +68,23 @@ class D3QNRunContext:
     policy_interval_s: float = DEFAULT_POLICY_INTERVAL_S
     bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ
     data_rate_in_mb: bool = True
+    protocol_mode: str = "legacy"
 
     @property
     def action_repeat(self):
         return action_repeat_count(self.policy_interval_s, self.delta_t)
 
 
-def _map_hashes():
-    data_dir = ROOT / "results" / "datas"
+def _map_hashes(protocol_mode="legacy"):
+    if protocol_mode == "final":
+        names = ("RadioMap_G2A.npz", "RadioMap_A2G.npz")
+        data_dir = Path(PROTOCOL.map_directory)
+    else:
+        names = ("Radio_datas.npz", "Radio_datas_A2G.npz")
+        data_dir = ROOT / "results" / "datas"
     return {
         name: hashlib.sha256((data_dir / name).read_bytes()).hexdigest()
-        for name in ("Radio_datas.npz", "Radio_datas_A2G.npz")
+        for name in names
     }
 
 
@@ -91,6 +101,13 @@ def load_d3qn_run_context(
     if not config_path.is_file():
         raise FileNotFoundError(f"run_config.json not found in {run_dir}")
     config = json.loads(config_path.read_text(encoding="utf-8"))
+    protocol_mode = str(
+        config.get("protocol_mode")
+        or ("final" if config.get("protocol_version") == PROTOCOL.version else "legacy")
+    )
+    final = protocol_mode == "final"
+    if final:
+        validate_final_run_config(config)
     missing = sorted(REQUIRED_CONFIG_FIELDS - config.keys())
     if missing:
         raise ValueError(f"D3QN run_config.json missing required fields: {', '.join(missing)}")
@@ -99,21 +116,26 @@ def load_d3qn_run_context(
     a2g_blind = bool(config.get("a2g_blind", False))
     expected_dim = 7 if a2g_blind else 8
     expected_schema = D3QN_G2A_STATE_SCHEMA if a2g_blind else D3QN_STATE_SCHEMA
-    if config["variant"] != "A" or int(config["state_dim"]) != expected_dim:
+    expected_variant = "baseline" if final else "A"
+    if config["variant"] != expected_variant or int(config["state_dim"]) != expected_dim:
         raise ValueError(
-            f"D3QN baseline requires Variant A and state_dim {expected_dim}"
+            f"D3QN requires variant {expected_variant} and state_dim {expected_dim}"
         )
     if config["state_schema"] != expected_schema:
         raise ValueError("D3QN state schema is incompatible with the current World")
     if config["qos_constraint"] != "max_contiguous_outage":
         raise ValueError("D3QN run does not use max_contiguous_outage")
-    if int(config["action_count"]) != 33 or config["action_schema"] != ACTION_SCHEMA:
+    expected_action_schema = FINAL_ACTION_SCHEMA if final else ACTION_SCHEMA
+    if (
+        int(config["action_count"]) != 33
+        or config["action_schema"] != expected_action_schema
+    ):
         raise ValueError("D3QN action schema is incompatible with the 33-action codec")
     order = tuple(int(value) for value in config["order"])
     payloads = np.asarray(config["payloads_mb"], dtype=float)
     if len(order) != len(payloads) or sorted(order) != list(range(1, len(payloads) + 1)):
         raise ValueError("D3QN run_config.json has inconsistent order and payloads")
-    if config["map_hashes"] != _map_hashes():
+    if config["map_hashes"] != _map_hashes(protocol_mode):
         raise ValueError("fixed radio maps do not match this D3QN run")
     source_total_steps = int(config.get("total_steps", 1000))
     if source_total_steps <= 0:
@@ -136,16 +158,24 @@ def load_d3qn_run_context(
     if target_total_steps <= 0:
         raise ValueError("D3QN total_steps must be positive")
     target_policy_interval = float(
-        source_delta_t if policy_interval_s is None else policy_interval_s
+        PROTOCOL.delta_t_s
+        if final and policy_interval_s is None
+        else source_delta_t
+        if policy_interval_s is None
+        else policy_interval_s
     )
     action_repeat_count(target_policy_interval, target_delta_t)
+    if final and not math.isclose(target_policy_interval, PROTOCOL.delta_t_s):
+        raise ValueError("final D3QN policy interval must equal delta_t_s")
     source_bandwidth_mhz = float(config.get("bandwidth_mhz", 1.0))
     target_bandwidth_mhz = (
         source_bandwidth_mhz if bandwidth_mhz is None else float(bandwidth_mhz)
     )
     if target_bandwidth_mhz <= 0.0:
         raise ValueError("bandwidth_mhz must be positive")
-    source_dist_max = float(config.get("dist_max", 0.25))
+    source_dist_max = float(
+        config.get("dist_max", PROTOCOL.world_speed_max if final else 0.25)
+    )
     target_dist_max = source_dist_max * target_delta_t / source_delta_t
     outage_probability_threshold = float(
         config.get("outage_probability_threshold", 0.5)
@@ -161,7 +191,7 @@ def load_d3qn_run_context(
         algorithm="d3qn",
         state_dim=expected_dim,
         net_width=int(config["net_width"]),
-        variant="A",
+        variant=expected_variant,
         action_count=33,
         order=order,
         payloads_mb=payloads,
@@ -176,6 +206,7 @@ def load_d3qn_run_context(
         policy_interval_s=target_policy_interval,
         bandwidth_mhz=target_bandwidth_mhz,
         data_rate_in_mb=bandwidth_mhz is not None or "bandwidth_mhz" in config,
+        protocol_mode=protocol_mode,
     )
 
 
@@ -214,6 +245,34 @@ def load_d3qn_checkpoint(checkpoint, state_dim, action_count, net_width):
 
 
 def _build_world(context):
+    if context.protocol_mode == "final":
+        return World(
+            length=PROTOCOL.world_length,
+            width=PROTOCOL.world_length,
+            uav_num=1,
+            dist_max=context.dist_max,
+            delta_t=context.delta_t,
+            t=context.total_steps,
+            uav_h=float(context.config["uav_h"]),
+            data_size=300,
+            data_sizes=context.payloads_mb,
+            outage_max_s=context.outage_max_s,
+            ini_loc=PROTOCOL.start_world,
+            end_loc=PROTOCOL.end_world,
+            users_name=str(ROOT / "results" / "datas" / "Users_8.txt"),
+            BS_loc=PROTOCOL.gbs_world,
+            traverse_sequence=list(context.order),
+            variant="baseline",
+            a2g_blind=context.a2g_blind,
+            outage_probability_threshold=context.outage_probability_threshold,
+            qos_enforcement=context.qos_enforcement,
+            bandwidth_mhz=context.bandwidth_mhz,
+            data_rate_in_mb=context.data_rate_in_mb,
+            protocol_mode="final",
+            allow_budget_override=not math.isclose(
+                context.outage_max_s, PROTOCOL.outage_budget_s
+            ),
+        )
     return World(
         length=context.length,
         width=context.width,
@@ -246,7 +305,11 @@ def evaluate_checkpoint(context, checkpoint):
     network, metadata = load_d3qn_checkpoint(
         checkpoint, context.state_dim, context.action_count, context.net_width
     )
-    codec = DiscreteActionCodec()
+    codec = (
+        FinalDiscreteActionCodec()
+        if context.protocol_mode == "final"
+        else DiscreteActionCodec()
+    )
     distance_scale = context.delta_t / context.source_delta_t
 
     def act(state):
@@ -254,7 +317,8 @@ def evaluate_checkpoint(context, checkpoint):
             tensor = torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)
             action_index = int(network(tensor).argmax(dim=1).item())
         action = np.asarray(codec.decode(action_index), dtype=float)
-        action[1] *= distance_scale
+        if context.protocol_mode != "final":
+            action[1] *= distance_scale
         return action
 
     report, trace = rollout(context, _build_world(context), act)
@@ -276,7 +340,7 @@ def main():
     parser.add_argument(
         "--policy-interval",
         type=float,
-        default=DEFAULT_POLICY_INTERVAL_S,
+        default=None,
     )
     parser.add_argument("--total-steps", type=int, default=None)
     parser.add_argument(

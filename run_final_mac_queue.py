@@ -1,17 +1,27 @@
-"""Run Mac-owned final-v6 training jobs with a continuous four-worker pool."""
+"""Run Mac-owned final-v6 training jobs with a continuous worker pool."""
 
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import time
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
+
+from run_final_e5 import (
+    ORDER_CACHE_SCHEMA,
+    acquire_output_lock,
+    order_source_fingerprint,
+    release_output_lock,
+)
 from simulation_protocol import PROTOCOL
 
 
@@ -36,6 +46,10 @@ def _orders():
     payload = json.loads(ORDERS_PATH.read_text(encoding="utf-8"))
     if payload.get("protocol_version") != PROTOCOL.version:
         raise ValueError("cached order protocol does not match the active protocol")
+    if payload.get("cache_schema") != ORDER_CACHE_SCHEMA:
+        raise ValueError("cached order schema is stale; regenerate orders.json")
+    if payload.get("source_fingerprint") != order_source_fingerprint():
+        raise ValueError("cached order fingerprint is stale; regenerate orders.json")
     return payload["orders"]
 
 
@@ -108,7 +122,7 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
     )
     for group, algorithm in e5_groups:
         for level in LEVELS:
-            output_root = OUTPUT_ROOT / "E5" / group
+            output_root = OUTPUT_ROOT / group
             command = _common(
                 python, level, orders[group][level]["order"], output_root
             )
@@ -158,6 +172,32 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
     return jobs
 
 
+def _command_value(command: tuple[str, ...], flag: str):
+    try:
+        index = command.index(flag)
+    except ValueError:
+        return None
+    if index + 1 >= len(command):
+        raise ValueError(f"{flag} has no value")
+    return command[index + 1]
+
+
+def _float_close(value, expected) -> bool:
+    try:
+        return np.isclose(float(value), float(expected), rtol=0.0, atol=1e-12)
+    except (TypeError, ValueError):
+        return False
+
+
+@lru_cache(maxsize=1)
+def _map_hashes() -> dict[str, str]:
+    directory = Path(PROTOCOL.map_directory)
+    return {
+        name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
+        for name in ("RadioMap_G2A.npz", "RadioMap_A2G.npz")
+    }
+
+
 def complete(job: Job) -> bool:
     run = job.actual_run_dir
     if not (
@@ -166,11 +206,90 @@ def complete(job: Job) -> bool:
         and (run / "training_history.npz").is_file()
     ):
         return False
-    config = json.loads((run / "run_config.json").read_text(encoding="utf-8"))
+    try:
+        config = json.loads((run / "run_config.json").read_text(encoding="utf-8"))
+        eval_payload = json.loads((run / "eval_history.json").read_text(encoding="utf-8"))
+        history = np.load(run / "training_history.npz", allow_pickle=False)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return False
+
+    algorithm = _command_value(job.command, "--algorithm")
+    expected_episodes = int(_command_value(job.command, "--episodes"))
+    expected_total_steps = int(_command_value(job.command, "--total_steps"))
+    expected_gamma = float(_command_value(job.command, "--gamma"))
+    expected_outage = float(_command_value(job.command, "--outage_max_s"))
+    expected_weights = (
+        float(_command_value(job.command, "--objective_w1") or 0.5),
+        float(_command_value(job.command, "--objective_w2") or 0.5),
+    )
+    expected_guide = (
+        float(_command_value(job.command, "--guide_prob") or 0.0),
+        float(_command_value(job.command, "--guide_min_prob") or 0.0),
+    )
+    protocol = config.get("protocol") or {}
+    common_ok = (
+        config.get("protocol_mode") == "final"
+        and config.get("protocol_version") == PROTOCOL.version
+        and protocol.get("version") == PROTOCOL.version
+        and config.get("algorithm") == algorithm
+        and config.get("data_level") == job.level
+        and config.get("order") == list(job.order)
+        and config.get("payloads_mb") == PROTOCOL.payloads(job.level).tolist()
+        and int(config.get("episodes", -1)) == expected_episodes
+        and int(config.get("total_steps", -1)) == expected_total_steps
+        and int(config.get("seed", -1)) == PROTOCOL.training_seed
+        and _float_close(config.get("gamma"), expected_gamma)
+        and _float_close(config.get("outage_max_s"), expected_outage)
+        and _float_close(config.get("objective_w1"), expected_weights[0])
+        and _float_close(config.get("objective_w2"), expected_weights[1])
+        and _float_close(config.get("guide_prob"), expected_guide[0])
+        and _float_close(config.get("guide_min_prob"), expected_guide[1])
+        and config.get("qos_enforcement") == "continue"
+        and config.get("qos_constraint") == "max_contiguous_outage"
+        and config.get("variant") == "baseline"
+        and config.get("device") == "cpu"
+        and config.get("preflight_success") is True
+        and config.get("allow_preflight_failure") is False
+        and config.get("preflight_allowed_failure") is False
+        and config.get("map_hashes") == _map_hashes()
+        and _float_close(config.get("dist_max"), PROTOCOL.world_speed_max)
+        and _float_close(config.get("delta_t_s"), PROTOCOL.delta_t_s)
+        and _float_close(config.get("bandwidth_mhz"), PROTOCOL.bandwidth_mhz)
+        and _float_close(protocol.get("delta_t_s"), PROTOCOL.delta_t_s)
+        and int(protocol.get("horizon_steps", -1)) == PROTOCOL.horizon_steps
+        and _float_close(protocol.get("speed_max_mps"), PROTOCOL.speed_max_mps)
+        and _float_close(protocol.get("outage_budget_s"), PROTOCOL.outage_budget_s)
+    )
+    if not common_ok:
+        return False
+    if algorithm == "td3_bc":
+        if not (
+            config.get("teacher") == "mapguide"
+            and _float_close(config.get("bc_weight"), 1.0)
+            and _float_close(config.get("bc_min_weight"), 0.25)
+            and int(config.get("bc_decay_episodes", -1)) == 600
+            and _float_close(config.get("demo_fraction"), 0.25)
+        ):
+            return False
+    elif algorithm == "td3":
+        if not np.isclose(expected_guide[0], 0.0) or not np.isclose(
+            expected_guide[1], 0.0
+        ):
+            return False
+    else:
+        return False
+    if not (
+        eval_payload.get("eval_best")
+        and eval_payload.get("history")
+        and "episode_rewards" in history.files
+        and "episode_guided" in history.files
+    ):
+        return False
     return (
-        config.get("protocol_version") == PROTOCOL.version
-        and int(config.get("episodes", -1)) == PROTOCOL.training_episodes
-        and int(config.get("total_steps", -1)) == PROTOCOL.horizon_steps
+        np.asarray(history["episode_rewards"]).shape
+        == (PROTOCOL.training_episodes,)
+        and np.asarray(history["episode_guided"]).shape
+        == (PROTOCOL.training_episodes,)
     )
 
 
@@ -213,9 +332,14 @@ def execute(job: Job) -> dict[str, object]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=15)
     parser.add_argument("--plan_only", action="store_true")
     parser.add_argument("--job", action="append", help="run only matching job IDs")
+    parser.add_argument(
+        "--allow_partial_restart",
+        action="store_true",
+        help="Reuse incomplete Mac output directories after manual inspection.",
+    )
     args = parser.parse_args()
     if args.workers <= 0:
         raise ValueError("workers must be positive")
@@ -230,6 +354,8 @@ def main() -> None:
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
     manifest = {
         "protocol_version": PROTOCOL.version,
+        "order_cache_schema": ORDER_CACHE_SCHEMA,
+        "order_source_fingerprint": order_source_fingerprint(),
         "source_commit": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip(),
@@ -253,29 +379,45 @@ def main() -> None:
     if args.plan_only:
         print(json.dumps(manifest, indent=2, ensure_ascii=False))
         return
+    if not args.allow_partial_restart:
+        partial = [
+            str(job.actual_run_dir)
+            for job in pending
+            if job.actual_run_dir.exists()
+            and any(job.actual_run_dir.iterdir())
+        ]
+        if partial:
+            raise RuntimeError(
+                "incomplete Mac run directories already exist; archive or "
+                f"inspect them first: {partial}"
+            )
 
     results = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        future_jobs = {pool.submit(execute, job): job for job in pending}
-        for future in concurrent.futures.as_completed(future_jobs):
-            result = future.result()
-            results.append(result)
-            print(
-                json.dumps(
-                    {
-                        "job_id": result["job_id"],
-                        "returncode": result["returncode"],
-                        "completed": result["completed"],
-                        "elapsed_s": result["elapsed_s"],
-                    },
-                    ensure_ascii=False,
-                ),
-                flush=True,
-            )
-            (OUTPUT_ROOT / "mac_run_results.json").write_text(
-                json.dumps(results, indent=2, ensure_ascii=False),
-                encoding="utf-8",
-            )
+    lock = acquire_output_lock(OUTPUT_ROOT)
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+            future_jobs = {pool.submit(execute, job): job for job in pending}
+            for future in concurrent.futures.as_completed(future_jobs):
+                result = future.result()
+                results.append(result)
+                print(
+                    json.dumps(
+                        {
+                            "job_id": result["job_id"],
+                            "returncode": result["returncode"],
+                            "completed": result["completed"],
+                            "elapsed_s": result["elapsed_s"],
+                        },
+                        ensure_ascii=False,
+                    ),
+                    flush=True,
+                )
+                (OUTPUT_ROOT / "mac_run_results.json").write_text(
+                    json.dumps(results, indent=2, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+    finally:
+        release_output_lock(lock)
     failed = [item for item in results if not item["completed"]]
     raise SystemExit(1 if failed else 0)
 

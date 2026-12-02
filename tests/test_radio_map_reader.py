@@ -33,9 +33,12 @@ def _write_pair(directory: Path, *, bad_config: bool = False) -> tuple[Path, Pat
     xx, yy = np.meshgrid(axis, axis, indexing="xy")
     outage = 0.1 + 0.6 * xx / 2000.0 + 0.2 * yy / 2000.0
     mean_snr = 2.0 + xx / 1000.0 + yy / 2000.0
-    sector_snr = mean_snr[..., None] + np.arange(12)[None, None, :]
+    sector_snr = mean_snr[..., None] - 0.1 * np.arange(12)[None, None, :]
     sector_los = np.zeros_like(sector_snr, dtype=bool)
     sector_los[..., 0] = True
+    selected_g2a = np.full(outage.shape, 3, dtype=np.int64)
+    sector_outage = np.zeros_like(sector_snr)
+    sector_outage[..., 3] = outage
     metadata = {
         "kind": "G2A",
         "version": "test",
@@ -50,7 +53,14 @@ def _write_pair(directory: Path, *, bad_config: bool = False) -> tuple[Path, Pat
         g2a_path,
         outage_probability=outage,
         coverage_probability=1.0 - outage,
-        selected_sector=np.full(outage.shape, 3, dtype=np.int64),
+        selected_sector=selected_g2a,
+        sector_outage_pilot=sector_outage,
+        sector_outage_evaluation=sector_outage,
+        ideal_instantaneous_best_outage=outage,
+        expected_sinr_lower_bound_linear=np.max(sector_snr, axis=2),
+        sector_sinr_lower_bound_linear=sector_snr,
+        sector_mean_received_power_w=sector_snr,
+        sector_los=sector_los,
         x_m=axis,
         y_m=axis,
         metadata_json=metadata_json,
@@ -60,7 +70,7 @@ def _write_pair(directory: Path, *, bad_config: bool = False) -> tuple[Path, Pat
         a2g_path,
         mean_snr_linear=mean_snr,
         mean_snr_db=10.0 * np.log10(mean_snr),
-        selected_sector=np.full(outage.shape, 4, dtype=np.int64),
+        selected_sector=np.full(outage.shape, 0, dtype=np.int64),
         sector_mean_snr_linear=sector_snr,
         sector_los=sector_los,
         x_m=axis,
@@ -84,9 +94,9 @@ def test_reader_bilinear_query_and_linear_snr_interpolation(tmp_path):
     assert a2g.mean_snr_linear == pytest.approx(2.75)
     assert a2g.mean_snr_db == pytest.approx(10.0 * np.log10(2.75))
     np.testing.assert_allclose(
-        a2g.sector_mean_snr_linear, 2.75 + np.arange(12)
+        a2g.sector_mean_snr_linear, 2.75 - 0.1 * np.arange(12)
     )
-    assert a2g.selected_sector == 4
+    assert a2g.selected_sector == 0
 
 
 def test_reader_clips_and_records_out_of_bounds_queries(tmp_path):

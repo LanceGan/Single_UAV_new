@@ -5,6 +5,7 @@ torch = pytest.importorskip("torch")
 
 from ReplayBuffer import ReplayBuffer
 from SAC import SAC, SACActor
+from Train_SAC import _guided_action
 
 
 def test_sac_actor_actions_respect_bounds():
@@ -75,3 +76,26 @@ def test_sac_deterministic_action_is_reproducible(tmp_path):
     second = agent.select_action(state, deterministic=True)
 
     np.testing.assert_allclose(first, second)
+
+
+def test_sac_mapguide_demonstration_ignores_exploration_noise_arguments():
+    class World:
+        protocol_mode = "legacy"
+        dist_max = 0.25
+
+        def absolute_to_action(self, action):
+            return np.asarray(action, dtype=float)
+
+    class Guide:
+        def action(self):
+            return np.array([0.3, 0.2])
+
+    action = _guided_action(
+        World(),
+        Guide(),
+        episode=10,
+        episodes=100,
+        noise_scale=0.25,
+    )
+
+    np.testing.assert_allclose(action, [0.3, 0.2])

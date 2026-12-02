@@ -187,8 +187,9 @@ Win1 does not train E3 or E4.
 
 After E1 actors become available:
 
-- run E2 order replays with the shared CA-TD3 actor on the same machine/device;
-- export actors in a sync bundle with SHA-256 and `eval_best` metadata.
+- export the E1 CA-TD3 actors with `build_final_sync_bundle.py`;
+- Mac runs the E2 assisted replays on its common CPU evaluator with
+  `run_final_order_replay.py`.
 
 Mandatory CUDA environment:
 
@@ -204,8 +205,9 @@ count, horizon, network width, or evaluation interval.
 
 ### Mac: M4 Pro, CPU execution
 
-Use four CPU workers with one BLAS thread per worker. Do not run several MPS
-processes; the measured small-MLP throughput is better on CPU.
+The current M4 Pro queue uses up to 15 CPU workers with one BLAS thread per
+worker. Do not run several MPS processes; the measured small-MLP throughput is
+better on CPU.
 
 | Group | Runs |
 |---|---:|
@@ -372,11 +374,44 @@ If a run fails:
 - for CUDA OOM only, reduce worker count or enable expandable segments;
 - never change horizon, episode budget, network width, seed, or map silently.
 
-## 10. Explicit exclusions
+## 10. Executable entrypoints
+
+All queues reject stale order caches and mismatched completed configurations.
+
+```bash
+# Mac-owned E5 and E4B jobs
+python run_final_mac_queue.py --workers 15
+
+# Win1/Win2 E1, E3, E4A and deterministic fixed-PRIGA MCO jobs
+python run_final_components.py \
+  --machine win2 --device cpu --groups E3 E4A --workers 4
+
+# Additional E5 learning jobs only; shared DRM/Distance jobs are excluded
+python run_final_e5.py --output-root journal_results/final-v6/<machine> \
+  --device cuda --parallel 3
+
+# E2 after the three E1 CA-TD3 eval_best actors are synchronized
+python run_final_order_replay.py \
+  --actor-root journal_results/final-v6/<machine>/E1/ca_td3 \
+  --output-root journal_results/final-v6/mac/E2 --workers 18
+
+# Build actor synchronization bundles
+python build_final_sync_bundle.py --machine <machine> \
+  --run <completed-final-run> --copy-artifacts
+```
+
+`run_final_e5.py` runs only the 15 additional E5 learning jobs by default.
+`--include-shared` is reserved for explicitly auditing all eight pipelines.
+E4A jobs pass `--allow_qos_budget_override`; ordinary final runs remain fixed at
+the 5 s budget.
+
+## 11. Explicit exclusions
 
 - DDPG is not in the final matrix.
 - SAC is not in the final matrix.
-- Wu et al. and CAPUD are paused and excluded.
+- Wu et al. and CAPUD are outside the original E1-E5 matrix. CAPUD now has a
+  tested P3-adapted core in `capud_ppo.py`, but it must not be mixed into E5
+  without a separately declared experiment.
 - No old `v4` or `v5` actor may be substituted into this matrix.
 - `run_v5_matrix.py` is the archived protocol and must not launch final-v6
   experiments.

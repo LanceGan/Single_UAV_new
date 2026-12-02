@@ -1,5 +1,7 @@
 {
   "protocol_version": "paper-final-v1",
+  "cache_schema": "final-orders-v2",
+  "source_fingerprint": "216bdc26f94e327c76fd8544593bbe0e9e028d9a850821174c5f5407404aa51f",
   "orders": {
     "drm_ho": {
       "low": {
@@ -9054,10 +9056,11 @@
         "meta": {
           "method": "EEGA-style GA on L_ij=(I_i/Q_ij)*E_ij (G2A reciprocity throughput)",
           "seed": 1,
-          "objective": 2840.939166256688,
+          "objective": 7102.34791564172,
           "uses_g2a": true,
           "uses_a2g": false,
           "uses_payloads": true,
+          "speed_mps": 20.0,
           "adaptation_notes": "Q_ij from G2A reciprocity; adaptive GA operator schedule unpublished, standard tournament/OX/swap used; start legs zero-cost per the literal formula"
         }
       },
@@ -9075,10 +9078,11 @@
         "meta": {
           "method": "EEGA-style GA on L_ij=(I_i/Q_ij)*E_ij (G2A reciprocity throughput)",
           "seed": 1,
-          "objective": 5681.878332513376,
+          "objective": 14204.69583128344,
           "uses_g2a": true,
           "uses_a2g": false,
           "uses_payloads": true,
+          "speed_mps": 20.0,
           "adaptation_notes": "Q_ij from G2A reciprocity; adaptive GA operator schedule unpublished, standard tournament/OX/swap used; start legs zero-cost per the literal formula"
         }
       },
@@ -9096,10 +9100,11 @@
         "meta": {
           "method": "EEGA-style GA on L_ij=(I_i/Q_ij)*E_ij (G2A reciprocity throughput)",
           "seed": 1,
-          "objective": 9862.348596561324,
+          "objective": 24655.87149140331,
           "uses_g2a": true,
           "uses_a2g": false,
           "uses_payloads": true,
+          "speed_mps": 20.0,
           "adaptation_notes": "Q_ij from G2A reciprocity; adaptive GA operator schedule unpublished, standard tournament/OX/swap used; start legs zero-cost per the literal formula"
         }
       }
@@ -9252,13 +9257,14 @@
         "meta": {
           "method": "simulated annealing on G2A flight+outage seconds",
           "seed": 1,
-          "objective_s": 152.82346519168837,
+          "objective_s": 382.0586629792209,
           "sweeps": 4000,
           "cooling": 0.995,
           "uses_g2a": true,
           "uses_a2g": false,
           "uses_payloads": false,
-          "outage_probability_threshold": 0.5
+          "outage_probability_threshold": 0.5,
+          "speed_mps": 20.0
         }
       },
       "medium": {
@@ -9275,13 +9281,14 @@
         "meta": {
           "method": "simulated annealing on G2A flight+outage seconds",
           "seed": 1,
-          "objective_s": 152.82346519168837,
+          "objective_s": 382.0586629792209,
           "sweeps": 4000,
           "cooling": 0.995,
           "uses_g2a": true,
           "uses_a2g": false,
           "uses_payloads": false,
-          "outage_probability_threshold": 0.5
+          "outage_probability_threshold": 0.5,
+          "speed_mps": 20.0
         }
       },
       "high": {
@@ -9298,13 +9305,14 @@
         "meta": {
           "method": "simulated annealing on G2A flight+outage seconds",
           "seed": 1,
-          "objective_s": 152.82346519168837,
+          "objective_s": 382.0586629792209,
           "sweeps": 4000,
           "cooling": 0.995,
           "uses_g2a": true,
           "uses_a2g": false,
           "uses_payloads": false,
-          "outage_probability_threshold": 0.5
+          "outage_probability_threshold": 0.5,
+          "speed_mps": 20.0
         }
       }
     }

@@ -40,7 +40,8 @@ class World(object):
                  outage_probability_threshold=0.5, qos_enforcement="hard",
                  bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
                  data_rate_in_mb=True, protocol_mode="legacy",
-                 map_directory=None, fading_seed=None):
+                 map_directory=None, fading_seed=None,
+                 allow_budget_override=False):
         if variant not in self.VARIANTS:
             raise ValueError(f"unknown variant {variant!r}; expected one of {self.VARIANTS}")
         if qos_enforcement not in self.QOS_ENFORCEMENT_MODES:
@@ -139,6 +140,10 @@ class World(object):
                 raise ValueError("final World delta_t disagrees with the frozen protocol")
             if not 0.0 < self.dist_max <= protocol.world_speed_max + 1e-12:
                 raise ValueError("final World dist_max exceeds one legal 0.1 s move")
+            if not np.isclose(self.uav_h, protocol.uav_altitude_m / 100.0):
+                raise ValueError("final World UAV height disagrees with the frozen protocol")
+            if not np.isclose(self.BandWidth, protocol.bandwidth_mhz):
+                raise ValueError("final World bandwidth disagrees with the frozen protocol")
             self.radio_maps = FinalRadioMaps(protocol.map_directory)
             self.a2g_snr_min = float(np.min(self.radio_maps.a2g_mean_snr_db_grid))
             self.a2g_snr_max = float(np.max(self.radio_maps.a2g_mean_snr_db_grid))
@@ -147,9 +152,18 @@ class World(object):
             )
             self.SIR_THRESHOLD_COMM = float(protocol.g2a_sinr_threshold_db)
             self.distance = float(protocol.acceptance_radius_m) / 100.0
-            self.outage_probability_threshold = float(protocol.outage_probability_threshold)
+            if not np.isclose(
+                self.outage_probability_threshold,
+                protocol.outage_probability_threshold,
+            ):
+                raise ValueError(
+                    "final World outage probability threshold disagrees with the frozen protocol"
+                )
             self.outage_max_s = float(outage_max_s)
-            if not np.isclose(self.outage_max_s, protocol.outage_budget_s):
+            if (
+                not allow_budget_override
+                and not np.isclose(self.outage_max_s, protocol.outage_budget_s)
+            ):
                 raise ValueError("final World outage budget disagrees with the frozen protocol")
             self.boundary_clip_count = 0
         else:
@@ -335,7 +349,11 @@ class World(object):
 
         T_out is a hard constraint enforced by termination, not a per-slot cost.
         """
-        speed = self.dist_max / self.delta_T
+        speed = (
+            self.dist_max * 100.0 / self.delta_T
+            if self.protocol_mode == "final"
+            else self.dist_max / self.delta_T
+        )
         terms = {
             "time": -self.delta_T * 2.0 * self.objective_w1,
             "delay": (-self.delta_T * 2.0 * self.objective_w2) if pending_upload else 0.0,

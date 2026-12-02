@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import random
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -25,8 +26,8 @@ from evaluate_policy import (
 )
 from map_guidance import MapGuide
 from mission_preflight import run_preflight
-from exploration import exploration_scales
 from demonstration import linear_decay
+from training_actions import demonstration_action
 from sequence_optimizers import (
     distance_sa_order,
     distance_tsp_order,
@@ -84,7 +85,12 @@ def create_parser():
                         help="MapGuide demonstration episodes collected before online training")
     parser.add_argument("--pretrain_updates", type=int, default=20000,
                         help="supervised actor updates on demonstrations before online training")
-    parser.add_argument("--demo_noise_scale", type=float, default=0.25)
+    parser.add_argument(
+        "--demo_noise_scale",
+        type=float,
+        default=0.25,
+        help="Deprecated compatibility argument; MapGuide demonstrations are noise-free.",
+    )
     parser.add_argument("--guide_prob", type=float, default=0.5,
                         help="initial whole-episode MapGuide probability during online training")
     parser.add_argument("--guide_min_prob", type=float, default=0.2,
@@ -92,6 +98,12 @@ def create_parser():
     parser.add_argument("--guided_warmup_episodes", type=int, default=400)
     parser.add_argument("--demo_fraction", type=float, default=0.25,
                         help="demonstration share of each BC auxiliary batch")
+    parser.add_argument(
+        "--demo_capacity",
+        type=int,
+        default=100_000,
+        help="Maximum number of MapGuide demonstration transitions retained in memory.",
+    )
     parser.add_argument("--bc_weight", type=float, default=1.0,
                         help="initial behavior-cloning auxiliary weight")
     parser.add_argument("--bc_min_weight", type=float, default=0.25)
@@ -203,28 +215,20 @@ def make_world(args, order, payloads):
     )
 
 
-def collect_mapguide_demonstrations(args, world, episodes):
-    states, actions = [], []
+def collect_mapguide_demonstrations(
+    args, world, episodes, guide_factory=MapGuide
+):
+    capacity = int(args.demo_capacity)
+    if capacity <= 0:
+        raise ValueError("demo_capacity must be positive")
+    states = deque(maxlen=capacity)
+    actions = deque(maxlen=capacity)
     for episode in range(1, int(episodes) + 1):
         state, step = world.reset()
-        guide = MapGuide(world, use_a2g=not args.a2g_blind)
+        guide = guide_factory(world, use_a2g=not args.a2g_blind)
         done = False
         while not done:
-            uav = world.UAVs[0]
-            target_distance = float(np.linalg.norm(
-                np.array([uav.x, uav.y]) - world.target_loc
-            ))
-            angle_noise, distance_noise = exploration_scales(
-                episode, max(int(args.episodes), 1), target_distance
-            )
-            if getattr(args, "protocol_mode", "legacy") == "final":
-                distance_noise *= PROTOCOL.speed_max_mps
-            absolute = guide.action(
-                angle_noise * args.demo_noise_scale,
-                distance_noise * args.demo_noise_scale,
-                np.random,
-            )
-            action = world.absolute_to_action(absolute)
+            action = demonstration_action(world, guide, "mapguide")
             action = np.clip(
                 action,
                 [0.0, -np.pi]
@@ -238,7 +242,26 @@ def collect_mapguide_demonstrations(args, world, episodes):
             actions.append(np.asarray(action, dtype=np.float32))
             with contextlib.redirect_stdout(io.StringIO()):
                 state, _, done, step, _ = world.step_inside(action, state, step)
-    return np.asarray(states), np.asarray(actions)
+    return np.asarray(list(states)), np.asarray(list(actions))
+
+
+def _demo_pair(states, actions):
+    if not states:
+        return None
+    return (
+        np.asarray(list(states), dtype=np.float32),
+        np.asarray(list(actions), dtype=np.float32),
+    )
+
+
+def _fresh_evaluation_world(context):
+    numpy_state = np.random.get_state()
+    python_state = random.getstate()
+    try:
+        return _build_world(context)
+    finally:
+        np.random.set_state(numpy_state)
+        random.setstate(python_state)
 
 
 def train_from_buffer(agent, transitions, args, demo=None, bc_weight=0.0):
@@ -269,6 +292,8 @@ def main():
     args = create_parser().parse_args()
     if args.episodes <= 0 or args.eval_interval <= 0 or args.n_steps <= 0:
         raise ValueError("episodes, eval_interval and n_steps must be positive")
+    if args.demo_capacity <= 0:
+        raise ValueError("demo_capacity must be positive")
     if not 0.0 <= args.guide_min_prob <= args.guide_prob <= 1.0:
         raise ValueError("MapGuide probabilities must satisfy 0 <= min <= max <= 1")
     random.seed(args.seed)
@@ -399,7 +424,6 @@ def main():
         }, indent=2), encoding="utf-8")
 
     eval_context = load_run_context(run_dir)
-    eval_world = _build_world(eval_context)
     eval_history = []
     eval_best = None
     transitions = []
@@ -411,6 +435,7 @@ def main():
 
     def evaluate(episode):
         nonlocal eval_best
+        eval_world = _fresh_evaluation_world(eval_context)
         report, _ = rollout(eval_context, eval_world, agent.deterministic_action)
         item = {"episode": episode, **report}
         eval_history.append(item)
@@ -435,7 +460,8 @@ def main():
         )
         writer.add_scalar("eval/max_contiguous_outage_s", report["outage_time_s"], episode)
 
-    demo_states, demo_actions = [], []
+    demo_states = deque(maxlen=int(args.demo_capacity))
+    demo_actions = deque(maxlen=int(args.demo_capacity))
     episode = 1
     while episode <= args.episodes:
         guide_probability = (
@@ -455,21 +481,7 @@ def main():
 
         while not done:
             if guided_run:
-                uav = world.UAVs[0]
-                target_distance = float(np.linalg.norm(
-                    np.array([uav.x, uav.y]) - world.target_loc
-                ))
-                angle_noise, distance_noise = exploration_scales(
-                    episode, max(int(args.episodes), 1), target_distance
-                )
-                if final:
-                    distance_noise *= PROTOCOL.speed_max_mps
-                absolute = guide.action(
-                    angle_noise * args.demo_noise_scale,
-                    distance_noise * args.demo_noise_scale,
-                    np.random,
-                )
-                action = world.absolute_to_action(absolute)
+                action = demonstration_action(world, guide, "mapguide")
                 action = np.clip(
                     action,
                     [0.0, -np.pi] if final else [-np.pi, 0.0],
@@ -510,10 +522,7 @@ def main():
                 )
 
                 if len(transitions) >= args.n_steps:
-                    demo_pair = (
-                        (np.asarray(demo_states, dtype=np.float32), np.asarray(demo_actions, dtype=np.float32))
-                        if demo_states else None
-                    )
+                    demo_pair = _demo_pair(demo_states, demo_actions)
                     metrics = train_from_buffer(agent, transitions, args, demo=demo_pair, bc_weight=bc_weight)
                     transitions.clear()
                     writer.add_scalar("train/policy_loss", metrics["policy_loss"], global_step)
@@ -538,10 +547,7 @@ def main():
         episode += 1
 
     if len(transitions) >= max(args.batch_size, 2):
-        demo_pair = (
-            (np.asarray(demo_states, dtype=np.float32), np.asarray(demo_actions, dtype=np.float32))
-            if demo_states else None
-        )
+        demo_pair = _demo_pair(demo_states, demo_actions)
         train_from_buffer(agent, transitions, args, demo=demo_pair, bc_weight=bc_weight)
     save_actor(args.episodes)
     np.savez(
