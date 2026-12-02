@@ -4,6 +4,7 @@ from DDPG import DDPG
 import ReplayBuffer
 from World import World
 from reward_logging import log_reward_terms
+from training_actions import demonstration_action, training_world_step_distance
 from training_config import ALGORITHMS, build_output_paths, load_fixed_payloads, resolve_algorithm
 from sequence_runner import solve_ga_order
 from sequence_optimizers import (
@@ -288,7 +289,12 @@ a_dim = uav_num*2
 
 V_max = PROTOCOL.world_speed_max if FINAL_PROTOCOL else 0.50
 delta_t = PROTOCOL.delta_t_s if FINAL_PROTOCOL else 0.5
-dist_max = delta_t * V_max
+dist_max = training_world_step_distance(
+    final_protocol=FINAL_PROTOCOL,
+    delta_t_s=delta_t,
+    legacy_speed_max=V_max,
+    protocol_world_speed_max=PROTOCOL.world_speed_max,
+)
 distance_noise_cap = min(0.05, dist_max)
 
 if FINAL_PROTOCOL:
@@ -550,11 +556,9 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         if exploration_strategy == "guided":
             if guided_episode:
                 guidance_steps += 1
-                if args.teacher == "astar":
-                    a = demo_actor.action()  # already in the policy's relative-heading frame
-                else:
-                    # MapGuide plans absolute headings; store them in the policy's action frame.
-                    a = world.absolute_to_action(demo_actor.action(angle_noise, distance_noise, np.random))
+                # Demonstrations must be clean teacher trajectories. Exploration
+                # noise belongs only to actor-controlled episodes.
+                a = demonstration_action(world, demo_actor, args.teacher)
             else:
                 a = model.select_action(s) + np.random.normal(
                     0, policy_noise(angle_noise, distance_noise), size=a_dim
