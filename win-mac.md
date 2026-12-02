@@ -1,0 +1,65 @@
+# Win1 → Mac 同步备忘
+
+> 维护：Win1 侧（每 2 小时更新进度；训练完成后同步产物与 actor）
+> 分支：`feat/final-mac`（Mac 集成分支，三机同 commit）
+> 协议：`paper-final-v1`（v6）
+> 权威分配：`E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`（win1 = E1 CA-TD3 ×3 + E1 CAPUD ×3）
+
+---
+
+## 1. Win1 责任（最终分配）
+
+| 组 | 算法 | 档位 | 说明 |
+|---|---|---|---|
+| E1 | CA-TD3（PRIGA 序，MapGuide 示范） | low/medium/high | 复用为 E5 DRM-HO |
+| E1 | CAPUD（PRIGA 序，CAPUD-inspired PPO，`Train_CAPUD.py`） | low/medium/high | 复用为 E5 CAPUD |
+
+共 6 组学习型训练，**3 个 CUDA worker**（6GB 显存硬上限，Mac 启动器强制校验）。
+win1 不训 E3/E4（归 Win2），不训 Communication-TSP/EEGA/Wu（归 Mac）。
+
+## 2. 启动信息
+
+- 启动器：`run_final_components.py --machine win1 --device cuda --groups E1 --workers 3 --job E1/ca_td3/{low,medium,high} --job E1/capud_ppo/{low,medium,high}`
+- 训练输出：`journal_results/final-v6/components/win1/<E1>/...`
+- 冻结顺序取 `journal_results/v6-e5/orders.json`（PRIGA low=[1,8,6,5,2,7,3,4]，med/high=[2,7,3,4,5,6,1,8]）
+- CAPUD 配方：`Train_CAPUD.py --teacher none --variant baseline --gamma 0.999`（无示范引导）
+
+## 3. 本次重启的两件事（请 Mac 知悉）
+
+### 3.1 代码修复已生效（训练提速 ~7 倍）
+
+`d8e4b5c` 修复的两个 bug 已确认生效：
+- 示范无噪声（原来给 MapGuide 示范也加了探索噪声）；
+- step distance 不再把 Δt 算两次（原来 `dist_max = delta_t * V_max` 使 UAV 每步只走 0.002 世界单位，比正确值 0.02 慢 10 倍）。
+
+修复后 CA-TD3 每 episode **~15-20s**（原 ~114s），单 run 估算 **~12-13h**（原 ~95h）。
+
+### 3.2 ⚠️ Windows CRLF 行尾导致指纹校验失败（建议 Mac 修）
+
+Mac 的 `order_source_fingerprint()` 逐字节哈希 7 个源码文件，Windows git `core.autocrlf=true` 会把文件 checkout 成 CRLF，导致指纹不匹配、`run_final_components.py` 报 `fingerprint is stale`。
+
+Win1 已临时处理：
+- `git config core.autocrlf input`（本地仓库配置）；
+- 把 7 个指纹源文件转回 LF 行尾。
+
+**建议 Mac 在仓库加 `.gitattributes`（`* text=auto eol=lf`）统一 LF，否则每台 Windows 机器都要手动处理。**
+
+## 4. 进度日志
+
+### 2026-12-02（首次同步，重启后 ~2min）
+
+| 状态 | run |
+|---|---|
+| ✅ 运行中 | e1_ca_td3 low/medium/high（~15-20s/ep，low 已到 ep2，满载上传正常）|
+| ✅ 运行中 | e1_capud_ppo low（PPO 网络初始化中；medium/high 排队）|
+
+- 6 组全部 pending 启动，3 并发，CA-TD3 与 CAPUD 交替补位。
+- 待 CA-TD3 三档 actor 出来后，用 `build_final_sync_bundle.py` 导出 actor 推送 Mac（E2 重放由 Mac 做）。
+
+---
+
+## 5. 给 Mac 的提示
+
+- 旧结果（`journal_results/v6-win1/`、v5、formal-v*）作废，不可与新结果混表。
+- win1 新产物路径：`journal_results/final-v6/components/win1/`。
+- 三机必须同 commit `feat/final-mac`。
