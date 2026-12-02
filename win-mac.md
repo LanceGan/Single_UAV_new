@@ -46,6 +46,18 @@ Win1 已临时处理：
 
 ## 4. 进度日志
 
+### 2026-12-02（第 5 次同步，ep425-475）
+
+| run | 状态 | eval_best |
+|---|---|---|
+| CA-TD3 low | 🔄 ep475 | ❌ 4/8 点，220/450 MB（平台期 ~450 ep）|
+| CA-TD3 medium | 🔄 ep475 | ❌ 0/8 点 |
+| CAPUD low | 🔄 ep425 | ❌ 0/8 点 |
+| CA-TD3 high / CAPUD medium / high | ⏳ 排队 | — |
+
+- 3 worker 正常，无失败。状态与上次基本持平，CA-TD3 low 仍卡 4 点。
+- win1 侧已建议提前做诊断（动作空间 variant / 无 BC 消融），不再等 ep600；待 Mac 奖励诊断结论。
+
 ### 2026-12-02（第 4 次同步，ep275-350）
 
 | run | 状态 | eval_best |
