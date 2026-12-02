@@ -39,6 +39,61 @@ class FinalRadioMaps:
     def g2a_probability(self, xy_m) -> float:
         return float(self.bundle.g2a_outage_probability(xy_m))
 
+    def g2a_selected_sector_at(self, xy_m) -> int:
+        point = np.asarray(xy_m, dtype=float).reshape(-1)[:2]
+        x, y, _ = self.bundle._point(point)
+        iy, ix = self.bundle._nearest(x, y)
+        return int(self.bundle.g2a["selected_sector"][iy, ix])
+
+    def g2a_sector_probability(self, xy_m, sector_index: int) -> float:
+        point = np.asarray(xy_m, dtype=float).reshape(-1)[:2]
+        x, y, _ = self.bundle._point(point)
+        field = self.bundle.g2a["sector_outage_evaluation"]
+        sector_index = int(sector_index)
+        if not 0 <= sector_index < field.shape[-1]:
+            raise IndexError(f"G2A sector index {sector_index} is outside the map")
+        return float(
+            np.clip(
+                self.bundle._bilinear(field[..., sector_index], x, y),
+                0.0,
+                1.0,
+            )
+        )
+
+    def g2a_sector_mean_sinr_linear(self, xy_m, sector_index: int) -> float:
+        point = np.asarray(xy_m, dtype=float).reshape(-1)[:2]
+        x, y, _ = self.bundle._point(point)
+        field = self.bundle.g2a["sector_sinr_lower_bound_linear"]
+        sector_index = int(sector_index)
+        if not 0 <= sector_index < field.shape[-1]:
+            raise IndexError(f"G2A sector index {sector_index} is outside the map")
+        return max(
+            float(self.bundle._bilinear(field[..., sector_index], x, y)),
+            0.0,
+        )
+
+    def g2a_sector_mean_power_w(self, xy_m, sector_index: int) -> float:
+        point = np.asarray(xy_m, dtype=float).reshape(-1)[:2]
+        x, y, _ = self.bundle._point(point)
+        field = self.bundle.g2a["sector_mean_received_power_w"]
+        sector_index = int(sector_index)
+        if not 0 <= sector_index < field.shape[-1]:
+            raise IndexError(f"G2A sector index {sector_index} is outside the map")
+        return max(
+            float(self.bundle._bilinear(field[..., sector_index], x, y)),
+            0.0,
+        )
+
+    def g2a_sector_los_at(self, xy_m, sector_index: int) -> bool:
+        point = np.asarray(xy_m, dtype=float).reshape(-1)[:2]
+        x, y, _ = self.bundle._point(point)
+        iy, ix = self.bundle._nearest(x, y)
+        field = self.bundle.g2a["sector_los"]
+        sector_index = int(sector_index)
+        if not 0 <= sector_index < field.shape[-1]:
+            raise IndexError(f"G2A sector index {sector_index} is outside the map")
+        return bool(field[iy, ix, sector_index])
+
     def g2a_expected_sinr_linear(self, xy_m) -> float:
         point = np.asarray(xy_m, dtype=float).reshape(-1)[:2]
         x, y, _ = self.bundle._point(point)

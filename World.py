@@ -41,7 +41,8 @@ class World(object):
                  bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
                  data_rate_in_mb=True, protocol_mode="legacy",
                  map_directory=None, fading_seed=None,
-                 allow_budget_override=False):
+                 allow_budget_override=False,
+                 g2a_sector_override=None):
         if variant not in self.VARIANTS:
             raise ValueError(f"unknown variant {variant!r}; expected one of {self.VARIANTS}")
         if qos_enforcement not in self.QOS_ENFORCEMENT_MODES:
@@ -53,6 +54,8 @@ class World(object):
             raise ValueError("protocol_mode must be 'legacy' or 'final'")
         self.protocol_mode = protocol_mode
         self.final_protocol = load_protocol(map_directory) if protocol_mode == "final" else None
+        self._initial_g2a_sector_override = g2a_sector_override
+        self.g2a_sector_override = g2a_sector_override
         if protocol_mode == "final" and qos_enforcement != "continue":
             raise ValueError("the frozen final protocol requires qos_enforcement='continue'")
         self.variant = variant
@@ -391,6 +394,11 @@ class World(object):
             # The final G2A map is outage-probability based.  Retain a finite
             # diagnostic SINR derived from the map's lower-bound field.
             point_m = np.asarray(location, dtype=float).reshape(-1)[:2] * 100.0
+            if self.g2a_sector_override is not None:
+                linear = self.radio_maps.g2a_sector_mean_sinr_linear(
+                    point_m, int(self.g2a_sector_override)
+                )
+                return float(10.0 * math.log10(max(float(linear), 1e-15)))
             if hasattr(self.radio_maps, "g2a_sinr_db"):
                 return float(self.radio_maps.g2a_sinr_db(point_m))
             linear = self.radio_maps.g2a_expected_sinr_linear(point_m)
@@ -404,9 +412,24 @@ class World(object):
     def get_g2a_outage_probability(self, location):
         if self.protocol_mode == "final":
             point_m = np.asarray(location, dtype=float).reshape(-1)[:2] * 100.0
+            if self.g2a_sector_override is not None:
+                return self.radio_maps.g2a_sector_probability(
+                    point_m, int(self.g2a_sector_override)
+                )
             return self.radio_maps.g2a_probability(point_m)
         point_km = np.asarray(location, dtype=float).reshape(-1)[:2] / 10
         return self.radio_maps.g2a_outage_probability(point_km)
+
+    def set_g2a_sector_override(self, sector_index):
+        if self.protocol_mode != "final":
+            raise RuntimeError("G2A sector override is only defined in final mode")
+        if sector_index is None:
+            self.g2a_sector_override = None
+            return
+        sector_index = int(sector_index)
+        if not 0 <= sector_index < 12:
+            raise ValueError("G2A sector index must be in [0, 12)")
+        self.g2a_sector_override = sector_index
 
     def step_inside(self, actions,s,t): # 输入动作，状态值，时间步,输出下一状态和其他标志
         if self.protocol_mode == "final":
@@ -599,6 +622,7 @@ class World(object):
         self.last_upload_selected_sector = None
         self.last_instantaneous_snr_linear = None
         self.boundary_clip_count = 0
+        self.g2a_sector_override = self._initial_g2a_sector_override
         initial_location = np.array([[self.UAVs[0].x, self.UAVs[0].y]])
         self.current_a2g_snr = self.get_date_rate_A2G(initial_location)
         self.current_g2a_outage_probability = self.get_g2a_outage_probability(initial_location)

@@ -162,3 +162,20 @@ def test_final_budget_override_requires_explicit_opt_in():
         **kwargs,
     )
     assert world.outage_max_s == pytest.approx(3.0)
+
+
+def test_final_world_can_use_explicit_g2a_sector_override():
+    world = _final_world()
+    state, _ = world.reset()
+    location = state[:2].reshape(1, 2)
+    location_m = location.ravel() * 100.0
+    sector = 3
+
+    world.set_g2a_sector_override(sector)
+    expected = world.radio_maps.g2a_sector_probability(location_m, sector)
+    assert world.get_g2a_outage_probability(location) == pytest.approx(expected)
+
+    world.set_g2a_sector_override(None)
+    assert world.get_g2a_outage_probability(location) == pytest.approx(
+        world.radio_maps.g2a_probability(location_m)
+    )
