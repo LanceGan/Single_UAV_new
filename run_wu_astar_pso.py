@@ -247,6 +247,7 @@ def run_level(
     level: str,
     output_root: Path,
     objective: str,
+    planning_rate_source: str,
     map_settings: WuMapSettings,
     pso_settings: WuPSOSettings,
     constraint_mode: str,
@@ -267,6 +268,7 @@ def run_level(
         library,
         PROTOCOL.payloads(level),
         objective=objective,
+        planning_rate_source=planning_rate_source,
         settings=pso_settings,
     )
     surrogate = route_metrics(
@@ -274,6 +276,7 @@ def run_level(
         order,
         PROTOCOL.payloads(level),
         include_upload=(objective == "mission"),
+        rate_source=planning_rate_source,
     )
     report = replay(
         level=level,
@@ -340,10 +343,11 @@ def run_level(
                 "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
                 "objective": objective,
                 "planning_a2g": False,
+                "planning_rate_source": planning_rate_source,
                 "path_frozen_before_evaluation": True,
                 "objective_note": (
-                    "energy follows the source paper; A2G is used only "
-                    "after the order and path are frozen"
+                    "mission uses a G2A-RSRP rate proxy during planning; "
+                    "A2G is used only after the order and path are frozen"
                 ),
                 "objective_w1": 0.5,
                 "objective_w2": 0.5,
@@ -384,7 +388,13 @@ def main() -> None:
         type=Path,
         default=ROOT / "journal_results" / "v6-baselines" / "wu_astar_pso",
     )
-    parser.add_argument("--objective", choices=("mission", "energy"), default="energy")
+    parser.add_argument("--objective", choices=("mission", "energy"), default="mission")
+    parser.add_argument(
+        "--planning_rate_source",
+        choices=("g2a_rsrp", "a2g"),
+        default="g2a_rsrp",
+        help="rate model used only by the PSO order objective",
+    )
     parser.add_argument(
         "--constraint_mode",
         choices=("p3_budget", "p3_budget_exact", "hard"),
@@ -411,6 +421,7 @@ def main() -> None:
         level=args.level,
         output_root=args.output_root.resolve(),
         objective=args.objective,
+        planning_rate_source=args.planning_rate_source,
         map_settings=WuMapSettings(
             samples=args.samples,
             fading_seed=args.fading_seed,

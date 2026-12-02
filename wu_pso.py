@@ -83,6 +83,7 @@ def route_metrics(
     speed_mps: float = PROTOCOL.speed_max_mps,
     energy_parameters: WuEnergyParameters = WuEnergyParameters(),
     include_upload: bool = True,
+    rate_source: str = "a2g",
 ) -> dict[str, object]:
     """Evaluate one decoded order using Wu's pairwise path library."""
     order = [int(node) for node in order]
@@ -108,9 +109,32 @@ def route_metrics(
         if include_upload:
             for source, path in zip(route_nodes, paths):
                 if 1 <= source <= 8:
-                    upload_s += float(payloads[source - 1]) / max(
-                        path.mean_rate_mb_s, 1e-12
-                    )
+                    if rate_source == "a2g":
+                        planning_rate = path.mean_rate_mb_s
+                    elif rate_source == "g2a_rsrp":
+                        rsrp = np.asarray(path.rsrp_samples_dbm, dtype=float)
+                        if len(rsrp) == 0:
+                            planning_rate = 0.0
+                        else:
+                            sinr_linear = 10.0 ** (
+                                (rsrp - PROTOCOL.g2a_noise_dbm) / 10.0
+                            )
+                            bps = (
+                                PROTOCOL.bandwidth_mhz
+                                * 1e6
+                                * np.log2(1.0 + sinr_linear)
+                            )
+                            planning_rate = max(
+                                float(np.mean(bps)) / 8e6,
+                                1e-12,
+                            )
+                    elif rate_source == "none":
+                        planning_rate = 1e-12
+                    else:
+                        raise ValueError(
+                            "rate_source must be 'a2g', 'g2a_rsrp', or 'none'"
+                        )
+                    upload_s += float(payloads[source - 1]) / planning_rate
         flight_s = sail_distance / float(speed_mps)
         energy_j = sail_distance * energy_parameters.energy_j_per_m(speed_mps)
         qos_feasible = peak <= PROTOCOL.outage_budget_s
@@ -140,7 +164,8 @@ def route_metrics(
         "upload_time_s": upload_s,
         "mission_time_s": flight_s + upload_s if successful else math.inf,
         "energy_j": energy_j,
-        "uses_a2g": bool(include_upload),
+        "uses_a2g": bool(include_upload and rate_source == "a2g"),
+        "rate_source": rate_source,
         "max_cop": max_cop,
         "min_rsrp_dbm": min_rsrp,
         "peak_continuous_outage_s": peak,
@@ -155,12 +180,14 @@ def _fitness(
     payloads: np.ndarray,
     objective: str,
     settings: WuPSOSettings,
+    planning_rate_source: str,
 ) -> tuple[float, dict[str, object]]:
     metrics = route_metrics(
         library,
         order,
         payloads,
         include_upload=(objective == "mission"),
+        rate_source=(planning_rate_source if objective == "mission" else "none"),
     )
     if not metrics["path_success"]:
         return settings.infeasible_penalty, metrics
@@ -182,7 +209,8 @@ def solve_order_with_wu_pso(
     library: WuPathLibrary,
     payloads_mb: Sequence[float],
     *,
-    objective: str = "energy",
+    objective: str = "mission",
+    planning_rate_source: str = "g2a_rsrp",
     settings: WuPSOSettings = WuPSOSettings(),
     n_inspections: int = 8,
 ) -> tuple[list[int], dict[str, object]]:
@@ -199,7 +227,14 @@ def solve_order_with_wu_pso(
 
     personal_best = positions.copy()
     evaluated = [
-        _fitness(decode(position), library, payloads, objective, settings)
+        _fitness(
+            decode(position),
+            library,
+            payloads,
+            objective,
+            settings,
+            planning_rate_source,
+        )
         for position in positions
     ]
     personal_value = np.asarray([value for value, _ in evaluated], dtype=float)
@@ -228,7 +263,12 @@ def solve_order_with_wu_pso(
 
         for index, position in enumerate(positions):
             value, metrics = _fitness(
-                decode(position), library, payloads, objective, settings
+                decode(position),
+                library,
+                payloads,
+                objective,
+                settings,
+                planning_rate_source,
             )
             if value < personal_value[index] - 1e-12:
                 personal_value[index] = value
@@ -256,7 +296,8 @@ def solve_order_with_wu_pso(
         "best_metrics": global_metrics,
         "history": history,
         "uses_g2a": True,
-        "uses_a2g": objective == "mission",
+        "planning_rate_source": planning_rate_source,
+        "uses_a2g": objective == "mission" and planning_rate_source == "a2g",
         "uses_payloads": True,
     }
 

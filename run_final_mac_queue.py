@@ -149,7 +149,9 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
             "--level",
             level,
             "--objective",
-            "energy",
+            "mission",
+            "--planning_rate_source",
+            "g2a_rsrp",
             "--output_root",
             str(output_root),
         )
@@ -215,7 +217,8 @@ def complete(job: Job) -> bool:
             and config.get("protocol_version") == PROTOCOL.version
             and protocol.get("version") == PROTOCOL.version
             and config.get("algorithm") == "wu_astar_pso"
-            and config.get("objective") == "energy"
+            and config.get("objective") == "mission"
+            and config.get("planning_rate_source") == "g2a_rsrp"
             and config.get("planning_a2g") is False
             and config.get("path_frozen_before_evaluation") is True
             and config.get("data_level") == job.level
