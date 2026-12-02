@@ -276,7 +276,7 @@ def _e1_mco_job(
     )
     return Job(
         f"E1/mco_fixed_priga/{level}",
-        "E1",
+        "E1_MCO",
         level,
         "deterministic_mco",
         order,
@@ -347,7 +347,7 @@ def build_jobs(
     python: str = sys.executable,
     base: Path | None = None,
     levels=LEVELS,
-    groups=("E1", "E3", "E4A"),
+    groups=("E1", "E1_MCO", "E3", "E4A"),
     device: str = "cpu",
 ) -> list[Job]:
     base = (
@@ -372,10 +372,13 @@ def build_jobs(
                     _e1_ppo_job(
                         python, base, level, tuple(priga[level]["order"]), device
                     ),
-                    _e1_mco_job(
-                        python, base, level, tuple(priga[level]["order"])
-                    ),
                 ]
+            )
+        if "E1_MCO" in groups:
+            jobs.append(
+                _e1_mco_job(
+                    python, base, level, tuple(priga[level]["order"])
+                )
             )
         if "E3" in groups:
             for blind in (False, True):
@@ -631,8 +634,8 @@ def main() -> None:
     parser.add_argument(
         "--groups",
         nargs="+",
-        choices=("E1", "E3", "E4A"),
-        default=("E1", "E3", "E4A"),
+        choices=("E1", "E1_MCO", "E3", "E4A"),
+        default=("E1", "E1_MCO", "E3", "E4A"),
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=LEVELS)
     parser.add_argument("--workers", type=int, default=4)

@@ -25,7 +25,7 @@ def _jobs(monkeypatch, tmp_path):
     return components.build_jobs(
         python="python3",
         base=tmp_path,
-        groups=("E1", "E3", "E4A"),
+        groups=("E1", "E1_MCO", "E3", "E4A"),
         device="cpu",
     )
 
@@ -35,7 +35,8 @@ def test_component_runner_covers_expected_30_jobs(monkeypatch, tmp_path):
 
     assert len(jobs) == 30
     assert Counter(job.group for job in jobs) == {
-        "E1": 12,
+        "E1": 9,
+        "E1_MCO": 3,
         "E3": 6,
         "E4A": 12,
     }
@@ -43,6 +44,10 @@ def test_component_runner_covers_expected_30_jobs(monkeypatch, tmp_path):
         "ca_td3": 3,
         "d3qn": 3,
         "ppo": 3,
+    }
+    assert Counter(
+        job.trainer for job in jobs if job.group == "E1_MCO"
+    ) == {
         "deterministic_mco": 3,
     }
 

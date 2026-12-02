@@ -382,9 +382,13 @@ All queues reject stale order caches and mismatched completed configurations.
 # Mac-owned E5 and E4B jobs
 python run_final_mac_queue.py --workers 15
 
-# Win1/Win2 E1, E3, E4A and deterministic fixed-PRIGA MCO jobs
+# Win1: E1 trajectory training only
 python run_final_components.py \
-  --machine win2 --device cpu --groups E3 E4A --workers 4
+  --machine win1 --device cuda --groups E1 --workers 3
+
+# Win2: E3, E4A, and deterministic fixed-PRIGA MCO checks
+python run_final_components.py \
+  --machine win2 --device cpu --groups E3 E4A E1_MCO --workers 4
 
 # Additional E5 learning jobs only; shared DRM/Distance jobs are excluded
 python run_final_e5.py --output-root journal_results/final-v6/<machine> \
