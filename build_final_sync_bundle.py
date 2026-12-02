@@ -234,6 +234,9 @@ def build_manifest(record, machine: str) -> dict:
         "method": {
             "algorithm": config["algorithm"],
             "base_agent": config.get("base_agent"),
+            "method": config.get("method"),
+            "method_display_name": config.get("method_display_name"),
+            "capud_inspired": config.get("capud_inspired"),
             "sequence_method": config.get("sequence_method"),
             "sequence_selector": config.get("sequence_selector"),
             "teacher": config.get("teacher"),

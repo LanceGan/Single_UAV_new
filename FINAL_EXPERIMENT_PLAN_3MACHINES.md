@@ -1,5 +1,12 @@
 # Final v6 experiment matrix and three-machine execution plan
 
+> **Superseded for E5 (2026-12-02):** the final launch assignment is now
+> `E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`. The E5 table below is historical and
+> must not be launched: `Weighted-TSP+TD3` and `DRL-SA` have been replaced by
+> `PRIGA + CAPUD-inspired PPO` and `Wu et al. A*+PSO`, respectively. E1 must use
+> `Train_CAPUD.py` for the CAPUD baseline, not ordinary PPO labelled as a
+> literature algorithm.
+
 > Date: 2026-12-01  
 > Branch: `feat/sumulation_final`  
 > Protocol: `paper-final-v1`  

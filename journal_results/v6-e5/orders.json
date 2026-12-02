@@ -1,7 +1,7 @@
 {
   "protocol_version": "paper-final-v1",
   "cache_schema": "final-orders-v2",
-  "source_fingerprint": "2252f313344f0cceeda7ee0e39471b0adb5d28b3bbd0f069d2cf0c020598ec1f",
+  "source_fingerprint": "0a41c7f84c9a121064bfe0721a2c342e78427fdfe359935a598ac708af387e0e",
   "orders": {
     "drm_ho": {
       "low": {
@@ -9109,68 +9109,347 @@
         }
       }
     },
-    "weighted_tsp_td3": {
+    "capud_priga_ppo": {
       "low": {
         "order": [
           1,
+          8,
+          6,
+          5,
           2,
           7,
           3,
-          4,
-          5,
-          6,
-          8
+          4
         ],
         "meta": {
-          "method": "exact Weighted-TSP adaptation",
-          "objective": 375.8536219086305,
+          "method": "PRIGA (pure GA, best-so-far)",
+          "seed": 1,
+          "population": 25,
+          "generations": 500,
+          "parent_ratio": 0.2,
+          "mutation_probability": 0.05,
+          "selection": "roulette",
+          "crossover": "two-point permutation",
+          "mutation": "segment reversal",
+          "best_cost": 391.08774027161206,
+          "exact_fallback_used": false,
           "uses_g2a": true,
           "uses_a2g": true,
           "uses_payloads": true,
-          "formula": "flight + payload/A2G_rate + 0.5*G2A_outage_risk",
-          "exact": true
+          "history": [
+            {
+              "generation": 1,
+              "best_cost": 527.0057927990653
+            },
+            {
+              "generation": 25,
+              "best_cost": 439.54711571111267
+            },
+            {
+              "generation": 50,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 75,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 100,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 125,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 150,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 175,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 200,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 225,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 250,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 275,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 300,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 325,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 350,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 375,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 400,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 425,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 450,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 475,
+              "best_cost": 391.08774027161206
+            },
+            {
+              "generation": 500,
+              "best_cost": 391.08774027161206
+            }
+          ]
         }
       },
       "medium": {
         "order": [
-          1,
           2,
           7,
           3,
           4,
           5,
           6,
+          1,
           8
         ],
         "meta": {
-          "method": "exact Weighted-TSP adaptation",
-          "objective": 399.7867910815177,
+          "method": "PRIGA (pure GA, best-so-far)",
+          "seed": 1,
+          "population": 25,
+          "generations": 500,
+          "parent_ratio": 0.2,
+          "mutation_probability": 0.05,
+          "selection": "roulette",
+          "crossover": "two-point permutation",
+          "mutation": "segment reversal",
+          "best_cost": 426.1149521229919,
+          "exact_fallback_used": false,
           "uses_g2a": true,
           "uses_a2g": true,
           "uses_payloads": true,
-          "formula": "flight + payload/A2G_rate + 0.5*G2A_outage_risk",
-          "exact": true
+          "history": [
+            {
+              "generation": 1,
+              "best_cost": 550.8628005424506
+            },
+            {
+              "generation": 25,
+              "best_cost": 493.55051010232796
+            },
+            {
+              "generation": 50,
+              "best_cost": 470.37601626552356
+            },
+            {
+              "generation": 75,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 100,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 125,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 150,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 175,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 200,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 225,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 250,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 275,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 300,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 325,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 350,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 375,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 400,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 425,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 450,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 475,
+              "best_cost": 426.1149521229919
+            },
+            {
+              "generation": 500,
+              "best_cost": 426.1149521229919
+            }
+          ]
         }
       },
       "high": {
         "order": [
-          1,
           2,
           7,
           3,
           4,
           5,
           6,
+          1,
           8
         ],
         "meta": {
-          "method": "exact Weighted-TSP adaptation",
-          "objective": 432.2531720931258,
+          "method": "PRIGA (pure GA, best-so-far)",
+          "seed": 1,
+          "population": 25,
+          "generations": 500,
+          "parent_ratio": 0.2,
+          "mutation_probability": 0.05,
+          "selection": "roulette",
+          "crossover": "two-point permutation",
+          "mutation": "segment reversal",
+          "best_cost": 458.40634665803594,
+          "exact_fallback_used": false,
           "uses_g2a": true,
           "uses_a2g": true,
           "uses_payloads": true,
-          "formula": "flight + payload/A2G_rate + 0.5*G2A_outage_risk",
-          "exact": true
+          "history": [
+            {
+              "generation": 1,
+              "best_cost": 582.6715155890777
+            },
+            {
+              "generation": 25,
+              "best_cost": 509.15398026645295
+            },
+            {
+              "generation": 50,
+              "best_cost": 477.5468448413125
+            },
+            {
+              "generation": 75,
+              "best_cost": 477.5468448413125
+            },
+            {
+              "generation": 100,
+              "best_cost": 477.5468448413125
+            },
+            {
+              "generation": 125,
+              "best_cost": 477.5468448413125
+            },
+            {
+              "generation": 150,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 175,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 200,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 225,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 250,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 275,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 300,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 325,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 350,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 375,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 400,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 425,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 450,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 475,
+              "best_cost": 458.40634665803594
+            },
+            {
+              "generation": 500,
+              "best_cost": 458.40634665803594
+            }
+          ]
         }
       }
     },
@@ -9242,77 +9521,26 @@
         }
       }
     },
-    "drl_sa": {
+    "wu_astar_pso": {
       "low": {
-        "order": [
-          1,
-          8,
-          6,
-          5,
-          2,
-          7,
-          3,
-          4
-        ],
+        "order": null,
         "meta": {
-          "method": "simulated annealing on G2A flight+outage seconds",
-          "seed": 1,
-          "objective_s": 382.0586629792209,
-          "sweeps": 4000,
-          "cooling": 0.995,
-          "uses_g2a": true,
-          "uses_a2g": false,
-          "uses_payloads": false,
-          "outage_probability_threshold": 0.5,
-          "speed_mps": 20.0
+          "method": "Wu A*-PSO task order",
+          "external_solver": true
         }
       },
       "medium": {
-        "order": [
-          1,
-          8,
-          6,
-          5,
-          2,
-          7,
-          3,
-          4
-        ],
+        "order": null,
         "meta": {
-          "method": "simulated annealing on G2A flight+outage seconds",
-          "seed": 1,
-          "objective_s": 382.0586629792209,
-          "sweeps": 4000,
-          "cooling": 0.995,
-          "uses_g2a": true,
-          "uses_a2g": false,
-          "uses_payloads": false,
-          "outage_probability_threshold": 0.5,
-          "speed_mps": 20.0
+          "method": "Wu A*-PSO task order",
+          "external_solver": true
         }
       },
       "high": {
-        "order": [
-          1,
-          8,
-          6,
-          5,
-          2,
-          7,
-          3,
-          4
-        ],
+        "order": null,
         "meta": {
-          "method": "simulated annealing on G2A flight+outage seconds",
-          "seed": 1,
-          "objective_s": 382.0586629792209,
-          "sweeps": 4000,
-          "cooling": 0.995,
-          "uses_g2a": true,
-          "uses_a2g": false,
-          "uses_payloads": false,
-          "outage_probability_threshold": 0.5,
-          "speed_mps": 20.0
+          "method": "Wu A*-PSO task order",
+          "external_solver": true
         }
       }
     }

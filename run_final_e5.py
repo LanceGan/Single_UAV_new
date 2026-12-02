@@ -120,6 +120,7 @@ class Pipeline:
     trainer: str
     a2g_blind: bool = False
     reuse_group: str | None = None
+    reuse_component: str | None = None
 
 
 PIPELINES = (
@@ -130,6 +131,7 @@ PIPELINES = (
         "CA-TD3",
         "ca_td3",
         reuse_group="E1",
+        reuse_component="E1/ca_td3/baseline/{level}/td3_bc",
     ),
     Pipeline(
         "distance_tsp_ca_td3",
@@ -138,6 +140,7 @@ PIPELINES = (
         "CA-TD3",
         "ca_td3",
         reuse_group="E3",
+        reuse_component="E3/distance_tsp_visible/baseline/{level}/td3_bc",
     ),
     Pipeline(
         "communication_tsp_ca_td3",
@@ -155,11 +158,13 @@ PIPELINES = (
     ),
     Pipeline("eega_td3", "EEGA + TD3", "eega", "TD3", "td3"),
     Pipeline(
-        "weighted_tsp_td3",
-        "Weighted-TSP + TD3",
-        "weighted_tsp",
-        "TD3",
-        "td3",
+        "capud_priga_ppo",
+        "PRIGA + CAPUD-inspired PPO (P3 adapted)",
+        "priga",
+        "CAPUD-inspired PPO",
+        "capud_ppo",
+        reuse_group="E1",
+        reuse_component="E1/capud_ppo/baseline/{level}/ppo",
     ),
     Pipeline(
         "sa_d3qn",
@@ -169,9 +174,17 @@ PIPELINES = (
         "d3qn",
         a2g_blind=True,
     ),
-    Pipeline("drl_sa", "DRL-SA", "sa_g2a", "D3QN", "d3qn", a2g_blind=True),
+    Pipeline(
+        "wu_astar_pso",
+        "Wu et al. A* + PSO",
+        "wu_astar_pso",
+        "Wu A*",
+        "wu_astar_pso",
+    ),
 )
-SHARED_PIPELINE_IDS = frozenset({"drm_ho", "distance_tsp_ca_td3"})
+SHARED_PIPELINE_IDS = frozenset(
+    {"drm_ho", "distance_tsp_ca_td3", "capud_priga_ppo"}
+)
 
 
 def select_pipelines(requested=(), *, include_shared=False):
@@ -196,9 +209,7 @@ def _final_sequence_solver(method: str) -> Callable:
         "distance_tsp": seq.distance_tsp_final,
         "communication_tsp": seq.communication_tsp_final,
         "eega": seq.eega_final,
-        "weighted_tsp": seq.weighted_tsp_final,
         "sa_distance": seq.sa_distance_final,
-        "sa_g2a": seq.sa_g2a_final,
         "mco_astar_eeap_pso": seq.mco_astar_eeap_pso_final,
     }
     if method not in mapping:
@@ -219,6 +230,18 @@ def solve_orders(output_root: Path, levels=LEVELS) -> dict[str, dict[str, object
             return cached["orders"]
     orders: dict[str, dict[str, object]] = {}
     for pipeline in PIPELINES:
+        if pipeline.order_method == "wu_astar_pso":
+            orders[pipeline.pipeline_id] = {
+                level: {
+                    "order": None,
+                    "meta": {
+                        "method": "Wu A*-PSO task order",
+                        "external_solver": True,
+                    },
+                }
+                for level in levels
+            }
+            continue
         solver = _final_sequence_solver(pipeline.order_method)
         orders[pipeline.pipeline_id] = {}
         for level in levels:
@@ -262,28 +285,18 @@ def run_dir(
                 / pipeline.pipeline_id
                 / "baseline"
                 / level
-                / "td3_bc"
+                / (
+                    "ppo"
+                    if pipeline.trainer == "capud_ppo"
+                    else "td3_bc"
+                )
             )
-        if pipeline.reuse_group == "E1":
-            relative = (
-                component_root
-                / "E1"
-                / "ca_td3"
-                / "baseline"
-                / level
-                / "td3_bc"
+        if pipeline.reuse_component is None:
+            raise ValueError(
+                f"reused pipeline lacks a component path: "
+                f"{pipeline.pipeline_id}"
             )
-        elif pipeline.reuse_group == "E3":
-            relative = (
-                component_root
-                / "E3"
-                / "distance_tsp_visible"
-                / "baseline"
-                / level
-                / "td3_bc"
-            )
-        else:
-            raise ValueError(f"unsupported reuse group: {pipeline.reuse_group!r}")
+        relative = component_root / pipeline.reuse_component.format(level=level)
         direct = relative
         if direct.exists():
             return direct
@@ -299,7 +312,7 @@ def run_dir(
         return direct
     if pipeline.trainer == "d3qn":
         return output_root / pipeline.pipeline_id / level / "d3qn"
-    if pipeline.trainer == "deterministic_mco":
+    if pipeline.trainer in ("deterministic_mco", "wu_astar_pso"):
         return output_root / pipeline.pipeline_id / level
     algorithm = "td3_bc" if pipeline.trainer == "ca_td3" else "td3"
     return (
@@ -348,20 +361,37 @@ def _is_complete(
     except (OSError, ValueError, json.JSONDecodeError):
         return False
 
-    if pipeline is None or level is None or order is None:
+    if pipeline is None or level is None:
+        return False
+    if order is None and pipeline.trainer != "wu_astar_pso":
         return False
 
+    deterministic = pipeline.trainer in (
+        "deterministic_mco",
+        "wu_astar_pso",
+    )
     expected_episodes = (
-        0 if pipeline.trainer == "deterministic_mco" else PROTOCOL.training_episodes
+        0 if deterministic else PROTOCOL.training_episodes
     )
     expected_algorithm = {
         "ca_td3": "td3_bc",
         "td3": "td3",
         "d3qn": "d3qn",
+        "capud_ppo": "ppo",
         "deterministic_mco": "mco_deterministic",
+        "wu_astar_pso": "wu_astar_pso",
     }[pipeline.trainer]
     expected_variant = "baseline"
     protocol = config.get("protocol") or {}
+    stored_order = config.get("order")
+    if pipeline.trainer == "wu_astar_pso":
+        order_ok = (
+            isinstance(stored_order, list)
+            and sorted(int(node) for node in stored_order)
+            == list(range(1, 9))
+        )
+    else:
+        order_ok = stored_order == list(order or ())
     common_ok = (
         config.get("protocol_mode") == "final"
         and config.get("protocol_version") == PROTOCOL.version
@@ -370,13 +400,17 @@ def _is_complete(
         and int(config.get("total_steps", -1)) == PROTOCOL.horizon_steps
         and config.get("algorithm") == expected_algorithm
         and config.get("data_level") == level
-        and config.get("order") == list(order)
+        and order_ok
         and config.get("payloads_mb") == PROTOCOL.payloads(level).tolist()
         and int(config.get("seed", -1)) == PROTOCOL.training_seed
         and config.get("map_hashes") == _protocol_map_hashes()
         and config.get("variant", expected_variant) == expected_variant
         and config.get("qos_enforcement", "continue") == "continue"
         and config.get("qos_constraint") == "max_contiguous_outage"
+        and _float_close(
+            config.get("outage_max_s", protocol.get("outage_budget_s")),
+            PROTOCOL.outage_budget_s,
+        )
         and _float_close(config.get("dist_max"), PROTOCOL.world_speed_max)
         and _float_close(config.get("delta_t_s"), PROTOCOL.delta_t_s)
         and _float_close(protocol.get("delta_t_s"), PROTOCOL.delta_t_s)
@@ -385,7 +419,7 @@ def _is_complete(
         and _float_close(protocol.get("bandwidth_mhz"), PROTOCOL.bandwidth_mhz)
         and _float_close(protocol.get("outage_budget_s"), PROTOCOL.outage_budget_s)
         and (
-            pipeline.trainer == "deterministic_mco"
+            deterministic
             or pipeline.reuse_group is not None
             or config.get("device") == (device or "cpu")
         )
@@ -393,11 +427,12 @@ def _is_complete(
     if not common_ok:
         return False
 
-    if pipeline.trainer == "deterministic_mco":
+    if deterministic:
         training_ok = (
             int(config.get("training_episodes", -1)) == 0
             and (run / "metrics.json").is_file()
             and bool(eval_payload.get("eval_best"))
+            and bool(eval_payload.get("history"))
         )
     else:
         required_arrays = ("episode_rewards", "episode_guided")
@@ -443,6 +478,16 @@ def _is_complete(
                 and int(config.get("pretrain_demo_episodes", -1)) == 40
                 and int(config.get("pretrain_updates", -1)) == 20000
             )
+        if pipeline.trainer == "capud_ppo":
+            training_ok = training_ok and (
+                config.get("method") == "capud_ppo"
+                and config.get("capud_inspired") is True
+                and isinstance(config.get("capud_adaptation"), dict)
+                and bool(config.get("a2g_blind", False)) is False
+                and config.get("teacher") == "none"
+                and _float_close(config.get("guide_prob"), 0.0)
+                and _float_close(config.get("guide_min_prob"), 0.0)
+            )
     return bool(training_ok)
 
 
@@ -450,12 +495,23 @@ def build_command(
     *,
     pipeline: Pipeline,
     level: str,
-    order: list[int],
+    order: list[int] | None,
     output: Path,
     base: Path,
     python: str,
     device: str = "cpu",
 ) -> list[str]:
+    if pipeline.trainer == "wu_astar_pso":
+        return [
+            python,
+            str(ROOT / "run_wu_astar_pso.py"),
+            "--level",
+            level,
+            "--output_root",
+            str(base),
+        ]
+    if order is None:
+        raise ValueError(f"{pipeline.pipeline_id} requires a frozen order")
     order_arg = ",".join(str(node) for node in order)
     common = [
         "--protocol_mode",
@@ -554,6 +610,22 @@ def build_command(
         if pipeline.a2g_blind:
             command.append("--a2g_blind")
         return command
+    if pipeline.trainer == "capud_ppo":
+        return [
+            python,
+            str(ROOT / "Train_CAPUD.py"),
+            *common,
+            "--episodes",
+            str(PROTOCOL.training_episodes),
+            "--gamma",
+            str(PROTOCOL.gamma),
+            "--teacher",
+            "none",
+            "--variant",
+            "baseline",
+            "--device",
+            device,
+        ]
     if pipeline.trainer == "deterministic_mco":
         return [
             python,
@@ -583,7 +655,10 @@ def jobs_for(
             output = run_dir(
                 output_root, pipeline, level, component_root
             )
-            order = orders[pipeline.pipeline_id][level]["order"]
+            order_entry = orders[pipeline.pipeline_id][level]
+            order = order_entry["order"]
+            if order is not None:
+                order = [int(node) for node in order]
             command = (
                 []
                 if pipeline.reuse_group is not None
@@ -608,6 +683,7 @@ def jobs_for(
                     "complete": _is_complete(
                         output, pipeline, level, order, device
                     ),
+                    "device": device,
                     "reuse_group": pipeline.reuse_group,
                 }
             )
@@ -640,9 +716,18 @@ def execute_job(job):
             text=True,
             env=environment,
         )
+    pipeline = Pipeline(**job["pipeline"])
+    completed = _is_complete(
+        output,
+        pipeline,
+        job["level"],
+        job["order"],
+        job.get("device", "cpu"),
+    )
     return {
         **job,
         "returncode": int(process.returncode),
+        "completed": bool(completed),
         "elapsed_s": float(time.time() - started),
         "finished_at_unix": time.time(),
     }
@@ -789,7 +874,7 @@ def main():
                 )
     finally:
         release_output_lock(lock)
-    failed = [result for result in results if result["returncode"] != 0]
+    failed = [result for result in results if not result["completed"]]
     raise SystemExit(1 if failed else 0)
 
 

@@ -1,0 +1,782 @@
+"""Train the P3-adapted CAPUD-inspired PPO actor on final-v6.
+
+The runner deliberately keeps CAPUD outside the existing PPO entrypoint.  It
+uses the frozen paper protocol, never enables MapGuide, and records enough
+provenance to distinguish this adaptation from both ordinary PPO and a literal
+reimplementation of the source paper.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import io
+import json
+import math
+import random
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+import torch
+from torch.utils.tensorboard import SummaryWriter
+
+from PPO import PPOAgent
+from World import World
+from capud_ppo import (
+    CAPUDAdaptationConfig,
+    CAPUDPPOAgent,
+    communication_auxiliary_reward,
+    compute_gae,
+)
+from evaluate_policy import (
+    STATE_SCHEMA,
+    _build_world,
+    load_run_context,
+    rollout,
+    selection_key,
+)
+from mission_preflight import run_preflight
+from simulation_protocol import PROTOCOL
+from training_config import build_output_paths
+
+
+ROOT = Path(__file__).resolve().parent
+FINAL_PRIGA_ORDERS = {
+    "low": (1, 8, 6, 5, 2, 7, 3, 4),
+    "medium": (2, 7, 3, 4, 5, 6, 1, 8),
+    "high": (2, 7, 3, 4, 5, 6, 1, 8),
+}
+FINAL_PRIGA_ORDER = FINAL_PRIGA_ORDERS["low"]
+METHOD = "capud_ppo"
+METHOD_DISPLAY_NAME = "CAPUD-inspired PPO (P3 adapted)"
+
+
+def create_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--protocol_mode",
+        choices=("final",),
+        default="final",
+    )
+    parser.add_argument(
+        "--data_level",
+        choices=("low", "medium", "high"),
+        default="low",
+    )
+    parser.add_argument("--episodes", type=int, default=PROTOCOL.training_episodes)
+    parser.add_argument("--total_steps", type=int, default=PROTOCOL.horizon_steps)
+    parser.add_argument(
+        "--outage_max_s",
+        type=float,
+        default=PROTOCOL.outage_budget_s,
+    )
+    parser.add_argument(
+        "--qos_enforcement",
+        choices=("continue",),
+        default="continue",
+    )
+    parser.add_argument("--seed", type=int, default=PROTOCOL.training_seed)
+    parser.add_argument("--eval_interval", type=int, default=25)
+    parser.add_argument("--gamma", type=float, default=PROTOCOL.gamma)
+    parser.add_argument(
+        "--order",
+        default=None,
+        help="Optional frozen PRIGA permutation; the level-specific order is the default.",
+    )
+    parser.add_argument(
+        "--output_root",
+        default=str(ROOT / "journal_results" / "final-v6" / "E1" / METHOD),
+    )
+    parser.add_argument(
+        "--device",
+        choices=("cpu", "cuda", "mps"),
+        default="cpu",
+    )
+    parser.add_argument("--teacher", choices=("none",), default="none")
+    parser.add_argument(
+        "--variant",
+        choices=("baseline",),
+        default="baseline",
+    )
+    parser.add_argument(
+        "--uav_h",
+        type=float,
+        default=PROTOCOL.uav_altitude_m / 100.0,
+    )
+    parser.add_argument(
+        "--outage_probability_threshold",
+        type=float,
+        default=PROTOCOL.outage_probability_threshold,
+    )
+    parser.add_argument("--objective_w1", type=float, default=0.5)
+    parser.add_argument("--objective_w2", type=float, default=0.5)
+    parser.add_argument("--net_width", type=int, default=256)
+    parser.add_argument("--learning_rate", type=float, default=3e-4)
+    parser.add_argument("--critic_learning_rate", type=float, default=1e-3)
+    parser.add_argument("--n_steps", type=int, default=1024)
+    parser.add_argument("--batch_size", type=int, default=256)
+    parser.add_argument("--update_epochs", type=int, default=10)
+    parser.add_argument("--gae_lambda", type=float, default=0.95)
+    parser.add_argument("--clip_ratio", type=float, default=0.2)
+    parser.add_argument("--entropy_coef", type=float, default=0.01)
+    parser.add_argument("--value_coef", type=float, default=0.5)
+    parser.add_argument("--max_grad_norm", type=float, default=0.5)
+    parser.add_argument("--checkpoint_interval", type=int, default=50)
+    parser.add_argument("--preflight_only", action="store_true")
+    parser.add_argument("--allow_preflight_failure", action="store_true")
+    return parser
+
+
+def build_order(args) -> tuple[list[int], dict[str, object]]:
+    expected = FINAL_PRIGA_ORDERS[args.data_level]
+    if args.order is None or not str(args.order).strip():
+        values = list(expected)
+    else:
+        values = [
+            int(value.strip())
+            for value in str(args.order).split(",")
+            if value.strip()
+        ]
+    if sorted(values) != list(range(1, 9)):
+        raise ValueError("final CAPUD order must be an 8-point permutation")
+    if tuple(values) != expected:
+        raise ValueError(
+            f"final CAPUD runner requires the frozen {args.data_level} PRIGA "
+            f"order {list(expected)}, got {values}"
+        )
+    return values, {
+        "method": "PRIGA",
+        "source": "frozen final sequence",
+        "seed": PROTOCOL.training_seed,
+        "level": args.data_level,
+        "uses_g2a": True,
+        "uses_a2g": True,
+        "uses_payloads": True,
+    }
+
+
+def _validate_required_cli(args) -> None:
+    if args.protocol_mode != "final":
+        raise ValueError("CAPUD runner supports protocol_mode='final' only")
+    if args.teacher != "none":
+        raise ValueError("CAPUD final runner forbids every MapGuide teacher")
+    if args.qos_enforcement != "continue":
+        raise ValueError("final CAPUD requires qos_enforcement='continue'")
+    if args.episodes <= 0:
+        raise ValueError("episodes must be positive")
+    if args.eval_interval <= 0 or args.checkpoint_interval <= 0:
+        raise ValueError("evaluation and checkpoint intervals must be positive")
+    if args.n_steps <= 0 or args.batch_size <= 0 or args.update_epochs <= 0:
+        raise ValueError("PPO rollout and update sizes must be positive")
+    if args.net_width <= 0:
+        raise ValueError("net_width must be positive")
+    if not all(
+        math.isfinite(float(value)) and float(value) > 0.0
+        for value in (args.learning_rate, args.critic_learning_rate)
+    ):
+        raise ValueError("learning rates must be positive and finite")
+    if args.total_steps != PROTOCOL.horizon_steps:
+        raise ValueError(
+            f"final CAPUD requires total_steps={PROTOCOL.horizon_steps}"
+        )
+    if not math.isclose(float(args.outage_max_s), PROTOCOL.outage_budget_s):
+        raise ValueError(
+            f"final CAPUD requires outage_max_s={PROTOCOL.outage_budget_s}"
+        )
+    if args.seed != PROTOCOL.training_seed:
+        raise ValueError(
+            f"final CAPUD requires seed={PROTOCOL.training_seed}"
+        )
+    if not math.isclose(float(args.gamma), PROTOCOL.gamma):
+        raise ValueError(f"final CAPUD requires gamma={PROTOCOL.gamma}")
+    if not math.isclose(
+        float(args.uav_h), PROTOCOL.uav_altitude_m / 100.0
+    ):
+        raise ValueError("CAPUD UAV height differs from the frozen protocol")
+    if not math.isclose(
+        float(args.outage_probability_threshold),
+        PROTOCOL.outage_probability_threshold,
+    ):
+        raise ValueError("CAPUD outage threshold differs from the frozen protocol")
+    if not (
+        math.isclose(float(args.objective_w1), 0.5)
+        and math.isclose(float(args.objective_w2), 0.5)
+    ):
+        raise ValueError("CAPUD final runner requires balanced objective weights")
+    if getattr(args, "variant", "baseline") != "baseline":
+        raise ValueError("CAPUD final runner requires variant baseline")
+    if getattr(args, "a2g_blind", False):
+        raise ValueError("CAPUD requires the communication-aware A2G state")
+
+
+def _final_map_hashes() -> dict[str, str]:
+    directory = Path(PROTOCOL.map_directory)
+    return {
+        name: hashlib.sha256((directory / name).read_bytes()).hexdigest()
+        for name in ("RadioMap_G2A.npz", "RadioMap_A2G.npz")
+    }
+
+
+def make_world(args, order, payloads) -> World:
+    return World(
+        length=PROTOCOL.world_length,
+        width=PROTOCOL.world_length,
+        uav_num=1,
+        dist_max=PROTOCOL.world_speed_max,
+        delta_t=PROTOCOL.delta_t_s,
+        t=int(args.total_steps),
+        uav_h=float(args.uav_h),
+        data_size=300,
+        data_sizes=payloads,
+        outage_max_s=float(args.outage_max_s),
+        state_outage_max_s=float(args.outage_max_s),
+        ini_loc=PROTOCOL.start_world,
+        end_loc=PROTOCOL.end_world,
+        users_name=str(ROOT / "results" / "datas" / "Users_8.txt"),
+        BS_loc=PROTOCOL.gbs_world,
+        traverse_sequence=list(order),
+        variant=args.variant,
+        a2g_blind=False,
+        objective_w1=float(args.objective_w1),
+        objective_w2=float(args.objective_w2),
+        outage_probability_threshold=float(args.outage_probability_threshold),
+        qos_enforcement=args.qos_enforcement,
+        bandwidth_mhz=PROTOCOL.bandwidth_mhz,
+        data_rate_in_mb=True,
+        protocol_mode="final",
+        fading_seed=int(args.seed),
+        allow_budget_override=False,
+    )
+
+
+def _fresh_evaluation_world(context):
+    """Build the deterministic evaluation World without advancing global RNGs."""
+    numpy_state = np.random.get_state()
+    python_state = random.getstate()
+    try:
+        return _build_world(context)
+    finally:
+        np.random.set_state(numpy_state)
+        random.setstate(python_state)
+
+
+def create_agent(args, state_dim):
+    wrapper = CAPUDPPOAgent(
+        state_dim=state_dim,
+        action_dim=2,
+        max_action=np.asarray(
+            [PROTOCOL.speed_max_mps, np.pi], dtype=np.float32
+        ),
+        net_width=int(args.net_width),
+        gamma=float(args.gamma),
+        gae_lambda=float(args.gae_lambda),
+        seed=int(args.seed),
+        device=args.device,
+        action_order="final",
+    )
+    # CAPUDPPOAgent intentionally keeps its public wrapper small.  Replace the
+    # wrapped PPO with the fully parameterized policy required by the formal CLI.
+    wrapper.policy = PPOAgent(
+        state_dim=state_dim,
+        action_dim=2,
+        max_action=np.asarray(
+            [PROTOCOL.speed_max_mps, np.pi], dtype=np.float32
+        ),
+        net_width=int(args.net_width),
+        actor_lr=float(args.learning_rate),
+        critic_lr=float(args.critic_learning_rate),
+        gamma=float(args.gamma),
+        gae_lambda=float(args.gae_lambda),
+        clip_ratio=float(args.clip_ratio),
+        entropy_coef=float(args.entropy_coef),
+        value_coef=float(args.value_coef),
+        max_grad_norm=float(args.max_grad_norm),
+        seed=int(args.seed),
+        device=args.device,
+        action_order="final",
+    )
+    return wrapper
+
+
+def train_from_buffer(agent, transitions, args):
+    values = np.asarray(
+        [row["value"] for row in transitions], dtype=np.float32
+    )
+    next_values = np.asarray(
+        [row["next_value"] for row in transitions], dtype=np.float32
+    )
+    rewards = np.asarray(
+        [row["reward"] for row in transitions], dtype=np.float32
+    )
+    dones = np.asarray(
+        [row["done"] for row in transitions], dtype=np.float32
+    )
+    returns, advantages = compute_gae(
+        rewards,
+        values,
+        next_values,
+        dones,
+        gamma=float(args.gamma),
+        gae_lambda=float(args.gae_lambda),
+    )
+    return agent.update(
+        states=np.asarray([row["state"] for row in transitions]),
+        actions=np.asarray([row["latent_action"] for row in transitions]),
+        old_log_probs=np.asarray(
+            [row["log_prob"] for row in transitions]
+        ),
+        returns=returns,
+        advantages=advantages,
+        epochs=int(args.update_epochs),
+        batch_size=int(args.batch_size),
+        demo=None,
+        bc_weight=0.0,
+        demo_fraction=0.0,
+    )
+
+
+def collect_episode(agent, world, args, transitions, writer, global_step):
+    """Run one guide-free episode and retain latent-action PPO transitions."""
+    state, step = world.reset()
+    episode_task_reward = 0.0
+    episode_auxiliary_reward = 0.0
+    episode_reward = 0.0
+    zone_steps = {"poor": 0, "fair": 0, "good": 0}
+    gate_applied_steps = 0
+    episode_length = 0
+    done = False
+
+    while not done:
+        previous_state = np.asarray(state, dtype=np.float32).copy()
+        previous_target = np.asarray(world.target_loc, dtype=float).copy()
+        previous_distance = float(world.target_dis)
+
+        (
+            latent_action,
+            executed_action,
+            log_prob,
+            value,
+            capud_metadata,
+        ) = agent.sample_action(
+            state,
+            sinr_db=float(world.current_a2g_snr),
+        )
+        with contextlib.redirect_stdout(io.StringIO()):
+            state, task_reward, done, step, _ = world.step_inside(
+                executed_action,
+                state,
+                step,
+            )
+
+        same_target = np.allclose(
+            np.asarray(world.target_loc, dtype=float),
+            previous_target,
+            rtol=0.0,
+            atol=1e-12,
+        )
+        progress_m = (
+            max(0.0, previous_distance - float(world.target_dis)) * 100.0
+            if same_target
+            else 0.0
+        )
+        auxiliary = communication_auxiliary_reward(
+            sinr_db=float(world.current_a2g_snr),
+            progress_m=float(progress_m),
+            max_speed_mps=PROTOCOL.speed_max_mps,
+            delta_t_s=PROTOCOL.delta_t_s,
+            outage_probability=float(
+                world.current_g2a_outage_probability
+            ),
+        )
+        reward = float(task_reward) + float(auxiliary["total"])
+
+        global_step += 1
+        episode_length += 1
+        episode_task_reward += float(task_reward)
+        episode_auxiliary_reward += float(auxiliary["total"])
+        episode_reward += reward
+        zone_steps[str(auxiliary["zone"])] += 1
+        gate_applied_steps += int(bool(capud_metadata["applied"]))
+
+        transitions.append(
+            {
+                "state": previous_state,
+                "latent_action": np.asarray(
+                    latent_action, dtype=np.float32
+                ).copy(),
+                "executed_action": np.asarray(
+                    executed_action, dtype=np.float32
+                ).copy(),
+                "log_prob": float(log_prob),
+                "value": float(value),
+                "next_value": (
+                    0.0 if done else float(agent.value_of(state))
+                ),
+                "reward": float(reward),
+                "task_reward": float(task_reward),
+                "auxiliary_reward": float(auxiliary["total"]),
+                "done": bool(done),
+            }
+        )
+        writer.add_scalar(
+            "rollout/latent_speed_mps",
+            float(latent_action[0]),
+            global_step,
+        )
+        writer.add_scalar(
+            "rollout/executed_speed_mps",
+            float(executed_action[0]),
+            global_step,
+        )
+        writer.add_scalar(
+            "rollout/capud_auxiliary_reward",
+            float(auxiliary["total"]),
+            global_step,
+        )
+
+        if len(transitions) >= int(args.n_steps):
+            metrics = train_from_buffer(agent, transitions, args)
+            transitions.clear()
+            writer.add_scalar(
+                "train/policy_loss", metrics["policy_loss"], global_step
+            )
+            writer.add_scalar(
+                "train/value_loss", metrics["value_loss"], global_step
+            )
+            writer.add_scalar(
+                "train/entropy", metrics["entropy"], global_step
+            )
+
+    return {
+        "episode_reward": float(episode_reward),
+        "episode_task_reward": float(episode_task_reward),
+        "episode_auxiliary_reward": float(episode_auxiliary_reward),
+        "episode_length": int(episode_length),
+        "zone_poor_steps": int(zone_steps["poor"]),
+        "zone_fair_steps": int(zone_steps["fair"]),
+        "zone_good_steps": int(zone_steps["good"]),
+        "gate_applied_steps": int(gate_applied_steps),
+        "global_step": int(global_step),
+    }
+
+
+def _public_best(eval_best):
+    return {
+        key: value
+        for key, value in eval_best.items()
+        if key not in ("visits", "reward_terms", "map_hashes")
+    }
+
+
+def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
+    capud_config = CAPUDAdaptationConfig()
+    return {
+        **vars(args),
+        "algorithm": "ppo",
+        "base_agent": "ppo",
+        "method": METHOD,
+        "method_display_name": METHOD_DISPLAY_NAME,
+        "capud_inspired": True,
+        "capud_adaptation": {
+            **CAPUDPPOAgent.adaptation_metadata(),
+            "config": asdict(capud_config),
+        },
+        "teacher": "none",
+        "guide_prob": 0.0,
+        "guide_min_prob": 0.0,
+        "guided_warmup_episodes": 0,
+        "bc_weight": 0.0,
+        "bc_min_weight": 0.0,
+        "demo_fraction": 0.0,
+        "a2g_blind": False,
+        "state_dim": int(state_dim),
+        "state_schema": STATE_SCHEMA,
+        "variant": "baseline",
+        "qos_constraint": "max_contiguous_outage",
+        "objective_w1": 0.5,
+        "objective_w2": 0.5,
+        "order": [int(node) for node in order],
+        "payloads_mb": payloads.tolist(),
+        "sequence_method": sequence_meta["method"],
+        "sequence_meta": sequence_meta,
+        "map_hashes": _final_map_hashes(),
+        "preflight_success": bool(preflight["success"]),
+        "preflight_allowed_failure": bool(
+            args.allow_preflight_failure and not preflight["success"]
+        ),
+        "allow_preflight_failure": bool(args.allow_preflight_failure),
+        "model_selection": (
+            "eval_best: feasible first, then minimum weighted T + tau"
+        ),
+        "evaluation_control": (
+            "deterministic policy mean (no sampling, no guidance)"
+        ),
+        "training_objective": (
+            "clipped PPO surrogate with GAE; PPO ratios use latent "
+            "[speed, heading] actions"
+        ),
+        "execution_transformation": (
+            "CAPUD communication-aware bounded perturbation outside PPO ratios"
+        ),
+        "reward_schema": (
+            "World task reward plus CAPUD communication-zone, progress, "
+            "and outage-probability auxiliary terms"
+        ),
+        "demonstration": "none",
+        "guide_schedule": "none",
+        "bc_schedule": "none",
+        "demo_sampling_fraction": 0.0,
+        "protocol_mode": "final",
+        "protocol_version": PROTOCOL.version,
+        "protocol": PROTOCOL.as_dict(),
+        "delta_t_s": PROTOCOL.delta_t_s,
+        "dist_max": PROTOCOL.world_speed_max,
+        "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
+        "training_episodes": int(args.episodes),
+    }
+
+
+@dataclass(frozen=True)
+class RunnerDependencies:
+    world_factory: Callable = make_world
+    preflight_runner: Callable = run_preflight
+    eval_context_loader: Callable = load_run_context
+    eval_world_factory: Callable = _fresh_evaluation_world
+    rollout_fn: Callable = rollout
+    agent_factory: Callable = create_agent
+    writer_factory: Callable = SummaryWriter
+    selection_fn: Callable = selection_key
+
+
+def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
+    dependencies = RunnerDependencies() if dependencies is None else dependencies
+    _validate_required_cli(args)
+
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+    if hasattr(torch, "mps") and torch.mps.is_available():
+        torch.mps.manual_seed(args.seed)
+
+    payloads = PROTOCOL.payloads(args.data_level)
+    order, sequence_meta = build_order(args)
+    output_paths = build_output_paths(
+        args.output_root,
+        args.data_level,
+        "ppo",
+        variant="baseline",
+    )
+    run_dir = Path(output_paths["root"])
+    model_dir = run_dir / "models"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    preflight_dir = run_dir / "preflight"
+    preflight_dir.mkdir(parents=True, exist_ok=True)
+
+    world = dependencies.world_factory(args, order, payloads)
+    preflight = dependencies.preflight_runner(
+        args.data_level,
+        preflight_dir,
+        order=order,
+        outage_max_s=args.outage_max_s,
+        total_steps=args.total_steps,
+        a2g_blind=False,
+        outage_probability_threshold=args.outage_probability_threshold,
+        qos_enforcement=args.qos_enforcement,
+        delta_t=PROTOCOL.delta_t_s,
+        bandwidth_mhz=PROTOCOL.bandwidth_mhz,
+        protocol_mode="final",
+        allow_budget_override=False,
+    )
+    if preflight.get("map_hashes") != _final_map_hashes():
+        raise ValueError("preflight radio-map hashes differ from the frozen maps")
+
+    config = _run_config(
+        args,
+        payloads,
+        order,
+        sequence_meta,
+        int(world.state_dim),
+        preflight,
+    )
+    (run_dir / "run_config.json").write_text(
+        json.dumps(config, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    if not preflight["success"] and not args.allow_preflight_failure:
+        raise RuntimeError(
+            "Full-mission preflight failed; CAPUD training was not started"
+        )
+    if args.preflight_only:
+        return run_dir
+
+    writer = dependencies.writer_factory(output_paths["logs"])
+    try:
+        eval_context = dependencies.eval_context_loader(run_dir)
+        agent = dependencies.agent_factory(args, int(world.state_dim))
+        eval_history = []
+        eval_best = None
+        transitions = []
+        rewards = []
+        task_rewards = []
+        auxiliary_rewards = []
+        lengths = []
+        guided = []
+        global_steps = []
+        zone_poor_steps = []
+        zone_fair_steps = []
+        zone_good_steps = []
+        gate_applied_steps = []
+        global_step = 0
+
+        def save_actor(label):
+            agent.save_actor(
+                model_dir / f"ppo_ppo_actor{label}.pth"
+            )
+
+        def evaluate(episode):
+            nonlocal eval_best
+            eval_world = dependencies.eval_world_factory(eval_context)
+            report, trace = dependencies.rollout_fn(
+                eval_context,
+                eval_world,
+                agent.deterministic_action,
+            )
+            item = {"episode": int(episode), **report}
+            eval_history.append(item)
+            if eval_best is None or dependencies.selection_fn(
+                report,
+                args.objective_w1,
+                args.objective_w2,
+            ) < dependencies.selection_fn(
+                eval_best,
+                args.objective_w1,
+                args.objective_w2,
+            ):
+                eval_best = item
+                save_actor("eval_best")
+                best_dir = run_dir / "eval" / "eval_best"
+                best_dir.mkdir(parents=True, exist_ok=True)
+                (best_dir / "metrics.json").write_text(
+                    json.dumps(report, indent=2, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                if trace is not None:
+                    np.savez(best_dir / "trajectory.npz", **trace)
+            (run_dir / "eval_history.json").write_text(
+                json.dumps(
+                    {
+                        "eval_best": _public_best(eval_best),
+                        "history": eval_history,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            writer.add_scalar(
+                "eval/success", float(report["success"]), episode
+            )
+            writer.add_scalar(
+                "eval/objective_s",
+                float(report["task_time_s"])
+                + float(report["transmission_delay_s"]),
+                episode,
+            )
+            writer.add_scalar(
+                "eval/max_contiguous_outage_s",
+                float(report["outage_time_s"]),
+                episode,
+            )
+
+        for episode in range(1, int(args.episodes) + 1):
+            stats = collect_episode(
+                agent,
+                world,
+                args,
+                transitions,
+                writer,
+                global_step,
+            )
+            global_step = int(stats["global_step"])
+            rewards.append(stats["episode_reward"])
+            task_rewards.append(stats["episode_task_reward"])
+            auxiliary_rewards.append(stats["episode_auxiliary_reward"])
+            lengths.append(stats["episode_length"])
+            guided.append(False)
+            global_steps.append(global_step)
+            zone_poor_steps.append(stats["zone_poor_steps"])
+            zone_fair_steps.append(stats["zone_fair_steps"])
+            zone_good_steps.append(stats["zone_good_steps"])
+            gate_applied_steps.append(stats["gate_applied_steps"])
+
+            writer.add_scalar(
+                "episode/reward", stats["episode_reward"], episode
+            )
+            writer.add_scalar(
+                "episode/task_reward", stats["episode_task_reward"], episode
+            )
+            writer.add_scalar(
+                "episode/auxiliary_reward",
+                stats["episode_auxiliary_reward"],
+                episode,
+            )
+            writer.add_scalar(
+                "episode/steps", stats["episode_length"], episode
+            )
+
+            if episode % int(args.checkpoint_interval) == 0:
+                save_actor(episode)
+            if episode % int(args.eval_interval) == 0 or episode == args.episodes:
+                evaluate(episode)
+
+        if len(transitions) >= 2:
+            train_from_buffer(agent, transitions, args)
+        save_actor(args.episodes)
+        history = {
+            "episode_rewards": np.asarray(rewards, dtype=float),
+            "episode_task_rewards": np.asarray(task_rewards, dtype=float),
+            "episode_auxiliary_rewards": np.asarray(
+                auxiliary_rewards, dtype=float
+            ),
+            "episode_lengths": np.asarray(lengths, dtype=int),
+            "episode_guided": np.asarray(guided, dtype=bool),
+            "global_steps": np.asarray(global_steps, dtype=int),
+            "capud_zone_poor_steps": np.asarray(
+                zone_poor_steps, dtype=int
+            ),
+            "capud_zone_fair_steps": np.asarray(
+                zone_fair_steps, dtype=int
+            ),
+            "capud_zone_good_steps": np.asarray(
+                zone_good_steps, dtype=int
+            ),
+            "capud_gate_applied_steps": np.asarray(
+                gate_applied_steps, dtype=int
+            ),
+        }
+        np.savez(run_dir / "training_history.npz", **history)
+        np.savez(
+            run_dir / "UAV_TD3_improved.npz",
+            ep_rewards=history["episode_rewards"],
+            ep_guided=history["episode_guided"],
+            episode_lengths=history["episode_lengths"],
+            global_steps=history["global_steps"],
+        )
+        return run_dir
+    finally:
+        writer.close()
+
+
+def main() -> None:
+    args = create_parser().parse_args()
+    run_dir = run_training(args)
+    print(run_dir)
+
+
+if __name__ == "__main__":
+    main()

@@ -9,16 +9,18 @@ import run_final_mac_queue as queue
 from simulation_protocol import PROTOCOL
 
 
-def test_mac_queue_has_exactly_fifteen_training_jobs():
+def test_mac_queue_has_exactly_nine_final_e5_jobs():
     jobs = queue.build_jobs("python3")
-    assert len(jobs) == 15
-    assert Counter(job.group for job in jobs) == {"E5": 9, "E4B": 6}
+    assert len(jobs) == 9
+    assert Counter(job.group for job in jobs) == {"E5": 9}
     assert Counter(job.level for job in jobs) == {
-        "low": 5,
-        "medium": 5,
-        "high": 5,
+        "low": 3,
+        "medium": 3,
+        "high": 3,
     }
     for job in jobs:
+        if job.order is None:
+            continue
         command = list(job.command)
         assert command[command.index("--total_steps") + 1] == str(
             PROTOCOL.horizon_steps
@@ -28,29 +30,25 @@ def test_mac_queue_has_exactly_fifteen_training_jobs():
         )
 
 
-def test_mac_queue_contains_only_planned_original_baselines():
+def test_mac_queue_contains_only_final_e5_mac_owned_pipelines():
     ids = {job.job_id for job in queue.build_jobs("python3")}
     assert any("communication_tsp" in job_id for job_id in ids)
     assert any("eega" in job_id for job_id in ids)
-    assert any("weighted_tsp" in job_id for job_id in ids)
-    assert not any("wu_" in job_id.lower() for job_id in ids)
+    assert any("wu_astar_pso" in job_id for job_id in ids)
+    assert not any("weighted_tsp" in job_id for job_id in ids)
     assert not any("capud" in job_id.lower() for job_id in ids)
 
 
-def test_weight_scan_uses_exact_weights_and_same_priga_order():
+def test_wu_jobs_delegate_order_search_to_wu_runner():
     jobs = {
-        job.job_id: job
+        job.level: job
         for job in queue.build_jobs("python3")
-        if job.group == "E4B"
+        if job.order is None
     }
-    for level in ("low", "medium", "high"):
-        heavy_time = jobs[f"E4B/w80-20/{level}"]
-        heavy_delay = jobs[f"E4B/w20-80/{level}"]
-        assert heavy_time.order == heavy_delay.order
-        assert heavy_time.command[heavy_time.command.index("--objective_w1") + 1] == "0.8"
-        assert heavy_time.command[heavy_time.command.index("--objective_w2") + 1] == "0.2"
-        assert heavy_delay.command[heavy_delay.command.index("--objective_w1") + 1] == "0.2"
-        assert heavy_delay.command[heavy_delay.command.index("--objective_w2") + 1] == "0.8"
+    assert set(jobs) == {"low", "medium", "high"}
+    for level, job in jobs.items():
+        assert job.job_id == f"E5/wu_astar_pso/{level}"
+        assert job.command[1].endswith("run_wu_astar_pso.py")
 
 
 def _write_completed_run(job, root):
@@ -128,19 +126,46 @@ def test_complete_requires_exact_final_config(tmp_path):
     assert not queue.complete(run)
 
 
-def test_complete_rejects_wrong_order_and_weight(tmp_path):
-    job = next(item for item in queue.build_jobs("python3") if item.group == "E4B")
-    run, config = _write_completed_run(job, tmp_path / "run")
-
-    config["order"] = list(reversed(config["order"]))
+def test_wu_completion_requires_protocol_metrics_and_eval_history(tmp_path):
+    job = next(item for item in queue.build_jobs("python3") if item.order is None)
+    run = replace(job, actual_run_dir=tmp_path / "run")
+    run.actual_run_dir.mkdir(parents=True)
+    config = {
+        "protocol_mode": "final",
+        "protocol_version": PROTOCOL.version,
+        "protocol": PROTOCOL.as_dict(),
+        "algorithm": "wu_astar_pso",
+        "data_level": job.level,
+        "order": [1, 2, 3, 4, 5, 6, 7, 8],
+        "payloads_mb": PROTOCOL.payloads(job.level).tolist(),
+        "episodes": 0,
+        "training_episodes": 0,
+        "total_steps": PROTOCOL.horizon_steps,
+        "seed": PROTOCOL.training_seed,
+        "variant": "baseline",
+        "qos_enforcement": "continue",
+        "qos_constraint": "max_contiguous_outage",
+        "map_hashes": queue._map_hashes(),
+        "dist_max": PROTOCOL.world_speed_max,
+        "delta_t_s": PROTOCOL.delta_t_s,
+    }
     (run.actual_run_dir / "run_config.json").write_text(
         json.dumps(config), encoding="utf-8"
     )
-    assert not queue.complete(run)
+    (run.actual_run_dir / "eval_history.json").write_text(
+        json.dumps(
+            {
+                "eval_best": {"mission_complete": False},
+                "history": [{"episode": 0, "mission_complete": False}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (run.actual_run_dir / "metrics.json").write_text("{}", encoding="utf-8")
+    np.savez(run.actual_run_dir / "training_history.npz", deterministic=True)
+    assert queue.complete(run)
 
-    config["order"] = list(job.order)
-    config["objective_w1"] = 0.5
-    config["objective_w2"] = 0.5
+    config["order"] = [1, 1, 2, 3, 4, 5, 6, 7]
     (run.actual_run_dir / "run_config.json").write_text(
         json.dumps(config), encoding="utf-8"
     )

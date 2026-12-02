@@ -204,13 +204,13 @@ def _e1_d3qn_job(
     )
 
 
-def _e1_ppo_job(
+def _e1_capud_job(
     python: str, base: Path, level: str, order: tuple[int, ...], device: str
 ) -> Job:
-    output_root = base / "E1" / "ppo"
+    output_root = base / "E1" / "capud_ppo"
     command = [
         python,
-        str(ROOT / "Train_PPO.py"),
+        str(ROOT / "Train_CAPUD.py"),
         "--protocol_mode",
         "final",
         "--data_level",
@@ -237,22 +237,14 @@ def _e1_ppo_job(
         "baseline",
         "--teacher",
         "none",
-        "--pretrain_demo_episodes",
-        "0",
-        "--pretrain_updates",
-        "0",
-        "--guide_prob",
-        "0",
-        "--guide_min_prob",
-        "0",
         "--device",
         device,
     ]
     return Job(
-        f"E1/ppo/{level}",
+        f"E1/capud_ppo/{level}",
         "E1",
         level,
-        "ppo",
+        "capud_ppo",
         order,
         output_root,
         output_root / "baseline" / level / "ppo",
@@ -369,7 +361,7 @@ def build_jobs(
                     _e1_d3qn_job(
                         python, base, level, tuple(priga[level]["order"]), device
                     ),
-                    _e1_ppo_job(
+                    _e1_capud_job(
                         python, base, level, tuple(priga[level]["order"]), device
                     ),
                 ]
@@ -472,7 +464,7 @@ def validate_completed_job(job: Job, config: dict, eval_payload: dict, history) 
     expected_algorithm = {
         "ca_td3": "td3_bc",
         "d3qn": "d3qn",
-        "ppo": "ppo",
+        "capud_ppo": "ppo",
         "deterministic_mco": "mco_deterministic",
     }[job.trainer]
     if config.get("algorithm") != expected_algorithm:
@@ -556,12 +548,13 @@ def validate_completed_job(job: Job, config: dict, eval_payload: dict, history) 
             and int(config.get("pretrain_demo_episodes", -1)) == 40
             and int(config.get("pretrain_updates", -1)) == 20000
         )
-    if job.trainer == "ppo":
+    if job.trainer == "capud_ppo":
         return (
             bool(config.get("a2g_blind", False)) is False
+            and config.get("method") == "capud_ppo"
+            and config.get("capud_inspired") is True
+            and isinstance(config.get("capud_adaptation"), dict)
             and config.get("teacher") == "none"
-            and int(config.get("pretrain_demo_episodes", -1)) == 0
-            and int(config.get("pretrain_updates", -1)) == 0
             and _float_close(config.get("guide_prob"), 0.0)
             and _float_close(config.get("guide_min_prob"), 0.0)
         )

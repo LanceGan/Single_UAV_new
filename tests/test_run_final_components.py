@@ -43,7 +43,7 @@ def test_component_runner_covers_expected_30_jobs(monkeypatch, tmp_path):
     assert Counter(job.trainer for job in jobs if job.group == "E1") == {
         "ca_td3": 3,
         "d3qn": 3,
-        "ppo": 3,
+        "capud_ppo": 3,
     }
     assert Counter(
         job.trainer for job in jobs if job.group == "E1_MCO"
@@ -52,19 +52,17 @@ def test_component_runner_covers_expected_30_jobs(monkeypatch, tmp_path):
     }
 
 
-def test_e1_ppo_is_a_clean_baseline(monkeypatch, tmp_path):
+def test_e1_capud_is_a_clean_final_baseline(monkeypatch, tmp_path):
     job = next(
         item
         for item in _jobs(monkeypatch, tmp_path)
-        if item.job_id == "E1/ppo/low"
+        if item.job_id == "E1/capud_ppo/low"
     )
     command = list(job.command)
 
     assert command[command.index("--teacher") + 1] == "none"
-    assert command[command.index("--pretrain_demo_episodes") + 1] == "0"
-    assert command[command.index("--pretrain_updates") + 1] == "0"
-    assert command[command.index("--guide_prob") + 1] == "0"
-    assert command[command.index("--guide_min_prob") + 1] == "0"
+    assert command[command.index("--variant") + 1] == "baseline"
+    assert job.actual_run_dir.name == "ppo"
 
 
 def test_e3_contains_visible_and_blind_runs(monkeypatch, tmp_path):

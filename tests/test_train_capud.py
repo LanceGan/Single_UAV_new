@@ -1,0 +1,336 @@
+import json
+import math
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+import Train_CAPUD
+from Train_CAPUD import (
+    FINAL_PRIGA_ORDER,
+    FINAL_PRIGA_ORDERS,
+    METHOD,
+    METHOD_DISPLAY_NAME,
+    RunnerDependencies,
+    build_order,
+    collect_episode,
+    create_agent,
+    create_parser,
+    run_training,
+    train_from_buffer,
+)
+from evaluate_policy import load_actor
+from simulation_protocol import PROTOCOL
+
+
+class FakeWriter:
+    def __init__(self, *args, **kwargs):
+        self.scalars = []
+
+    def add_scalar(self, name, value, step):
+        self.scalars.append((name, float(value), int(step)))
+
+    def close(self):
+        pass
+
+
+class OneStepWorld:
+    state_dim = 8
+
+    def __init__(self):
+        self.received_actions = []
+        self.reset()
+
+    def reset(self):
+        self.target_loc = np.asarray([8.0, 4.0], dtype=float)
+        self.target_dis = 7.0
+        self.current_a2g_snr = 12.0
+        self.current_g2a_outage_probability = 0.0
+        self.max_contiguous_outage_s = 0.0
+        return np.zeros(8, dtype=np.float32), 0
+
+    def step_inside(self, action, state, step):
+        self.received_actions.append(np.asarray(action, dtype=float).copy())
+        self.target_dis = 6.0
+        self.current_a2g_snr = 12.0
+        self.current_g2a_outage_probability = 0.0
+        return (
+            np.zeros(8, dtype=np.float32),
+            0.01,
+            True,
+            int(step) + 1,
+            True,
+        )
+
+
+class FixedActionAgent:
+    def __init__(self):
+        self.latent = np.asarray([12.0, 0.25], dtype=np.float32)
+        self.executed = np.asarray([4.0, 0.75], dtype=np.float32)
+        self.updated_actions = None
+
+    def sample_action(self, state, *, sinr_db=None):
+        return (
+            self.latent.copy(),
+            self.executed.copy(),
+            -0.7,
+            1.3,
+            {
+                "zone": "good",
+                "applied": True,
+                "latent_action": self.latent.tolist(),
+                "executed_action": self.executed.tolist(),
+            },
+        )
+
+    def value_of(self, state):
+        return 2.0
+
+    def update(self, **kwargs):
+        self.updated_actions = np.asarray(kwargs["actions"])
+        return {
+            "policy_loss": 0.1,
+            "value_loss": 0.2,
+            "entropy": 0.3,
+        }
+
+
+def _minimal_args():
+    return create_parser().parse_args(
+        [
+            "--data_level",
+            "low",
+            "--episodes",
+            "2",
+            "--eval_interval",
+            "1",
+            "--checkpoint_interval",
+            "1",
+            "--n_steps",
+            "2",
+            "--batch_size",
+            "2",
+            "--update_epochs",
+            "1",
+            "--net_width",
+            "8",
+            "--device",
+            "cpu",
+        ]
+    )
+
+
+def test_parser_defaults_freeze_final_capud_protocol():
+    args = create_parser().parse_args([])
+
+    assert args.protocol_mode == "final"
+    assert args.episodes == 3000
+    assert args.total_steps == 10000
+    assert args.outage_max_s == 5.0
+    assert args.qos_enforcement == "continue"
+    assert args.seed == 1
+    assert args.eval_interval == 25
+    assert args.gamma == 0.999
+    assert args.teacher == "none"
+    assert args.order is None
+    assert args.variant == "baseline"
+
+
+def test_runner_rejects_mapguide_and_nonfinal_protocol():
+    args = _minimal_args()
+    args.teacher = "mapguide"
+    with pytest.raises(ValueError, match="forbids"):
+        Train_CAPUD._validate_required_cli(args)
+
+    args = _minimal_args()
+    args.protocol_mode = "legacy"
+    with pytest.raises(ValueError, match="protocol_mode='final'"):
+        Train_CAPUD._validate_required_cli(args)
+
+
+def test_fixed_order_must_stay_priga():
+    args = _minimal_args()
+    order, metadata = build_order(args)
+    assert tuple(order) == FINAL_PRIGA_ORDER
+    assert metadata["method"] == "PRIGA"
+
+    args.data_level = "medium"
+    order, metadata = build_order(args)
+    assert tuple(order) == FINAL_PRIGA_ORDERS["medium"]
+    assert metadata["level"] == "medium"
+
+    args.data_level = "low"
+    args.order = "1,2,3,4,5,6,7,8"
+    with pytest.raises(ValueError, match="requires the frozen low PRIGA order"):
+        build_order(args)
+
+
+def test_transition_executes_perturbed_action_but_updates_on_latent():
+    agent = FixedActionAgent()
+    world = OneStepWorld()
+    args = SimpleNamespace(
+        n_steps=999,
+        gamma=PROTOCOL.gamma,
+        gae_lambda=0.95,
+        update_epochs=1,
+        batch_size=8,
+    )
+    transitions = []
+
+    stats = collect_episode(
+        agent,
+        world,
+        args,
+        transitions,
+        FakeWriter(),
+        0,
+    )
+    np.testing.assert_allclose(world.received_actions[0], agent.executed)
+    np.testing.assert_allclose(transitions[0]["latent_action"], agent.latent)
+    np.testing.assert_allclose(
+        transitions[0]["executed_action"], agent.executed
+    )
+    assert transitions[0]["log_prob"] == pytest.approx(-0.7)
+    assert stats["episode_length"] == 1
+
+    train_from_buffer(agent, transitions, args)
+    np.testing.assert_allclose(agent.updated_actions[0], agent.latent)
+
+
+def test_fresh_eval_world_preserves_global_rng_state(monkeypatch):
+    calls = []
+
+    def fake_build_world(context):
+        calls.append(context)
+        np.random.random()
+        return object()
+
+    monkeypatch.setattr(Train_CAPUD, "_build_world", fake_build_world)
+    np.random.seed(17)
+    expected = np.random.random()
+    np.random.seed(17)
+
+    first = Train_CAPUD._fresh_evaluation_world("context")
+    second = Train_CAPUD._fresh_evaluation_world("context")
+    actual = np.random.random()
+
+    assert first is not second
+    assert calls == ["context", "context"]
+    assert actual == pytest.approx(expected)
+
+
+def test_real_agent_checkpoint_loads_through_public_evaluator(tmp_path):
+    args = _minimal_args()
+    agent = create_agent(args, state_dim=8)
+    checkpoint = tmp_path / "ppo_ppo_actoreval_best.pth"
+    agent.save_actor(checkpoint)
+
+    actor = load_actor(
+        checkpoint,
+        state_dim=8,
+        net_width=args.net_width,
+        algorithm="ppo",
+        max_action_value=PROTOCOL.speed_max_mps,
+        final_action_order=True,
+    )
+    action = actor(
+        __import__("torch").zeros(1, 8, dtype=__import__("torch").float32)
+    )[0].detach().numpy()
+    assert 0.0 <= action[0] <= PROTOCOL.speed_max_mps
+    assert -math.pi <= action[1] <= math.pi
+
+
+def test_tiny_end_to_end_run_writes_complete_provenance_and_outputs(tmp_path):
+    args = _minimal_args()
+    args.output_root = str(tmp_path / "E1" / METHOD)
+    agent_ref = []
+    eval_worlds = []
+    rollout_agents = []
+
+    def world_factory(args, order, payloads):
+        return OneStepWorld()
+
+    def preflight_runner(*args, **kwargs):
+        return {
+            "success": True,
+            "map_hashes": Train_CAPUD._final_map_hashes(),
+        }
+
+    def agent_factory(args, state_dim):
+        agent = create_agent(args, state_dim)
+        agent_ref.append(agent)
+        return agent
+
+    def eval_world_factory(context):
+        world = object()
+        eval_worlds.append(world)
+        return world
+
+    def rollout_fn(context, world, act):
+        rollout_agents.append(act.__self__)
+        report = {
+            "success": True,
+            "mission_complete": True,
+            "qos_feasible": True,
+            "task_time_s": 100.0,
+            "transmission_delay_s": 20.0,
+            "outage_time_s": 1.0,
+            "visited_inspection_points": 8,
+            "uploaded_mb": float(PROTOCOL.payloads("low").sum()),
+        }
+        trace = {
+            "positions": np.zeros((2, 2), dtype=float),
+            "time_s": np.asarray([0.0, 0.1]),
+        }
+        return report, trace
+
+    dependencies = RunnerDependencies(
+        world_factory=world_factory,
+        preflight_runner=preflight_runner,
+        agent_factory=agent_factory,
+        eval_world_factory=eval_world_factory,
+        rollout_fn=rollout_fn,
+        writer_factory=FakeWriter,
+    )
+    run_dir = run_training(args, dependencies)
+
+    config = json.loads((run_dir / "run_config.json").read_text())
+    history = np.load(run_dir / "training_history.npz")
+    eval_payload = json.loads((run_dir / "eval_history.json").read_text())
+
+    assert config["algorithm"] == "ppo"
+    assert config["base_agent"] == "ppo"
+    assert config["method"] == METHOD
+    assert config["method_display_name"] == METHOD_DISPLAY_NAME
+    assert config["capud_inspired"] is True
+    assert config["variant"] == "baseline"
+    assert config["teacher"] == "none"
+    assert config["guide_prob"] == 0.0
+    assert config["guide_min_prob"] == 0.0
+    assert config["protocol_mode"] == "final"
+    assert config["protocol_version"] == PROTOCOL.version
+    assert config["order"] == list(FINAL_PRIGA_ORDER)
+    assert config["preflight_success"] is True
+    assert config["preflight_allowed_failure"] is False
+    assert history["episode_rewards"].shape == (2,)
+    assert history["episode_guided"].shape == (2,)
+    assert not history["episode_guided"].any()
+    assert "capud_gate_applied_steps" in history.files
+    assert eval_payload["eval_best"]["success"] is True
+
+    assert len(eval_worlds) == 2
+    assert eval_worlds[0] is not eval_worlds[1]
+    assert rollout_agents == [agent_ref[0], agent_ref[0]]
+
+    checkpoint = run_dir / "models" / "ppo_ppo_actoreval_best.pth"
+    assert checkpoint.is_file()
+    assert (run_dir / "UAV_TD3_improved.npz").is_file()
+    assert (run_dir / "preflight").is_dir()
+    load_actor(
+        checkpoint,
+        state_dim=8,
+        net_width=args.net_width,
+        algorithm="ppo",
+        max_action_value=PROTOCOL.speed_max_mps,
+        final_action_order=True,
+    )

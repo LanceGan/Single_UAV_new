@@ -1,4 +1,4 @@
-"""Run Mac-owned final-v6 training jobs with a continuous worker pool."""
+"""Run Mac-owned final-v6 E5 jobs with a continuous worker pool."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ class Job:
     job_id: str
     group: str
     level: str
-    order: tuple[int, ...]
+    order: tuple[int, ...] | None
     output_root: Path
     actual_run_dir: Path
     command: tuple[str, ...]
@@ -118,7 +118,6 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
     e5_groups = (
         ("communication_tsp_ca_td3", "td3_bc"),
         ("eega_td3", "td3"),
-        ("weighted_tsp_td3", "td3"),
     )
     for group, algorithm in e5_groups:
         for level in LEVELS:
@@ -143,32 +142,26 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
             )
 
     for level in LEVELS:
-        for label, w1, w2 in (
-            ("w80-20", 0.8, 0.2),
-            ("w20-80", 0.2, 0.8),
-        ):
-            output_root = OUTPUT_ROOT / "E4B" / label
-            command = _common(
-                python, level, orders["drm_ho"][level]["order"], output_root
+        output_root = OUTPUT_ROOT / "wu_astar_pso"
+        command = (
+            python,
+            str(ROOT / "run_wu_astar_pso.py"),
+            "--level",
+            level,
+            "--output_root",
+            str(output_root),
+        )
+        jobs.append(
+            Job(
+                job_id=f"E5/wu_astar_pso/{level}",
+                group="E5",
+                level=level,
+                order=None,
+                output_root=output_root,
+                actual_run_dir=output_root / level,
+                command=command,
             )
-            command += _ca_flags()
-            command += [
-                "--objective_w1",
-                str(w1),
-                "--objective_w2",
-                str(w2),
-            ]
-            jobs.append(
-                Job(
-                    job_id=f"E4B/{label}/{level}",
-                    group="E4B",
-                    level=level,
-                    order=tuple(orders["drm_ho"][level]["order"]),
-                    output_root=output_root,
-                    actual_run_dir=_actual_run_dir(output_root, level, "td3_bc"),
-                    command=tuple(command),
-                )
-            )
+        )
     return jobs
 
 
@@ -212,6 +205,32 @@ def complete(job: Job) -> bool:
         history = np.load(run / "training_history.npz", allow_pickle=False)
     except (OSError, ValueError, json.JSONDecodeError):
         return False
+
+    if job.order is None:
+        protocol = config.get("protocol") or {}
+        return bool(
+            config.get("protocol_mode") == "final"
+            and config.get("protocol_version") == PROTOCOL.version
+            and protocol.get("version") == PROTOCOL.version
+            and config.get("algorithm") == "wu_astar_pso"
+            and config.get("data_level") == job.level
+            and sorted(config.get("order", [])) == list(range(1, 9))
+            and config.get("payloads_mb")
+            == PROTOCOL.payloads(job.level).tolist()
+            and int(config.get("episodes", -1)) == 0
+            and int(config.get("training_episodes", -1)) == 0
+            and int(config.get("total_steps", -1)) == PROTOCOL.horizon_steps
+            and int(config.get("seed", -1)) == PROTOCOL.training_seed
+            and config.get("variant", "baseline") == "baseline"
+            and config.get("qos_enforcement") == "continue"
+            and config.get("qos_constraint") == "max_contiguous_outage"
+            and config.get("map_hashes") == _map_hashes()
+            and _float_close(config.get("dist_max"), PROTOCOL.world_speed_max)
+            and _float_close(config.get("delta_t_s"), PROTOCOL.delta_t_s)
+            and (run / "metrics.json").is_file()
+            and eval_payload.get("eval_best")
+            and eval_payload.get("history")
+        )
 
     algorithm = _command_value(job.command, "--algorithm")
     expected_episodes = int(_command_value(job.command, "--episodes"))
@@ -325,14 +344,14 @@ def execute(job: Job) -> dict[str, object]:
         "actual_run_dir": str(job.actual_run_dir),
         "returncode": int(result.returncode),
         "elapsed_s": float(time.time() - started),
-        "completed": bool(result.returncode == 0 and complete(job)),
+        "completed": complete(job),
         "log": str(log_path),
     }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workers", type=int, default=15)
+    parser.add_argument("--workers", type=int, default=9)
     parser.add_argument("--plan_only", action="store_true")
     parser.add_argument("--job", action="append", help="run only matching job IDs")
     parser.add_argument(

@@ -9,20 +9,30 @@ import final_sequences
 from simulation_protocol import PROTOCOL
 
 
-def test_final_e5_has_eight_pipelines_and_no_transformer_baseline():
+def test_final_e5_has_final_eight_pipelines():
     assert len(matrix.PIPELINES) == 8
     ids = {pipeline.pipeline_id for pipeline in matrix.PIPELINES}
-    assert "mco_astar_eeap_pso" in ids
-    assert "drl_sa" in ids
+    assert ids == {
+        "drm_ho",
+        "distance_tsp_ca_td3",
+        "communication_tsp_ca_td3",
+        "mco_astar_eeap_pso",
+        "eega_td3",
+        "capud_priga_ppo",
+        "sa_d3qn",
+        "wu_astar_pso",
+    }
     assert not any("transformer" in value.lower() for value in ids)
+    assert "weighted_tsp_td3" not in ids
+    assert "drl_sa" not in ids
 
 
 def test_default_e5_selection_excludes_shared_training_and_can_include_them():
     default = {pipeline.pipeline_id for pipeline in matrix.select_pipelines()}
-    shared = {"drm_ho", "distance_tsp_ca_td3"}
+    shared = {"drm_ho", "distance_tsp_ca_td3", "capud_priga_ppo"}
 
     assert default.isdisjoint(shared)
-    assert len(default) == 6
+    assert len(default) == 5
     assert {
         pipeline.pipeline_id
         for pipeline in matrix.select_pipelines(include_shared=True)
@@ -35,12 +45,19 @@ def test_shared_e5_run_dirs_resolve_to_component_outputs(tmp_path):
         item for item in matrix.PIPELINES
         if item.pipeline_id == "distance_tsp_ca_td3"
     )
+    capud = next(
+        item for item in matrix.PIPELINES
+        if item.pipeline_id == "capud_priga_ppo"
+    )
 
     assert matrix.run_dir(tmp_path, drm, "low", tmp_path / "components") == (
         tmp_path / "components/E1/ca_td3/baseline/low/td3_bc"
     )
     assert matrix.run_dir(tmp_path, distance, "low", tmp_path / "components") == (
         tmp_path / "components/E3/distance_tsp_visible/baseline/low/td3_bc"
+    )
+    assert matrix.run_dir(tmp_path, capud, "low", tmp_path / "components") == (
+        tmp_path / "components/E1/capud_ppo/baseline/low/ppo"
     )
 
     orders = {
@@ -68,6 +85,8 @@ def test_default_e5_queue_excludes_shared_component_jobs():
     assert selected.isdisjoint(matrix.SHARED_PIPELINE_IDS)
     assert "communication_tsp_ca_td3" in selected
     assert "mco_astar_eeap_pso" in selected
+    assert "wu_astar_pso" in selected
+    assert "capud_priga_ppo" not in selected
 
 
 def test_explicit_e5_selection_can_include_shared_components():
@@ -76,6 +95,24 @@ def test_explicit_e5_selection_can_include_shared_components():
         for pipeline in matrix.select_pipelines(("drm_ho",))
     }
     assert selected == {"drm_ho"}
+
+
+def test_wu_e5_pipeline_leaves_order_and_search_to_wu_runner(tmp_path):
+    pipeline = next(
+        item for item in matrix.PIPELINES
+        if item.pipeline_id == "wu_astar_pso"
+    )
+    command = matrix.build_command(
+        pipeline=pipeline,
+        level="low",
+        order=None,
+        output=matrix.run_dir(tmp_path, pipeline, "low"),
+        base=tmp_path / pipeline.pipeline_id,
+        python="python3",
+    )
+    assert command[1].endswith("run_wu_astar_pso.py")
+    assert "--level" in command
+    assert str(tmp_path / pipeline.pipeline_id) in command
 
 
 def test_mco_final_grid_edge_is_exactly_one_world_move():
@@ -214,6 +251,66 @@ def test_e5_complete_rejects_wrong_step_distance(tmp_path):
 
     assert matrix._is_complete(run, pipeline, "low", order)
     config["dist_max"] = 0.002
+    (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
+    assert not matrix._is_complete(run, pipeline, "low", order)
+
+
+def test_capud_e5_completion_requires_capud_provenance(tmp_path):
+    pipeline = next(
+        item for item in matrix.PIPELINES
+        if item.pipeline_id == "capud_priga_ppo"
+    )
+    order = [1, 2, 3, 4, 5, 6, 7, 8]
+    run = tmp_path / "capud"
+    run.mkdir()
+    config = {
+        "protocol_mode": "final",
+        "protocol_version": PROTOCOL.version,
+        "protocol": PROTOCOL.as_dict(),
+        "algorithm": "ppo",
+        "method": "capud_ppo",
+        "capud_inspired": True,
+        "capud_adaptation": {"source": "Oh et al.; P3 adaptation"},
+        "data_level": "low",
+        "episodes": PROTOCOL.training_episodes,
+        "total_steps": PROTOCOL.horizon_steps,
+        "seed": PROTOCOL.training_seed,
+        "gamma": PROTOCOL.gamma,
+        "objective_w1": 0.5,
+        "objective_w2": 0.5,
+        "teacher": "none",
+        "guide_prob": 0.0,
+        "guide_min_prob": 0.0,
+        "a2g_blind": False,
+        "preflight_success": True,
+        "allow_preflight_failure": False,
+        "preflight_allowed_failure": False,
+        "variant": "baseline",
+        "qos_enforcement": "continue",
+        "qos_constraint": "max_contiguous_outage",
+        "order": order,
+        "payloads_mb": PROTOCOL.payloads("low").tolist(),
+        "map_hashes": matrix._protocol_map_hashes(),
+        "dist_max": PROTOCOL.world_speed_max,
+        "delta_t_s": PROTOCOL.delta_t_s,
+    }
+    (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
+    (run / "eval_history.json").write_text(
+        json.dumps(
+            {
+                "eval_best": {"episode": 25, "success": False},
+                "history": [{"episode": 25, "success": False}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    np.savez(
+        run / "training_history.npz",
+        episode_rewards=np.zeros(PROTOCOL.training_episodes),
+        episode_guided=np.zeros(PROTOCOL.training_episodes, dtype=bool),
+    )
+    assert matrix._is_complete(run, pipeline, "low", order)
+    config["method"] = "ppo"
     (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
     assert not matrix._is_complete(run, pipeline, "low", order)
 

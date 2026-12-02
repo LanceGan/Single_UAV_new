@@ -130,7 +130,7 @@
     "map_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/results/radio_maps_v6"
   },
   "order_cache_schema": "final-orders-v2",
-  "order_source_fingerprint": "2252f313344f0cceeda7ee0e39471b0adb5d28b3bbd0f069d2cf0c020598ec1f",
+  "order_source_fingerprint": "0a41c7f84c9a121064bfe0721a2c342e78427fdfe359935a598ac708af387e0e",
   "device": "cpu",
   "component_root": null,
   "jobs": [
@@ -143,7 +143,8 @@
         "executor": "CA-TD3",
         "trainer": "ca_td3",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "low",
       "order": [
@@ -204,6 +205,7 @@
         "cpu"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -215,7 +217,8 @@
         "executor": "CA-TD3",
         "trainer": "ca_td3",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "medium",
       "order": [
@@ -276,6 +279,7 @@
         "cpu"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -287,7 +291,8 @@
         "executor": "CA-TD3",
         "trainer": "ca_td3",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "high",
       "order": [
@@ -348,6 +353,7 @@
         "cpu"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -359,7 +365,8 @@
         "executor": "MCO-A*",
         "trainer": "deterministic_mco",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "low",
       "order": [
@@ -384,6 +391,7 @@
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/low"
       ],
       "complete": true,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -395,7 +403,8 @@
         "executor": "MCO-A*",
         "trainer": "deterministic_mco",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "medium",
       "order": [
@@ -420,6 +429,7 @@
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/medium"
       ],
       "complete": true,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -431,7 +441,8 @@
         "executor": "MCO-A*",
         "trainer": "deterministic_mco",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "high",
       "order": [
@@ -456,6 +467,7 @@
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/high"
       ],
       "complete": true,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -467,7 +479,8 @@
         "executor": "TD3",
         "trainer": "td3",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "low",
       "order": [
@@ -514,6 +527,7 @@
         "cpu"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -525,7 +539,8 @@
         "executor": "TD3",
         "trainer": "td3",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "medium",
       "order": [
@@ -572,6 +587,7 @@
         "cpu"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -583,7 +599,8 @@
         "executor": "TD3",
         "trainer": "td3",
         "a2g_blind": false,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "high",
       "order": [
@@ -630,180 +647,7 @@
         "cpu"
       ],
       "complete": false,
-      "reuse_group": null
-    },
-    {
-      "job_id": "weighted_tsp_td3/low",
-      "pipeline": {
-        "pipeline_id": "weighted_tsp_td3",
-        "display_name": "Weighted-TSP + TD3",
-        "order_method": "weighted_tsp",
-        "executor": "TD3",
-        "trainer": "td3",
-        "a2g_blind": false,
-        "reuse_group": null
-      },
-      "level": "low",
-      "order": [
-        1,
-        2,
-        7,
-        3,
-        4,
-        5,
-        6,
-        8
-      ],
-      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/low/td3",
-      "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/Train_SINR.py",
-        "--protocol_mode",
-        "final",
-        "--data_level",
-        "low",
-        "--total_steps",
-        "10000",
-        "--outage_max_s",
-        "5.0",
-        "--qos_enforcement",
-        "continue",
-        "--seed",
-        "1",
-        "--eval_interval",
-        "25",
-        "--order",
-        "1,2,7,3,4,5,6,8",
-        "--output_root",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3",
-        "--episodes",
-        "3000",
-        "--gamma",
-        "0.999",
-        "--algorithm",
-        "td3",
-        "--teacher",
-        "mapguide",
-        "--device",
-        "cpu"
-      ],
-      "complete": false,
-      "reuse_group": null
-    },
-    {
-      "job_id": "weighted_tsp_td3/medium",
-      "pipeline": {
-        "pipeline_id": "weighted_tsp_td3",
-        "display_name": "Weighted-TSP + TD3",
-        "order_method": "weighted_tsp",
-        "executor": "TD3",
-        "trainer": "td3",
-        "a2g_blind": false,
-        "reuse_group": null
-      },
-      "level": "medium",
-      "order": [
-        1,
-        2,
-        7,
-        3,
-        4,
-        5,
-        6,
-        8
-      ],
-      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/medium/td3",
-      "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/Train_SINR.py",
-        "--protocol_mode",
-        "final",
-        "--data_level",
-        "medium",
-        "--total_steps",
-        "10000",
-        "--outage_max_s",
-        "5.0",
-        "--qos_enforcement",
-        "continue",
-        "--seed",
-        "1",
-        "--eval_interval",
-        "25",
-        "--order",
-        "1,2,7,3,4,5,6,8",
-        "--output_root",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3",
-        "--episodes",
-        "3000",
-        "--gamma",
-        "0.999",
-        "--algorithm",
-        "td3",
-        "--teacher",
-        "mapguide",
-        "--device",
-        "cpu"
-      ],
-      "complete": false,
-      "reuse_group": null
-    },
-    {
-      "job_id": "weighted_tsp_td3/high",
-      "pipeline": {
-        "pipeline_id": "weighted_tsp_td3",
-        "display_name": "Weighted-TSP + TD3",
-        "order_method": "weighted_tsp",
-        "executor": "TD3",
-        "trainer": "td3",
-        "a2g_blind": false,
-        "reuse_group": null
-      },
-      "level": "high",
-      "order": [
-        1,
-        2,
-        7,
-        3,
-        4,
-        5,
-        6,
-        8
-      ],
-      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/high/td3",
-      "command": [
-        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/Train_SINR.py",
-        "--protocol_mode",
-        "final",
-        "--data_level",
-        "high",
-        "--total_steps",
-        "10000",
-        "--outage_max_s",
-        "5.0",
-        "--qos_enforcement",
-        "continue",
-        "--seed",
-        "1",
-        "--eval_interval",
-        "25",
-        "--order",
-        "1,2,7,3,4,5,6,8",
-        "--output_root",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3",
-        "--episodes",
-        "3000",
-        "--gamma",
-        "0.999",
-        "--algorithm",
-        "td3",
-        "--teacher",
-        "mapguide",
-        "--device",
-        "cpu"
-      ],
-      "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -815,7 +659,8 @@
         "executor": "D3QN",
         "trainer": "d3qn",
         "a2g_blind": true,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "low",
       "order": [
@@ -875,6 +720,7 @@
         "--a2g_blind"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -886,7 +732,8 @@
         "executor": "D3QN",
         "trainer": "d3qn",
         "a2g_blind": true,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "medium",
       "order": [
@@ -946,6 +793,7 @@
         "--a2g_blind"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
@@ -957,7 +805,8 @@
         "executor": "D3QN",
         "trainer": "d3qn",
         "a2g_blind": true,
-        "reuse_group": null
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "high",
       "order": [
@@ -1017,222 +866,91 @@
         "--a2g_blind"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
-      "job_id": "drl_sa/low",
+      "job_id": "wu_astar_pso/low",
       "pipeline": {
-        "pipeline_id": "drl_sa",
-        "display_name": "DRL-SA",
-        "order_method": "sa_g2a",
-        "executor": "D3QN",
-        "trainer": "d3qn",
-        "a2g_blind": true,
-        "reuse_group": null
+        "pipeline_id": "wu_astar_pso",
+        "display_name": "Wu et al. A* + PSO",
+        "order_method": "wu_astar_pso",
+        "executor": "Wu A*",
+        "trainer": "wu_astar_pso",
+        "a2g_blind": false,
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "low",
-      "order": [
-        1,
-        8,
-        6,
-        5,
-        2,
-        7,
-        3,
-        4
-      ],
-      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/low/d3qn",
+      "order": null,
+      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso/low",
       "command": [
         "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/Train_D3QN.py",
-        "--protocol_mode",
-        "final",
-        "--data_level",
+        "/Users/ganruijie.1/grj/Single_UAV_final_mac/run_wu_astar_pso.py",
+        "--level",
         "low",
-        "--total_steps",
-        "10000",
-        "--outage_max_s",
-        "5.0",
-        "--qos_enforcement",
-        "continue",
-        "--seed",
-        "1",
-        "--eval_interval",
-        "25",
-        "--order",
-        "1,8,6,5,2,7,3,4",
         "--output_root",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa",
-        "--episodes",
-        "3000",
-        "--gamma",
-        "0.999",
-        "--sequence_method",
-        "sa_service",
-        "--teacher",
-        "mapguide",
-        "--guide_prob",
-        "0.5",
-        "--guide_min_prob",
-        "0.5",
-        "--pretrain_demo_episodes",
-        "40",
-        "--pretrain_updates",
-        "20000",
-        "--n_step",
-        "10",
-        "--action_repeat",
-        "1",
-        "--device",
-        "cpu",
-        "--a2g_blind"
+        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
-      "job_id": "drl_sa/medium",
+      "job_id": "wu_astar_pso/medium",
       "pipeline": {
-        "pipeline_id": "drl_sa",
-        "display_name": "DRL-SA",
-        "order_method": "sa_g2a",
-        "executor": "D3QN",
-        "trainer": "d3qn",
-        "a2g_blind": true,
-        "reuse_group": null
+        "pipeline_id": "wu_astar_pso",
+        "display_name": "Wu et al. A* + PSO",
+        "order_method": "wu_astar_pso",
+        "executor": "Wu A*",
+        "trainer": "wu_astar_pso",
+        "a2g_blind": false,
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "medium",
-      "order": [
-        1,
-        8,
-        6,
-        5,
-        2,
-        7,
-        3,
-        4
-      ],
-      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/medium/d3qn",
+      "order": null,
+      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso/medium",
       "command": [
         "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/Train_D3QN.py",
-        "--protocol_mode",
-        "final",
-        "--data_level",
+        "/Users/ganruijie.1/grj/Single_UAV_final_mac/run_wu_astar_pso.py",
+        "--level",
         "medium",
-        "--total_steps",
-        "10000",
-        "--outage_max_s",
-        "5.0",
-        "--qos_enforcement",
-        "continue",
-        "--seed",
-        "1",
-        "--eval_interval",
-        "25",
-        "--order",
-        "1,8,6,5,2,7,3,4",
         "--output_root",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa",
-        "--episodes",
-        "3000",
-        "--gamma",
-        "0.999",
-        "--sequence_method",
-        "sa_service",
-        "--teacher",
-        "mapguide",
-        "--guide_prob",
-        "0.5",
-        "--guide_min_prob",
-        "0.5",
-        "--pretrain_demo_episodes",
-        "40",
-        "--pretrain_updates",
-        "20000",
-        "--n_step",
-        "10",
-        "--action_repeat",
-        "1",
-        "--device",
-        "cpu",
-        "--a2g_blind"
+        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     },
     {
-      "job_id": "drl_sa/high",
+      "job_id": "wu_astar_pso/high",
       "pipeline": {
-        "pipeline_id": "drl_sa",
-        "display_name": "DRL-SA",
-        "order_method": "sa_g2a",
-        "executor": "D3QN",
-        "trainer": "d3qn",
-        "a2g_blind": true,
-        "reuse_group": null
+        "pipeline_id": "wu_astar_pso",
+        "display_name": "Wu et al. A* + PSO",
+        "order_method": "wu_astar_pso",
+        "executor": "Wu A*",
+        "trainer": "wu_astar_pso",
+        "a2g_blind": false,
+        "reuse_group": null,
+        "reuse_component": null
       },
       "level": "high",
-      "order": [
-        1,
-        8,
-        6,
-        5,
-        2,
-        7,
-        3,
-        4
-      ],
-      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/high/d3qn",
+      "order": null,
+      "output": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso/high",
       "command": [
         "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/Train_D3QN.py",
-        "--protocol_mode",
-        "final",
-        "--data_level",
+        "/Users/ganruijie.1/grj/Single_UAV_final_mac/run_wu_astar_pso.py",
+        "--level",
         "high",
-        "--total_steps",
-        "10000",
-        "--outage_max_s",
-        "5.0",
-        "--qos_enforcement",
-        "continue",
-        "--seed",
-        "1",
-        "--eval_interval",
-        "25",
-        "--order",
-        "1,8,6,5,2,7,3,4",
         "--output_root",
-        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa",
-        "--episodes",
-        "3000",
-        "--gamma",
-        "0.999",
-        "--sequence_method",
-        "sa_service",
-        "--teacher",
-        "mapguide",
-        "--guide_prob",
-        "0.5",
-        "--guide_min_prob",
-        "0.5",
-        "--pretrain_demo_episodes",
-        "40",
-        "--pretrain_updates",
-        "20000",
-        "--n_step",
-        "10",
-        "--action_repeat",
-        "1",
-        "--device",
-        "cpu",
-        "--a2g_blind"
+        "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
       "complete": false,
+      "device": "cpu",
       "reuse_group": null
     }
   ],
-  "pending_count": 15,
-  "created_at_unix": 1796181189.676702
+  "pending_count": 12,
+  "created_at_unix": 1796187762.702247
 }
