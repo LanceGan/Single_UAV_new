@@ -130,7 +130,7 @@
     "map_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/results/radio_maps_v6"
   },
   "order_cache_schema": "final-orders-v2",
-  "order_source_fingerprint": "f895260bac8867872af05fb6cb89f36249b43654c5d36683671c8e8b1aa41568",
+  "order_source_fingerprint": "9ed79309cb6b5f961c7812c79e6b8be47c4602c3d3260b4345ddee768da48687",
   "device": "cpu",
   "component_root": null,
   "jobs": [
@@ -890,9 +890,9 @@
         "--level",
         "low",
         "--objective",
-        "mission",
+        "energy",
         "--planning_rate_source",
-        "g2a_rsrp",
+        "none",
         "--output_root",
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
@@ -921,9 +921,9 @@
         "--level",
         "medium",
         "--objective",
-        "mission",
+        "energy",
         "--planning_rate_source",
-        "g2a_rsrp",
+        "none",
         "--output_root",
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
@@ -952,9 +952,9 @@
         "--level",
         "high",
         "--objective",
-        "mission",
+        "energy",
         "--planning_rate_source",
-        "g2a_rsrp",
+        "none",
         "--output_root",
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
@@ -964,5 +964,5 @@
     }
   ],
   "pending_count": 9,
-  "created_at_unix": 1796197328.256853
+  "created_at_unix": 1796198473.111635
 }

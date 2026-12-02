@@ -55,18 +55,17 @@ At 80 N, the standard model gives approximately:
 ```bash
 python3 run_wu_astar_pso.py \
   --level low \
-  --objective mission \
-  --planning_rate_source g2a_rsrp \
+  --objective energy \
+  --planning_rate_source none \
   --constraint_mode p3_budget \
   --association dual_quality
 ```
 
-The P3 task-order objective is mission time. Because Wu's source paper does not
-model the proposed A2G uplink map, the planning-time upload proxy is computed
-only from G2A RSRP and noise. The A2G radio map is not read during order/path
-decisions; it is used only after the order and A* path library are frozen, when
-the common World evaluates upload delay. The source paper's dual radio maps are
-the COP and worst-case RSRP maps, both G2A.
+The PSO task-order objective is the source paper's total-energy objective. The
+A2G radio map is not read during order/path decisions; it is used only after the
+order and A* path library are frozen, when the common World evaluates upload
+delay. The source paper's dual radio maps are the COP and worst-case RSRP maps,
+both G2A.
 
 Smoke result:
 

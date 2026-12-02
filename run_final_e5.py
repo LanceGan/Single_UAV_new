@@ -436,8 +436,8 @@ def _is_complete(
         )
         if pipeline.trainer == "wu_astar_pso":
             training_ok = training_ok and (
-                config.get("objective") == "mission"
-                and config.get("planning_rate_source") == "g2a_rsrp"
+                config.get("objective") == "energy"
+                and config.get("planning_rate_source") == "none"
                 and config.get("planning_a2g") is False
                 and config.get("path_frozen_before_evaluation") is True
             )
@@ -520,9 +520,9 @@ def build_command(
             "--level",
             level,
             "--objective",
-            "mission",
+            "energy",
             "--planning_rate_source",
-            "g2a_rsrp",
+            "none",
             "--output_root",
             str(base),
         ]

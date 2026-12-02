@@ -209,7 +209,7 @@ def solve_order_with_wu_pso(
     library: WuPathLibrary,
     payloads_mb: Sequence[float],
     *,
-    objective: str = "mission",
+    objective: str = "energy",
     planning_rate_source: str = "g2a_rsrp",
     settings: WuPSOSettings = WuPSOSettings(),
     n_inspections: int = 8,

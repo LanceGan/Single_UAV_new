@@ -346,8 +346,8 @@ def run_level(
                 "planning_rate_source": planning_rate_source,
                 "path_frozen_before_evaluation": True,
                 "objective_note": (
-                    "mission uses a G2A-RSRP rate proxy during planning; "
-                    "A2G is used only after the order and path are frozen"
+                    "energy follows the source paper; A2G is used only "
+                    "after the order and path are frozen"
                 ),
                 "objective_w1": 0.5,
                 "objective_w2": 0.5,
@@ -388,11 +388,11 @@ def main() -> None:
         type=Path,
         default=ROOT / "journal_results" / "v6-baselines" / "wu_astar_pso",
     )
-    parser.add_argument("--objective", choices=("mission", "energy"), default="mission")
+    parser.add_argument("--objective", choices=("mission", "energy"), default="energy")
     parser.add_argument(
         "--planning_rate_source",
-        choices=("g2a_rsrp", "a2g"),
-        default="g2a_rsrp",
+        choices=("none", "g2a_rsrp", "a2g"),
+        default="none",
         help="rate model used only by the PSO order objective",
     )
     parser.add_argument(

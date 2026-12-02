@@ -175,7 +175,7 @@
   "upload_policy": "continuous in-flight upload; hover outside the inspection acceptance disk if pending",
   "pso": {
     "method": "Wu A*-PSO task order",
-    "objective": "mission",
+    "objective": "energy",
     "settings": {
       "particles": 100,
       "iterations": 100,
@@ -186,7 +186,7 @@
       "infeasible_penalty": 1000000.0
     },
     "random_key_encoding": "argsort(position), documented independent adaptation",
-    "best_fitness": 394.38943528758205,
+    "best_fitness": 153710.33948919477,
     "best_metrics": {
       "order": [
         0,
@@ -213,11 +213,11 @@
       "path_success": true,
       "flight_distance_m": 6947.565975415255,
       "flight_time_s": 347.37829877076274,
-      "upload_time_s": 47.011136516819285,
-      "mission_time_s": 394.38943528758205,
+      "upload_time_s": 0.0,
+      "mission_time_s": 347.37829877076274,
       "energy_j": 153710.33948919477,
       "uses_a2g": false,
-      "rate_source": "g2a_rsrp",
+      "rate_source": "none",
       "max_cop": 0.993,
       "min_rsrp_dbm": -68.64948407279245,
       "peak_continuous_outage_s": 2.8789100000000003,
@@ -237,7 +237,7 @@
     "history": [
       {
         "iteration": 0,
-        "best_fitness": 450.8803055386191,
+        "best_fitness": 179016.87066865902,
         "best_order": [
           0,
           2,
@@ -251,7 +251,7 @@
       },
       {
         "iteration": 1,
-        "best_fitness": 450.8803055386191,
+        "best_fitness": 179016.87066865902,
         "best_order": [
           0,
           2,
@@ -265,7 +265,7 @@
       },
       {
         "iteration": 10,
-        "best_fitness": 429.9822474937074,
+        "best_fitness": 169273.27733410159,
         "best_order": [
           0,
           1,
@@ -279,7 +279,7 @@
       },
       {
         "iteration": 20,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -293,7 +293,7 @@
       },
       {
         "iteration": 30,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -307,7 +307,7 @@
       },
       {
         "iteration": 40,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -321,7 +321,7 @@
       },
       {
         "iteration": 50,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -335,7 +335,7 @@
       },
       {
         "iteration": 60,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -349,7 +349,7 @@
       },
       {
         "iteration": 70,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -363,7 +363,7 @@
       },
       {
         "iteration": 80,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -377,7 +377,7 @@
       },
       {
         "iteration": 90,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -391,7 +391,7 @@
       },
       {
         "iteration": 100,
-        "best_fitness": 394.38943528758205,
+        "best_fitness": 153710.33948919477,
         "best_order": [
           0,
           1,
@@ -405,7 +405,7 @@
       }
     ],
     "uses_g2a": true,
-    "planning_rate_source": "g2a_rsrp",
+    "planning_rate_source": "none",
     "uses_a2g": false,
     "uses_payloads": true
   },
@@ -435,11 +435,11 @@
     "path_success": true,
     "flight_distance_m": 6947.565975415255,
     "flight_time_s": 347.37829877076274,
-    "upload_time_s": 47.011136516819285,
-    "mission_time_s": 394.38943528758205,
+    "upload_time_s": 0.0,
+    "mission_time_s": 347.37829877076274,
     "energy_j": 153710.33948919477,
     "uses_a2g": false,
-    "rate_source": "g2a_rsrp",
+    "rate_source": "none",
     "max_cop": 0.993,
     "min_rsrp_dbm": -68.64948407279245,
     "peak_continuous_outage_s": 2.8789100000000003,
