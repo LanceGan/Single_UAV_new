@@ -105,7 +105,7 @@ def create_parser():
                         help="weight on transmission delay tau in the objective")
     parser.add_argument(
         "--reward_profile",
-        choices=("current", "strong_progress"),
+        choices=("current", "progress4", "strong_progress"),
         default="current",
         help="diagnostic reward profile; current is the frozen formal profile",
     )
@@ -401,7 +401,9 @@ world_kwargs = dict(
     outage_probability_threshold=args.outage_probability_threshold,
     qos_enforcement=args.qos_enforcement,
 )
-if args.reward_profile == "strong_progress":
+if args.reward_profile == "progress4":
+    world_kwargs.update(progress_weight=4.0)
+elif args.reward_profile == "strong_progress":
     world_kwargs.update(
         progress_weight=6.0,
         arrival_reward=100.0,
@@ -460,6 +462,14 @@ if args.preflight_only:
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
     "reward_schema": "v4-seconds: -(T + tau) + 2x progress + milestones; T_out only as hard constraint; x0.01",
     "reward_profile": args.reward_profile,
+    "reward_parameters": {
+        "progress_weight": float(world.PROGRESS_WEIGHT),
+        "boundary_scale": float(world.BOUNDARY_SCALE),
+        "arrival_reward": float(world.ARRIVAL_REWARD),
+        "completion_reward": float(world.COMPLETION_REWARD),
+        "infeasible_penalty": float(world.INFEASIBLE_PENALTY),
+        "reward_scale": float(world.REWARD_SCALE),
+    },
     "base_agent": profile["base"],
     "demonstration": ("none" if profile["guide_prob"] == 0.0 else
                       f"whole-episode {args.teacher.upper()} demonstration with probability decaying to a persistent floor; "
