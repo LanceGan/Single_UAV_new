@@ -194,6 +194,7 @@ class MCOAStarGuide:
         max_runtime_s_per_search: float = 120.0,
         qos_slots_override: int | None = None,
         profile: str = "hard-qos",
+        freeze_path: bool = False,
     ):
         self.world = world
         self.graph = graph
@@ -227,6 +228,7 @@ class MCOAStarGuide:
             max_runtime_s=max_runtime_s_per_search,
         )
         self.profile = str(profile)
+        self.freeze_path = bool(freeze_path)
         self.route: list[np.ndarray] = []
         self.index = 0
         self.key = None
@@ -257,6 +259,8 @@ class MCOAStarGuide:
                 else "MCO-A* adapted to 25 m / 0.5 s lattice"
             ),
             "profile": self.profile,
+            "planning_a2g": False,
+            "path_frozen": self.freeze_path,
             "qos_constraint": "max_contiguous_outage",
             "qos_slots": self.planner.qos_slots,
             "searches": self.search_count,
@@ -326,7 +330,15 @@ class MCOAStarGuide:
     def _plan(self, position: np.ndarray) -> None:
         source_node = self._nearest_node(position)
         target_node = self._nearest_node(self.world.target_loc)
-        if self.world.transmit:
+        if self.freeze_path:
+            result = self.planner.plan(
+                start_node=source_node,
+                goal_node=target_node,
+                initial_outage_streak_slots=self._current_outage_slots(),
+            )
+            purpose = "frozen_target"
+            self._record_search(result, purpose=purpose)
+        elif self.world.transmit:
             result = self.planner.plan(
                 start_node=source_node,
                 goal_node=target_node,
@@ -346,7 +358,10 @@ class MCOAStarGuide:
             raise RuntimeError(f"MCO-A* route planning failed: {result.message}")
         self.route = [self.graph.positions[node].copy() for node in result.node_path]
         self.index = 0
-        self.key = (self.world.Traverse_order, self.world.transmit)
+        self.key = (
+            self.world.Traverse_order,
+            None if self.freeze_path else bool(self.world.transmit),
+        )
         self.plan_history.append({
             "traverse_order": int(self.world.Traverse_order),
             "purpose": purpose,
@@ -367,7 +382,11 @@ class MCOAStarGuide:
             self.index < len(self.route)
             and np.linalg.norm(self.route[self.index] - position) > 1e-8
         )
-        if self.key != (world.Traverse_order, world.transmit) or off_route:
+        expected_key = (
+            world.Traverse_order,
+            None if self.freeze_path else bool(world.transmit),
+        )
+        if self.key != expected_key or off_route:
             self._plan(position)
 
         while (
@@ -383,6 +402,17 @@ class MCOAStarGuide:
         distance = float(np.linalg.norm(delta))
         if self.final_protocol:
             move_distance = min(distance, world.dist_max)
+            if (
+                self.freeze_path
+                and not world.transmit
+                and world._segment_disk_distance(
+                    position,
+                    target,
+                    world.target_loc,
+                )
+                <= world.distance
+            ):
+                return np.zeros(2)
             if distance <= world.dist_max + 1e-12:
                 self.index += 1
             speed = move_distance * 100.0 / world.delta_T

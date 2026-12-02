@@ -1,0 +1,537 @@
+{
+  "algorithm": "Wu et al. dual-radio-map A*-PSO (P3 adapted)",
+  "protocol_version": "paper-final-v1",
+  "protocol": {
+    "version": "paper-final-v1",
+    "area_m": 2000.0,
+    "map_size": 401,
+    "map_resolution_m": 5.0,
+    "uav_altitude_m": 100.0,
+    "gbs_height_m": 25.0,
+    "start_xy_m": [
+      262.0,
+      265.0
+    ],
+    "end_xy_m": [
+      1895.0,
+      1112.0
+    ],
+    "inspection_xy_m": [
+      [
+        850.0,
+        435.0
+      ],
+      [
+        555.0,
+        1145.0
+      ],
+      [
+        955.0,
+        1795.0
+      ],
+      [
+        1550.0,
+        1690.0
+      ],
+      [
+        1230.0,
+        1320.0
+      ],
+      [
+        1370.0,
+        665.0
+      ],
+      [
+        100.0,
+        1900.0
+      ],
+      [
+        1900.0,
+        100.0
+      ]
+    ],
+    "payload_low_mb": [
+      60.0,
+      75.0,
+      45.0,
+      55.0,
+      60.0,
+      45.0,
+      55.0,
+      55.0
+    ],
+    "payload_medium_mb": [
+      120.0,
+      150.0,
+      90.0,
+      110.0,
+      120.0,
+      90.0,
+      110.0,
+      110.0
+    ],
+    "payload_high_mb": [
+      165.0,
+      170.0,
+      210.0,
+      200.0,
+      195.0,
+      180.0,
+      190.0,
+      190.0
+    ],
+    "gbs_xyz_m": [
+      [
+        477.0,
+        456.0,
+        25.0
+      ],
+      [
+        1489.0,
+        489.0,
+        25.0
+      ],
+      [
+        463.0,
+        1378.0,
+        25.0
+      ],
+      [
+        1348.0,
+        1489.0,
+        25.0
+      ]
+    ],
+    "delta_t_s": 0.1,
+    "horizon_steps": 10000,
+    "mission_horizon_s": 1000.0,
+    "speed_max_mps": 20.0,
+    "acceptance_radius_m": 5.0,
+    "outage_probability_threshold": 0.5,
+    "outage_budget_s": 5.0,
+    "bandwidth_mhz": 20.0,
+    "carrier_frequency_ghz": 2.0,
+    "g2a_sinr_threshold_db": 0.0,
+    "g2a_noise_dbm": -91.99,
+    "a2g_noise_dbm": -95.99,
+    "gbs_power_dbm": 46.0,
+    "uav_power_dbm": 20.0,
+    "downtilt_deg": 12.0,
+    "rician_k_db": 15.0,
+    "map_pilot_samples": 10000,
+    "map_evaluation_samples": 10000,
+    "building_seed": 1,
+    "training_seed": 1,
+    "training_episodes": 3000,
+    "gamma": 0.999,
+    "priga_population": 25,
+    "priga_generations": 500,
+    "priga_parent_ratio": 0.2,
+    "priga_mutation_probability": 0.05,
+    "map_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/results/radio_maps_v6"
+  },
+  "level": "low",
+  "inspection_order": [
+    1,
+    2,
+    7,
+    3,
+    4,
+    5,
+    6,
+    8
+  ],
+  "payloads_mb": [
+    60.0,
+    75.0,
+    45.0,
+    55.0,
+    60.0,
+    45.0,
+    55.0,
+    55.0
+  ],
+  "success": true,
+  "mission_complete": true,
+  "qos_feasible": true,
+  "termination_reason": "success",
+  "failure": null,
+  "visited_inspection_points": 8,
+  "uploaded_mb": 449.9999999999998,
+  "expected_upload_mb": 450.0,
+  "task_time_s": 356.8,
+  "transmission_delay_s": 25.6,
+  "objective_s": 382.40000000000003,
+  "max_continuous_outage_s": 2.884233706806058,
+  "cumulative_probability_integral_s": 49.08930500562971,
+  "trajectory_steps": 3568,
+  "boundary_clips": 0,
+  "map_hashes": {
+    "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
+    "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
+  },
+  "planning_a2g": false,
+  "path_frozen_before_evaluation": true,
+  "upload_policy": "continuous in-flight upload; hover outside the inspection acceptance disk if pending",
+  "pso": {
+    "method": "Wu A*-PSO task order",
+    "objective": "energy",
+    "settings": {
+      "particles": 100,
+      "iterations": 100,
+      "inertia": 0.1,
+      "cognitive": 0.3,
+      "social": 0.3,
+      "seed": 1,
+      "infeasible_penalty": 1000000.0
+    },
+    "random_key_encoding": "argsort(position), documented independent adaptation",
+    "best_fitness": 153710.33948919477,
+    "best_metrics": {
+      "order": [
+        0,
+        1,
+        6,
+        2,
+        3,
+        4,
+        5,
+        7
+      ],
+      "route_nodes": [
+        0,
+        1,
+        2,
+        7,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9
+      ],
+      "path_success": true,
+      "flight_distance_m": 6947.565975415255,
+      "flight_time_s": 347.37829877076274,
+      "upload_time_s": 0.0,
+      "mission_time_s": 347.37829877076274,
+      "energy_j": 153710.33948919477,
+      "uses_a2g": false,
+      "max_cop": 0.993,
+      "min_rsrp_dbm": -68.64948407279245,
+      "peak_continuous_outage_s": 2.8789100000000003,
+      "qos_feasible": true,
+      "path_statuses": [
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success",
+        "success"
+      ]
+    },
+    "history": [
+      {
+        "iteration": 0,
+        "best_fitness": 179016.87066865902,
+        "best_order": [
+          0,
+          2,
+          6,
+          1,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 1,
+        "best_fitness": 179016.87066865902,
+        "best_order": [
+          0,
+          2,
+          6,
+          1,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 10,
+        "best_fitness": 169273.27733410159,
+        "best_order": [
+          0,
+          1,
+          6,
+          3,
+          2,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 20,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 30,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 40,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 50,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 60,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 70,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 80,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 90,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      },
+      {
+        "iteration": 100,
+        "best_fitness": 153710.33948919477,
+        "best_order": [
+          0,
+          1,
+          6,
+          2,
+          3,
+          4,
+          5,
+          7
+        ]
+      }
+    ],
+    "uses_g2a": true,
+    "uses_a2g": false,
+    "uses_payloads": true
+  },
+  "planner_surrogate": {
+    "order": [
+      0,
+      1,
+      6,
+      2,
+      3,
+      4,
+      5,
+      7
+    ],
+    "route_nodes": [
+      0,
+      1,
+      2,
+      7,
+      3,
+      4,
+      5,
+      6,
+      8,
+      9
+    ],
+    "path_success": true,
+    "flight_distance_m": 6947.565975415255,
+    "flight_time_s": 347.37829877076274,
+    "upload_time_s": 0.0,
+    "mission_time_s": 347.37829877076274,
+    "energy_j": 153710.33948919477,
+    "uses_a2g": false,
+    "max_cop": 0.993,
+    "min_rsrp_dbm": -68.64948407279245,
+    "peak_continuous_outage_s": 2.8789100000000003,
+    "qos_feasible": true,
+    "path_statuses": [
+      "success",
+      "success",
+      "success",
+      "success",
+      "success",
+      "success",
+      "success",
+      "success",
+      "success"
+    ]
+  },
+  "planner": {
+    "nodes_m": [
+      [
+        262.0,
+        265.0
+      ],
+      [
+        850.0,
+        435.0
+      ],
+      [
+        555.0,
+        1145.0
+      ],
+      [
+        955.0,
+        1795.0
+      ],
+      [
+        1550.0,
+        1690.0
+      ],
+      [
+        1230.0,
+        1320.0
+      ],
+      [
+        1370.0,
+        665.0
+      ],
+      [
+        100.0,
+        1900.0
+      ],
+      [
+        1900.0,
+        100.0
+      ],
+      [
+        1895.0,
+        1112.0
+      ]
+    ],
+    "path_count": 90,
+    "failed_count": 0,
+    "failures": [],
+    "map": {
+      "settings": {
+        "samples": 10000,
+        "fading_seed": 20261201,
+        "p_threshold_dbm": -84.0,
+        "cop_threshold": 0.7,
+        "sinr_threshold_db": 0.0,
+        "association": "dual_quality"
+      },
+      "grid_shape": [
+        401,
+        401
+      ],
+      "grid_m": 5.0,
+      "rsrp_dbm_range": [
+        -98.56702666685122,
+        -44.33268954311885
+      ],
+      "cop_range": [
+        0.0,
+        1.0
+      ],
+      "p3_cop_range": [
+        0.0,
+        1.0
+      ],
+      "passable_fraction": 0.832053283250726,
+      "rsrp_passable_fraction": 0.9941107331422069,
+      "association": "minimum paired COP among RSRP-feasible sectors",
+      "association_mode": "dual_quality",
+      "p3_budget_cop": "frozen P3 min-outage COP map",
+      "eq19_correction": "minimum RSRP over fading samples",
+      "eq41_correction": "RSRP-feasible set, then minimum COP"
+    }
+  }
+}

@@ -2,7 +2,6 @@
   "algorithm": "mco_deterministic",
   "protocol_mode": "final",
   "protocol_version": "paper-final-v1",
-  "data_level": "high",
   "protocol": {
     "version": "paper-final-v1",
     "area_m": 2000.0,
@@ -130,8 +129,9 @@
     "priga_generations": 500,
     "priga_parent_ratio": 0.2,
     "priga_mutation_probability": 0.05,
-    "map_directory": "/Users/ganruijie.1/grj/Single_UAV_new/results/radio_maps_v6"
+    "map_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/results/radio_maps_v6"
   },
+  "data_level": "high",
   "episodes": 0,
   "training_episodes": 0,
   "total_steps": 10000,
@@ -164,5 +164,7 @@
   "qos_constraint": "max_contiguous_outage",
   "dist_max": 0.02,
   "delta_t_s": 0.1,
-  "planning_note": "MCO-A* uses a conservative binary outage-state approximation during search; the reported QoS metrics come from the final World's P_out*dt continuous-outage ledger."
+  "planning_note": "MCO-A* uses a conservative binary outage-state approximation during G2A-only search; the path is frozen before evaluation, and A2G is used only by the final World upload ledger.",
+  "planning_a2g": false,
+  "path_frozen_before_evaluation": true
 }

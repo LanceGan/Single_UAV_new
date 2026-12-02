@@ -107,6 +107,7 @@ def run(level: str, order: tuple[int, ...]) -> dict:
             round(PROTOCOL.outage_budget_s / PROTOCOL.delta_t_s)
         ),
         profile="final-hard-qos-binary-outage-state",
+        freeze_path=True,
     )
     positions = [state[:2].copy()]
     actions = [np.zeros(2)]
@@ -184,10 +185,16 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         "trajectory_steps": int(step),
         "boundary_clips": int(world.boundary_clip_count),
         "planner": guide.planner_audit(),
+        "planning_a2g": False,
+        "path_frozen_before_evaluation": True,
+        "upload_policy": (
+            "continuous in-flight upload; hover outside the inspection "
+            "acceptance disk if pending"
+        ),
         "planning_note": (
             "MCO-A* uses a conservative binary outage-state approximation "
-            "during search; the reported QoS metrics come from the final "
-            "World's P_out*dt continuous-outage ledger."
+            "during G2A-only search; the path is frozen before evaluation, "
+            "and A2G is used only by the final World upload ledger."
         ),
         "map_hashes": _hashes(),
         "trace": {
@@ -278,6 +285,8 @@ def main() -> None:
                 "dist_max": PROTOCOL.world_speed_max,
                 "delta_t_s": PROTOCOL.delta_t_s,
                 "planning_note": result["planning_note"],
+                "planning_a2g": False,
+                "path_frozen_before_evaluation": True,
             },
             indent=2,
             ensure_ascii=False,

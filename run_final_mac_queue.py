@@ -148,6 +148,8 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
             str(ROOT / "run_wu_astar_pso.py"),
             "--level",
             level,
+            "--objective",
+            "energy",
             "--output_root",
             str(output_root),
         )
@@ -213,6 +215,9 @@ def complete(job: Job) -> bool:
             and config.get("protocol_version") == PROTOCOL.version
             and protocol.get("version") == PROTOCOL.version
             and config.get("algorithm") == "wu_astar_pso"
+            and config.get("objective") == "energy"
+            and config.get("planning_a2g") is False
+            and config.get("path_frozen_before_evaluation") is True
             and config.get("data_level") == job.level
             and sorted(config.get("order", [])) == list(range(1, 9))
             and config.get("payloads_mb")

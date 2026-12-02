@@ -223,6 +223,12 @@ def replay(
         "trajectory_steps": int(step),
         "boundary_clips": int(world.boundary_clip_count),
         "map_hashes": _hashes(),
+        "planning_a2g": False,
+        "path_frozen_before_evaluation": True,
+        "upload_policy": (
+            "continuous in-flight upload; hover outside the inspection "
+            "acceptance disk if pending"
+        ),
     }
     np.savez(
         output / "trajectory.npz",
@@ -263,7 +269,12 @@ def run_level(
         objective=objective,
         settings=pso_settings,
     )
-    surrogate = route_metrics(library, order, PROTOCOL.payloads(level))
+    surrogate = route_metrics(
+        library,
+        order,
+        PROTOCOL.payloads(level),
+        include_upload=(objective == "mission"),
+    )
     report = replay(
         level=level,
         order=order,
@@ -328,6 +339,12 @@ def run_level(
                 "delta_t_s": PROTOCOL.delta_t_s,
                 "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
                 "objective": objective,
+                "planning_a2g": False,
+                "path_frozen_before_evaluation": True,
+                "objective_note": (
+                    "energy follows the source paper; A2G is used only "
+                    "after the order and path are frozen"
+                ),
                 "objective_w1": 0.5,
                 "objective_w2": 0.5,
                 "constraint_mode": constraint_mode,
@@ -367,7 +384,7 @@ def main() -> None:
         type=Path,
         default=ROOT / "journal_results" / "v6-baselines" / "wu_astar_pso",
     )
-    parser.add_argument("--objective", choices=("mission", "energy"), default="mission")
+    parser.add_argument("--objective", choices=("mission", "energy"), default="energy")
     parser.add_argument(
         "--constraint_mode",
         choices=("p3_budget", "p3_budget_exact", "hard"),

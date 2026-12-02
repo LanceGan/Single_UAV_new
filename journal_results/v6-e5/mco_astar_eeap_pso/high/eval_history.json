@@ -131,7 +131,7 @@
       "priga_generations": 500,
       "priga_parent_ratio": 0.2,
       "priga_mutation_probability": 0.05,
-      "map_directory": "/Users/ganruijie.1/grj/Single_UAV_new/results/radio_maps_v6"
+      "map_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/results/radio_maps_v6"
     },
     "inspection_order": [
       8,
@@ -160,51 +160,32 @@
     "failure": null,
     "visited_inspection_points": 8,
     "expected_inspection_points": 8,
-    "uploaded_mb": 1500.0,
+    "uploaded_mb": 1499.9999999999982,
     "expected_upload_mb": 1500.0,
-    "task_time_s": 532.0,
-    "transmission_delay_s": 82.10000000000001,
-    "objective_s": 614.1,
+    "task_time_s": 459.20000000000005,
+    "transmission_delay_s": 79.0,
+    "objective_s": 538.2,
     "max_continuous_outage_s": 4.153718800000009,
-    "cumulative_probability_integral_s": 84.88143920000027,
+    "cumulative_probability_integral_s": 82.55349000000055,
     "qos_limit_s": 5.0,
-    "trajectory_steps": 5320,
+    "trajectory_steps": 4592,
     "boundary_clips": 0,
     "planner": {
       "algorithm": "MCO-A* adapted to final 2 m / 0.1 s execution",
       "profile": "final-hard-qos-binary-outage-state",
+      "planning_a2g": false,
+      "path_frozen": true,
       "qos_constraint": "max_contiguous_outage",
       "qos_slots": 50,
-      "searches": 21,
-      "expansions": 7967713,
-      "generated_states": 8070724,
-      "runtime_s": 25.867961040697992,
-      "failures": [
-        {
-          "purpose": "upload_hub",
-          "status": "expansion_limit",
-          "message": "maximum expansions reached before the goal"
-        },
-        {
-          "purpose": "upload_hub",
-          "status": "expansion_limit",
-          "message": "maximum expansions reached before the goal"
-        },
-        {
-          "purpose": "upload_hub",
-          "status": "expansion_limit",
-          "message": "maximum expansions reached before the goal"
-        },
-        {
-          "purpose": "upload_hub",
-          "status": "expansion_limit",
-          "message": "maximum expansions reached before the goal"
-        }
-      ],
+      "searches": 9,
+      "expansions": 3972195,
+      "generated_states": 4037051,
+      "runtime_s": 15.397910041268915,
+      "failures": [],
       "plans": [
         {
           "traverse_order": 0,
-          "purpose": "target",
+          "purpose": "frozen_target",
           "transmit": true,
           "start_node": 132263,
           "target_node": 51000,
@@ -216,20 +197,8 @@
         },
         {
           "traverse_order": 1,
-          "purpose": "upload_hub",
+          "purpose": "frozen_target",
           "transmit": false,
-          "start_node": 53001,
-          "target_node": 333017,
-          "goal_node": 53001,
-          "path_nodes": 1,
-          "path_steps": 0,
-          "outage_streak_end_slots": 0,
-          "status": "success"
-        },
-        {
-          "traverse_order": 1,
-          "purpose": "target",
-          "transmit": true,
           "start_node": 53001,
           "target_node": 333017,
           "goal_node": 333017,
@@ -240,20 +209,8 @@
         },
         {
           "traverse_order": 2,
-          "purpose": "upload_hub",
+          "purpose": "frozen_target",
           "transmit": false,
-          "start_node": 331015,
-          "target_node": 217642,
-          "goal_node": 331015,
-          "path_nodes": 1,
-          "path_steps": 0,
-          "outage_streak_end_slots": 0,
-          "status": "success"
-        },
-        {
-          "traverse_order": 2,
-          "purpose": "target",
-          "transmit": true,
           "start_node": 331015,
           "target_node": 217642,
           "goal_node": 217642,
@@ -264,20 +221,8 @@
         },
         {
           "traverse_order": 3,
-          "purpose": "upload_hub",
+          "purpose": "frozen_target",
           "transmit": false,
-          "start_node": 219645,
-          "target_node": 572849,
-          "goal_node": 219645,
-          "path_nodes": 1,
-          "path_steps": 0,
-          "outage_streak_end_slots": 0,
-          "status": "success"
-        },
-        {
-          "traverse_order": 3,
-          "purpose": "target",
-          "transmit": true,
           "start_node": 219645,
           "target_node": 572849,
           "goal_node": 572849,
@@ -288,20 +233,8 @@
         },
         {
           "traverse_order": 4,
-          "purpose": "upload_hub",
+          "purpose": "frozen_target",
           "transmit": false,
-          "start_node": 571848,
-          "target_node": 951000,
-          "goal_node": 571848,
-          "path_nodes": 1,
-          "path_steps": 0,
-          "outage_streak_end_slots": 0,
-          "status": "success"
-        },
-        {
-          "traverse_order": 4,
-          "purpose": "target",
-          "transmit": true,
           "start_node": 571848,
           "target_node": 951000,
           "goal_node": 951000,
@@ -312,44 +245,20 @@
         },
         {
           "traverse_order": 5,
-          "purpose": "upload_hub",
+          "purpose": "frozen_target",
           "transmit": false,
           "start_node": 948999,
           "target_node": 898374,
-          "goal_node": 932124,
-          "path_nodes": 160,
-          "path_steps": 159,
-          "outage_streak_end_slots": 0,
-          "status": "success"
-        },
-        {
-          "traverse_order": 5,
-          "purpose": "target",
-          "transmit": true,
-          "start_node": 949092,
-          "target_node": 898374,
           "goal_node": 898374,
-          "path_nodes": 385,
-          "path_steps": 384,
+          "path_nodes": 478,
+          "path_steps": 477,
           "outage_streak_end_slots": 0,
           "status": "success"
         },
         {
           "traverse_order": 6,
-          "purpose": "upload_hub",
+          "purpose": "frozen_target",
           "transmit": false,
-          "start_node": 900375,
-          "target_node": 661275,
-          "goal_node": 900375,
-          "path_nodes": 1,
-          "path_steps": 0,
-          "outage_streak_end_slots": 0,
-          "status": "success"
-        },
-        {
-          "traverse_order": 6,
-          "purpose": "target",
-          "transmit": true,
           "start_node": 900375,
           "target_node": 661275,
           "goal_node": 661275,
@@ -360,20 +269,8 @@
         },
         {
           "traverse_order": 7,
-          "purpose": "upload_hub",
+          "purpose": "frozen_target",
           "transmit": false,
-          "start_node": 663276,
-          "target_node": 846620,
-          "goal_node": 663276,
-          "path_nodes": 1,
-          "path_steps": 0,
-          "outage_streak_end_slots": 0,
-          "status": "success"
-        },
-        {
-          "traverse_order": 7,
-          "purpose": "target",
-          "transmit": true,
           "start_node": 663276,
           "target_node": 846620,
           "goal_node": 846620,
@@ -384,20 +281,8 @@
         },
         {
           "traverse_order": 8,
-          "purpose": "upload_hub",
+          "purpose": "frozen_target",
           "transmit": false,
-          "start_node": 844617,
-          "target_node": 557503,
-          "goal_node": 844617,
-          "path_nodes": 1,
-          "path_steps": 0,
-          "outage_streak_end_slots": 0,
-          "status": "success"
-        },
-        {
-          "traverse_order": 8,
-          "purpose": "target",
-          "transmit": true,
           "start_node": 844617,
           "target_node": 557503,
           "goal_node": 557503,
@@ -409,7 +294,10 @@
       ],
       "optimality_scope": "shortest feasible trajectory per planned segment on the adapted lattice"
     },
-    "planning_note": "MCO-A* uses a conservative binary outage-state approximation during search; the reported QoS metrics come from the final World's P_out*dt continuous-outage ledger.",
+    "planning_a2g": false,
+    "path_frozen_before_evaluation": true,
+    "upload_policy": "continuous in-flight upload; hover outside the inspection acceptance disk if pending",
+    "planning_note": "MCO-A* uses a conservative binary outage-state approximation during G2A-only search; the path is frozen before evaluation, and A2G is used only by the final World upload ledger.",
     "map_hashes": {
       "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
       "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
@@ -426,10 +314,10 @@
       "mission_complete": true,
       "qos_feasible": true,
       "termination_reason": "success",
-      "task_time_s": 532.0,
-      "transmission_delay_s": 82.10000000000001,
+      "task_time_s": 459.20000000000005,
+      "transmission_delay_s": 79.0,
       "max_continuous_outage_s": 4.153718800000009,
-      "uploaded_mb": 1500.0,
+      "uploaded_mb": 1499.9999999999982,
       "visited_inspection_points": 8
     }
   ]

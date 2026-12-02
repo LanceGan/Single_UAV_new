@@ -1,7 +1,7 @@
 {
   "protocol_version": "paper-final-v1",
   "cache_schema": "final-orders-v2",
-  "source_fingerprint": "0a41c7f84c9a121064bfe0721a2c342e78427fdfe359935a598ac708af387e0e",
+  "source_fingerprint": "cc2b07dc93edc349c9a2c4a1bd2cf8593e7c0fb1e469f5a6b14e6e1f19af8ef5",
   "orders": {
     "drm_ho": {
       "low": {

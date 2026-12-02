@@ -82,6 +82,7 @@ def route_metrics(
     *,
     speed_mps: float = PROTOCOL.speed_max_mps,
     energy_parameters: WuEnergyParameters = WuEnergyParameters(),
+    include_upload: bool = True,
 ) -> dict[str, object]:
     """Evaluate one decoded order using Wu's pairwise path library."""
     order = [int(node) for node in order]
@@ -104,11 +105,12 @@ def route_metrics(
             else:
                 current = 0.0
         upload_s = 0.0
-        for source, path in zip(route_nodes, paths):
-            if 1 <= source <= 8:
-                upload_s += float(payloads[source - 1]) / max(
-                    path.mean_rate_mb_s, 1e-12
-                )
+        if include_upload:
+            for source, path in zip(route_nodes, paths):
+                if 1 <= source <= 8:
+                    upload_s += float(payloads[source - 1]) / max(
+                        path.mean_rate_mb_s, 1e-12
+                    )
         flight_s = sail_distance / float(speed_mps)
         energy_j = sail_distance * energy_parameters.energy_j_per_m(speed_mps)
         qos_feasible = peak <= PROTOCOL.outage_budget_s
@@ -138,6 +140,7 @@ def route_metrics(
         "upload_time_s": upload_s,
         "mission_time_s": flight_s + upload_s if successful else math.inf,
         "energy_j": energy_j,
+        "uses_a2g": bool(include_upload),
         "max_cop": max_cop,
         "min_rsrp_dbm": min_rsrp,
         "peak_continuous_outage_s": peak,
@@ -153,7 +156,12 @@ def _fitness(
     objective: str,
     settings: WuPSOSettings,
 ) -> tuple[float, dict[str, object]]:
-    metrics = route_metrics(library, order, payloads)
+    metrics = route_metrics(
+        library,
+        order,
+        payloads,
+        include_upload=(objective == "mission"),
+    )
     if not metrics["path_success"]:
         return settings.infeasible_penalty, metrics
     qos_penalty = (
@@ -174,7 +182,7 @@ def solve_order_with_wu_pso(
     library: WuPathLibrary,
     payloads_mb: Sequence[float],
     *,
-    objective: str = "mission",
+    objective: str = "energy",
     settings: WuPSOSettings = WuPSOSettings(),
     n_inspections: int = 8,
 ) -> tuple[list[int], dict[str, object]]:
@@ -248,7 +256,7 @@ def solve_order_with_wu_pso(
         "best_metrics": global_metrics,
         "history": history,
         "uses_g2a": True,
-        "uses_a2g": True,
+        "uses_a2g": objective == "mission",
         "uses_payloads": True,
     }
 

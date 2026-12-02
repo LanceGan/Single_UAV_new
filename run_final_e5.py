@@ -434,6 +434,17 @@ def _is_complete(
             and bool(eval_payload.get("eval_best"))
             and bool(eval_payload.get("history"))
         )
+        if pipeline.trainer == "wu_astar_pso":
+            training_ok = training_ok and (
+                config.get("objective") == "energy"
+                and config.get("planning_a2g") is False
+                and config.get("path_frozen_before_evaluation") is True
+            )
+        if pipeline.trainer == "deterministic_mco":
+            training_ok = training_ok and (
+                config.get("planning_a2g") is False
+                and config.get("path_frozen_before_evaluation") is True
+            )
     else:
         required_arrays = ("episode_rewards", "episode_guided")
         if not all(key in history.files for key in required_arrays):
@@ -507,6 +518,8 @@ def build_command(
             str(ROOT / "run_wu_astar_pso.py"),
             "--level",
             level,
+            "--objective",
+            "energy",
             "--output_root",
             str(base),
         ]

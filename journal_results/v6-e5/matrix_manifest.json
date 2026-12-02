@@ -130,7 +130,7 @@
     "map_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/results/radio_maps_v6"
   },
   "order_cache_schema": "final-orders-v2",
-  "order_source_fingerprint": "0a41c7f84c9a121064bfe0721a2c342e78427fdfe359935a598ac708af387e0e",
+  "order_source_fingerprint": "cc2b07dc93edc349c9a2c4a1bd2cf8593e7c0fb1e469f5a6b14e6e1f19af8ef5",
   "device": "cpu",
   "component_root": null,
   "jobs": [
@@ -889,10 +889,12 @@
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/run_wu_astar_pso.py",
         "--level",
         "low",
+        "--objective",
+        "energy",
         "--output_root",
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
-      "complete": false,
+      "complete": true,
       "device": "cpu",
       "reuse_group": null
     },
@@ -916,10 +918,12 @@
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/run_wu_astar_pso.py",
         "--level",
         "medium",
+        "--objective",
+        "energy",
         "--output_root",
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
-      "complete": false,
+      "complete": true,
       "device": "cpu",
       "reuse_group": null
     },
@@ -943,14 +947,16 @@
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/run_wu_astar_pso.py",
         "--level",
         "high",
+        "--objective",
+        "energy",
         "--output_root",
         "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/wu_astar_pso"
       ],
-      "complete": false,
+      "complete": true,
       "device": "cpu",
       "reuse_group": null
     }
   ],
-  "pending_count": 12,
-  "created_at_unix": 1796187762.702247
+  "pending_count": 9,
+  "created_at_unix": 1796196930.0874481
 }
