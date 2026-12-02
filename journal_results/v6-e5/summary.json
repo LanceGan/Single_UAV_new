@@ -1,13 +1,35 @@
 {
   "protocol_version": "paper-final-v1",
-  "source_commit": "afa75727c3e37d2cd9a8754a838ae7e6d1c344c3",
-  "output_root": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5",
-  "expected_records": 3,
+  "source_commit": "6569ee7b737ca0e586e4c31a7e42383399197244",
+  "output_root": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5",
+  "expected_records": 18,
   "present_records": 3,
   "status_counts": {
+    "missing": 15,
     "valid_qos_feasible": 3
   },
   "records": [
+    {
+      "pipeline_id": "communication_tsp_ca_td3",
+      "display_name": "Communication-oriented TSP + CA-TD3",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/communication_tsp_ca_td3/baseline/low/td3_bc"
+    },
+    {
+      "pipeline_id": "communication_tsp_ca_td3",
+      "display_name": "Communication-oriented TSP + CA-TD3",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/communication_tsp_ca_td3/baseline/medium/td3_bc"
+    },
+    {
+      "pipeline_id": "communication_tsp_ca_td3",
+      "display_name": "Communication-oriented TSP + CA-TD3",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/communication_tsp_ca_td3/baseline/high/td3_bc"
+    },
     {
       "pipeline_id": "mco_astar_eeap_pso",
       "display_name": "MCO-A* + EEAP-PSO",
@@ -47,7 +69,7 @@
       "uploaded_mb": 450.00000000000017,
       "expected_upload_mb": 450.0,
       "visited_inspection_points": 8,
-      "training_episodes": 3000,
+      "training_episodes": 0,
       "evaluation_episodes": 0,
       "eval_best_episode": null,
       "protocol_version": "paper-final-v1",
@@ -55,8 +77,8 @@
         "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
         "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
       },
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/low",
-      "result_file": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/low/metrics.json"
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/low",
+      "result_file": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/low/metrics.json"
     },
     {
       "pipeline_id": "mco_astar_eeap_pso",
@@ -97,7 +119,7 @@
       "uploaded_mb": 899.9999999999998,
       "expected_upload_mb": 900.0,
       "visited_inspection_points": 8,
-      "training_episodes": 3000,
+      "training_episodes": 0,
       "evaluation_episodes": 0,
       "eval_best_episode": null,
       "protocol_version": "paper-final-v1",
@@ -105,8 +127,8 @@
         "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
         "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
       },
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/medium",
-      "result_file": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/medium/metrics.json"
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/medium",
+      "result_file": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/medium/metrics.json"
     },
     {
       "pipeline_id": "mco_astar_eeap_pso",
@@ -147,7 +169,7 @@
       "uploaded_mb": 1500.0,
       "expected_upload_mb": 1500.0,
       "visited_inspection_points": 8,
-      "training_episodes": 3000,
+      "training_episodes": 0,
       "evaluation_episodes": 0,
       "eval_best_episode": null,
       "protocol_version": "paper-final-v1",
@@ -155,8 +177,92 @@
         "RadioMap_G2A.npz": "3f659c082bc76aceb0fb7d23bf26661e3ac3f417e3be343de9639ba4db132f8b",
         "RadioMap_A2G.npz": "8c528ba5df055ac9208bb66acf073f4fa35d08d09935c16e380e8fd9ef4a05ed"
       },
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/high",
-      "result_file": "/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/high/metrics.json"
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/high",
+      "result_file": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/high/metrics.json"
+    },
+    {
+      "pipeline_id": "eega_td3",
+      "display_name": "EEGA + TD3",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/eega_td3/baseline/low/td3"
+    },
+    {
+      "pipeline_id": "eega_td3",
+      "display_name": "EEGA + TD3",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/eega_td3/baseline/medium/td3"
+    },
+    {
+      "pipeline_id": "eega_td3",
+      "display_name": "EEGA + TD3",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/eega_td3/baseline/high/td3"
+    },
+    {
+      "pipeline_id": "weighted_tsp_td3",
+      "display_name": "Weighted-TSP + TD3",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/low/td3"
+    },
+    {
+      "pipeline_id": "weighted_tsp_td3",
+      "display_name": "Weighted-TSP + TD3",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/medium/td3"
+    },
+    {
+      "pipeline_id": "weighted_tsp_td3",
+      "display_name": "Weighted-TSP + TD3",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/high/td3"
+    },
+    {
+      "pipeline_id": "sa_d3qn",
+      "display_name": "SA-D3QN",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/sa_d3qn/low/d3qn"
+    },
+    {
+      "pipeline_id": "sa_d3qn",
+      "display_name": "SA-D3QN",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/sa_d3qn/medium/d3qn"
+    },
+    {
+      "pipeline_id": "sa_d3qn",
+      "display_name": "SA-D3QN",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/sa_d3qn/high/d3qn"
+    },
+    {
+      "pipeline_id": "drl_sa",
+      "display_name": "DRL-SA",
+      "level": "low",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/low/d3qn"
+    },
+    {
+      "pipeline_id": "drl_sa",
+      "display_name": "DRL-SA",
+      "level": "medium",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/medium/d3qn"
+    },
+    {
+      "pipeline_id": "drl_sa",
+      "display_name": "DRL-SA",
+      "level": "high",
+      "status": "missing",
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/high/d3qn"
     }
   ],
   "notes": [

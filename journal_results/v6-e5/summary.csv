@@ -1,4 +1,19 @@
 pipeline_id,display_name,level,status,feasible,mission_complete,inspection_order,payload_total_mb,task_time_s,transmission_delay_s,objective_s,max_continuous_outage_s,uploaded_mb,training_episodes,eval_best_episode,protocol_version,source_path
-mco_astar_eeap_pso,MCO-A* + EEAP-PSO,low,valid_qos_feasible,True,True,8-6-1-2-7-3-5-4,450.0,481.70000000000005,25.3,507.00000000000006,4.153718800000009,450.00000000000017,3000,,paper-final-v1,/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/low
-mco_astar_eeap_pso,MCO-A* + EEAP-PSO,medium,valid_qos_feasible,True,True,8-6-1-2-7-3-5-4,900.0,503.5,49.800000000000004,553.3,4.153718800000009,899.9999999999998,3000,,paper-final-v1,/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/medium
-mco_astar_eeap_pso,MCO-A* + EEAP-PSO,high,valid_qos_feasible,True,True,8-6-1-2-7-3-5-4,1500.0,532.0,82.10000000000001,614.1,4.153718800000009,1500.0,3000,,paper-final-v1,/Users/ganruijie.1/grj/Single_UAV_new/journal_results/v6-e5/mco_astar_eeap_pso/high
+communication_tsp_ca_td3,Communication-oriented TSP + CA-TD3,low,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/communication_tsp_ca_td3/baseline/low/td3_bc
+communication_tsp_ca_td3,Communication-oriented TSP + CA-TD3,medium,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/communication_tsp_ca_td3/baseline/medium/td3_bc
+communication_tsp_ca_td3,Communication-oriented TSP + CA-TD3,high,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/communication_tsp_ca_td3/baseline/high/td3_bc
+mco_astar_eeap_pso,MCO-A* + EEAP-PSO,low,valid_qos_feasible,True,True,8-6-1-2-7-3-5-4,450.0,481.70000000000005,25.3,507.00000000000006,4.153718800000009,450.00000000000017,0,,paper-final-v1,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/low
+mco_astar_eeap_pso,MCO-A* + EEAP-PSO,medium,valid_qos_feasible,True,True,8-6-1-2-7-3-5-4,900.0,503.5,49.800000000000004,553.3,4.153718800000009,899.9999999999998,0,,paper-final-v1,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/medium
+mco_astar_eeap_pso,MCO-A* + EEAP-PSO,high,valid_qos_feasible,True,True,8-6-1-2-7-3-5-4,1500.0,532.0,82.10000000000001,614.1,4.153718800000009,1500.0,0,,paper-final-v1,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/mco_astar_eeap_pso/high
+eega_td3,EEGA + TD3,low,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/eega_td3/baseline/low/td3
+eega_td3,EEGA + TD3,medium,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/eega_td3/baseline/medium/td3
+eega_td3,EEGA + TD3,high,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/eega_td3/baseline/high/td3
+weighted_tsp_td3,Weighted-TSP + TD3,low,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/low/td3
+weighted_tsp_td3,Weighted-TSP + TD3,medium,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/medium/td3
+weighted_tsp_td3,Weighted-TSP + TD3,high,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/weighted_tsp_td3/baseline/high/td3
+sa_d3qn,SA-D3QN,low,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/sa_d3qn/low/d3qn
+sa_d3qn,SA-D3QN,medium,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/sa_d3qn/medium/d3qn
+sa_d3qn,SA-D3QN,high,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/sa_d3qn/high/d3qn
+drl_sa,DRL-SA,low,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/low/d3qn
+drl_sa,DRL-SA,medium,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/medium/d3qn
+drl_sa,DRL-SA,high,missing,,,,,,,,,,,,,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v6-e5/drl_sa/high/d3qn
