@@ -5,7 +5,13 @@ import numpy as np
 import pytest
 
 from build_final_sync_bundle import inspect_run, main, sha256_file
+from evaluate_d3qn import D3QN_G2A_STATE_SCHEMA
 from evaluate_policy import STATE_SCHEMA, _map_hashes
+from final_launch_profiles import (
+    CA_TD3_PROFILE,
+    PROFILE_VERSION,
+    SA_D3QN_PROFILE,
+)
 from simulation_protocol import PROTOCOL
 
 
@@ -48,12 +54,61 @@ def _run_dir(tmp_path, *, algorithm="td3_bc", dist_max=None):
         "objective_w1": 0.5,
         "objective_w2": 0.5,
     }
+    profile = SA_D3QN_PROFILE if algorithm == "d3qn" else CA_TD3_PROFILE
+    config.update(
+        {
+            "a2g_blind": profile.a2g_blind,
+            "state_dim": profile.state_dim,
+            "heading_representation": profile.heading_representation,
+            "heading_residual_limit_deg": profile.heading_residual_limit_deg,
+            "target_bearing_pretrain_updates": (
+                profile.target_bearing_pretrain_updates
+            ),
+            "target_bearing_pretrain_samples": (
+                profile.target_bearing_pretrain_samples
+            ),
+            "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+            "acceptance_radius_m": profile.acceptance_radius_m,
+            "arrival_mode": profile.arrival_mode,
+            "target_bearing_pretraining": {
+                "updates": profile.target_bearing_pretrain_updates,
+                "samples": profile.target_bearing_pretrain_samples,
+            },
+            "teacher": profile.teacher,
+            "guide_prob": profile.guide_prob,
+            "guide_min_prob": profile.guide_min_prob,
+            "guided_warmup_episodes": profile.guided_warmup_episodes,
+            "bc_weight": profile.bc_weight,
+            "bc_min_weight": profile.bc_min_weight,
+            "bc_decay_episodes": profile.bc_decay_episodes,
+            "demo_fraction": profile.demo_fraction,
+        }
+    )
     if algorithm == "d3qn":
         config.update(
             {
                 "action_count": 33,
                 "action_schema": "hover + 16 absolute headings at 10 and 20 m/s",
-                "a2g_blind": False,
+                "state_schema": D3QN_G2A_STATE_SCHEMA,
+                "pretrain_demo_episodes": profile.pretrain_demo_episodes,
+                "pretrain_updates": profile.pretrain_updates,
+                "n_step": profile.n_step,
+                "action_repeat": profile.action_repeat,
+                "epsilon_start": profile.epsilon_start,
+                "epsilon_end": profile.epsilon_end,
+                "epsilon_decay_steps": profile.epsilon_decay_steps,
+                "target_bearing_outage_weight": (
+                    profile.target_bearing_outage_weight
+                ),
+                "target_bearing_dagger_iterations": (
+                    profile.target_bearing_dagger_iterations
+                ),
+                "mapguide_navigation_pretrain_trajectories": (
+                    profile.mapguide_navigation_pretrain_trajectories
+                ),
+                "mapguide_navigation_pretrain_updates": (
+                    profile.mapguide_navigation_pretrain_updates
+                ),
             }
         )
     (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
@@ -101,6 +156,8 @@ def test_inspect_run_records_actor_and_metrics(tmp_path):
     assert record["run_id"].startswith("E5__method__low__td3_bc")
     assert record["actor"].name == "td3_bc_td3_actoreval_best.pth"
     assert record["actor_sha256"] == sha256_file(record["actor"])
+    assert record["launch_profile"]["version"] == PROFILE_VERSION
+    assert record["launch_profile"]["name"] == "ca_td3"
     assert record["metrics"]["objective_s"] == pytest.approx(507.0)
     assert record["metrics"]["max_contiguous_outage_s"] == pytest.approx(1.38)
 
@@ -109,6 +166,16 @@ def test_inspect_run_rejects_wrong_dist_max(tmp_path):
     run = _run_dir(tmp_path, dist_max=0.002)
 
     with pytest.raises(ValueError, match="dist_max"):
+        inspect_run(run, "mac")
+
+
+def test_inspect_run_rejects_wrong_launch_profile(tmp_path):
+    run = _run_dir(tmp_path)
+    config = json.loads((run / "run_config.json").read_text(encoding="utf-8"))
+    config["a2g_blind"] = True
+    (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="frozen launch profile"):
         inspect_run(run, "mac")
 
 
@@ -137,6 +204,9 @@ def test_cli_builds_bundle_and_rejects_conflicting_overwrite(tmp_path, capsys, m
     bundle = Path(payload["bundles"][0]["bundle"])
     manifest = json.loads((bundle / "MANIFEST.json").read_text(encoding="utf-8"))
     assert manifest["schema"] == "final-sync-manifest-v1"
+    assert manifest["launch_profile_version"] == PROFILE_VERSION
+    assert manifest["launch_profile"]["name"] == "ca_td3"
+    assert manifest["launch_profile_sha256"]
     assert manifest["actor"]["bundle_sha256"] == sha256_file(bundle / "actor_eval_best.pth")
 
     (run / "models" / "td3_bc_td3_actoreval_best.pth").write_bytes(b"different")

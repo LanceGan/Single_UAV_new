@@ -404,6 +404,40 @@ def test_full_speed_progress_outweighs_time_cost(monkeypatch):
     assert terms["progress"] + terms["time"] == pytest.approx(world.delta_T * world.REWARD_SCALE, rel=1e-6)
 
 
+def test_reward_curriculum_stage1_removes_delay_and_adds_stall_boundary_terms():
+    world = _world()
+    world.configure_reward_curriculum(
+        delay_weight=0.0,
+        qos_weight=0.0,
+        stall_penalty_s=0.5,
+        boundary_event_penalty_s=5.0,
+    )
+    world._stall_run = 1
+
+    reward = world.get_reward(fa=0.01, dis_forward=0.0, pending_upload=True)
+    terms = world.reward_summary()
+
+    assert reward == pytest.approx(sum(terms.values()))
+    assert terms["delay"] == pytest.approx(0.0)
+    assert terms["idle"] == pytest.approx(-0.5 * world.REWARD_SCALE)
+    assert terms["boundary"] == pytest.approx(
+        (-0.01 * world.BOUNDARY_SCALE - 5.0) * world.REWARD_SCALE
+    )
+
+
+def test_reward_curriculum_stage3_restores_exact_formal_terms():
+    world = _world()
+    world.configure_reward_curriculum()
+    world._stall_run = 1
+
+    world.get_reward(fa=0.0, dis_forward=0.25, pending_upload=True)
+    terms = world.reward_summary()
+
+    assert terms["delay"] == pytest.approx(-world.delta_T * world.REWARD_SCALE)
+    assert terms["idle"] == pytest.approx(0.0)
+    assert terms["boundary"] == pytest.approx(0.0)
+
+
 def test_pending_upload_slot_is_charged_as_transmission_delay(monkeypatch):
     world = _world()
     _constant_radio(monkeypatch, world, snr_db=-100.0)
@@ -474,7 +508,7 @@ def test_outage_slots_are_not_rewarded_per_slot(monkeypatch):
     _, reward, _, _, _ = world.step_inside(np.zeros(2), state, 0)
     assert world.out_time == world.delta_T
     assert reward == pytest.approx(sum(world.reward_summary().values()))
-    assert set(world.reward_summary()) == {"time", "delay", "progress", "boundary", "upload", "arrival",
+    assert set(world.reward_summary()) == {"time", "delay", "progress", "boundary", "idle", "upload", "arrival",
                                             "completion", "incomplete_upload", "timeout", "qos"}
 
 

@@ -1,4 +1,4 @@
-"""Run Mac-owned final-v6 E5 jobs with a continuous worker pool."""
+"""Run Mac-owned official final E5 jobs with a continuous worker pool."""
 
 from __future__ import annotations
 
@@ -16,6 +16,14 @@ from pathlib import Path
 
 import numpy as np
 
+from final_launch_profiles import (
+    PROFILE_VERSION,
+    get_profile,
+    navigation_cli_args,
+    profile_metadata,
+    run_config_matches_profile,
+    sinr_behavior_cli_args,
+)
 from run_final_e5 import (
     ORDER_CACHE_SCHEMA,
     acquire_output_lock,
@@ -26,8 +34,8 @@ from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT_ROOT = ROOT / "journal_results" / "final-v6" / "mac"
-ORDERS_PATH = ROOT / "journal_results" / "v6-e5" / "orders.json"
+OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v2" / "mac"
+ORDERS_PATH = ROOT / "journal_results" / "e5-official-v2" / "orders.json"
 LEVELS = ("low", "medium", "high")
 
 
@@ -40,12 +48,15 @@ class Job:
     output_root: Path
     actual_run_dir: Path
     command: tuple[str, ...]
+    launch_profile: str | None = None
 
 
 def _orders():
     payload = json.loads(ORDERS_PATH.read_text(encoding="utf-8"))
     if payload.get("protocol_version") != PROTOCOL.version:
         raise ValueError("cached order protocol does not match the active protocol")
+    if payload.get("launch_profile_version") != PROFILE_VERSION:
+        raise ValueError("cached order launch profile is stale")
     if payload.get("cache_schema") != ORDER_CACHE_SCHEMA:
         raise ValueError("cached order schema is stale; regenerate orders.json")
     if payload.get("source_fingerprint") != order_source_fingerprint():
@@ -84,29 +95,6 @@ def _common(python: str, level: str, order, output_root: Path):
     ]
 
 
-def _ca_flags():
-    return [
-        "--algorithm",
-        "td3_bc",
-        "--teacher",
-        "mapguide",
-        "--guide_prob",
-        "0.5",
-        "--guide_min_prob",
-        "0.5",
-        "--guided_warmup_episodes",
-        "400",
-        "--bc_weight",
-        "1.0",
-        "--bc_min_weight",
-        "0.25",
-        "--bc_decay_episodes",
-        "600",
-        "--demo_fraction",
-        "0.25",
-    ]
-
-
 def _actual_run_dir(output_root: Path, level: str, algorithm: str):
     return output_root / "baseline" / level / algorithm
 
@@ -116,19 +104,20 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
     jobs: list[Job] = []
 
     e5_groups = (
-        ("communication_tsp_ca_td3", "td3_bc"),
-        ("eega_td3", "td3"),
+        ("communication_tsp_ca_td3", "ca_td3"),
+        ("eega_td3", "eega_td3"),
     )
-    for group, algorithm in e5_groups:
+    for group, profile_name in e5_groups:
+        profile = get_profile(profile_name)
         for level in LEVELS:
             output_root = OUTPUT_ROOT / group
             command = _common(
                 python, level, orders[group][level]["order"], output_root
             )
-            if algorithm == "td3_bc":
-                command += _ca_flags()
-            else:
-                command += ["--algorithm", "td3"]
+            command += navigation_cli_args(profile)
+            command += sinr_behavior_cli_args(profile)
+            if profile.a2g_blind:
+                command.append("--a2g_blind")
             jobs.append(
                 Job(
                     job_id=f"E5/{group}/{level}",
@@ -136,8 +125,11 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
                     level=level,
                     order=tuple(orders[group][level]["order"]),
                     output_root=output_root,
-                    actual_run_dir=_actual_run_dir(output_root, level, algorithm),
+                    actual_run_dir=_actual_run_dir(
+                        output_root, level, profile.algorithm
+                    ),
                     command=tuple(command),
+                    launch_profile=profile.name,
                 )
             )
 
@@ -289,21 +281,10 @@ def complete(job: Job) -> bool:
     )
     if not common_ok:
         return False
-    if algorithm == "td3_bc":
-        if not (
-            config.get("teacher") == "mapguide"
-            and _float_close(config.get("bc_weight"), 1.0)
-            and _float_close(config.get("bc_min_weight"), 0.25)
-            and int(config.get("bc_decay_episodes", -1)) == 600
-            and _float_close(config.get("demo_fraction"), 0.25)
-        ):
-            return False
-    elif algorithm == "td3":
-        if not np.isclose(expected_guide[0], 0.0) or not np.isclose(
-            expected_guide[1], 0.0
-        ):
-            return False
-    else:
+    if job.launch_profile is None:
+        return False
+    profile = get_profile(job.launch_profile)
+    if not run_config_matches_profile(config, profile):
         return False
     if not (
         eval_payload.get("eval_best")
@@ -381,6 +362,7 @@ def main() -> None:
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
     manifest = {
         "protocol_version": PROTOCOL.version,
+        "launch_profile_version": PROFILE_VERSION,
         "order_cache_schema": ORDER_CACHE_SCHEMA,
         "order_source_fingerprint": order_source_fingerprint(),
         "source_commit": subprocess.check_output(
@@ -391,6 +373,11 @@ def main() -> None:
         "jobs": [
             {
                 **asdict(job),
+                "launch_profile_metadata": (
+                    profile_metadata(job.launch_profile)
+                    if job.launch_profile is not None
+                    else None
+                ),
                 "command": list(job.command),
                 "output_root": str(job.output_root),
                 "actual_run_dir": str(job.actual_run_dir),

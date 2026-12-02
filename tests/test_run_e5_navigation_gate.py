@@ -1,0 +1,70 @@
+import run_e5_navigation_gate as gate
+from simulation_protocol import PROTOCOL
+
+
+def _orders():
+    return {
+        pipeline_id: {
+            "low": {
+                "order": [1, 8, 6, 5, 2, 7, 3, 4],
+                "meta": {},
+            }
+        }
+        for pipeline_id in gate.GATE_PIPELINES
+    }
+
+
+def test_gate_builds_four_low_load_100_episode_jobs():
+    jobs = gate.build_jobs(python="python3", orders=_orders())
+
+    assert [job.pipeline_id for job in jobs] == list(gate.GATE_PIPELINES)
+    for job in jobs:
+        command = list(job.command)
+        assert command[command.index("--data_level") + 1] == "low"
+        assert command[command.index("--episodes") + 1] == "100"
+        assert command[command.index("--eval_interval") + 1] == "5"
+        assert command[command.index("--total_steps") + 1] == str(
+            PROTOCOL.horizon_steps
+        )
+        assert "navigation-gates" in job.output.parts
+
+
+def test_gate_commands_preserve_blind_profiles():
+    jobs = {
+        job.pipeline_id: job
+        for job in gate.build_jobs(python="python3", orders=_orders())
+    }
+
+    assert "--a2g_blind" not in jobs["drm_ho"].command
+    assert "--a2g_blind" not in jobs["distance_tsp_ca_td3"].command
+    assert "--a2g_blind" in jobs["eega_td3"].command
+    assert "--a2g_blind" in jobs["sa_d3qn"].command
+
+
+def test_gate_classification_ignores_pretraining_episode_zero():
+    history = [
+        {"episode": 0, "visited_inspection_points": 8},
+        {"episode": 5, "visited_inspection_points": 4},
+        {"episode": 10, "visited_inspection_points": 2},
+    ]
+    assert gate.classify_gate(history) == {
+        "gate_status": "pass",
+        "max_visited": 4,
+        "latest_visited": 2,
+        "last_evaluated_episode": 10,
+    }
+
+
+def test_gate_classification_flags_failure_and_regression():
+    assert gate.classify_gate(
+        [
+            {"episode": 5, "visited_inspection_points": 1},
+            {"episode": 10, "visited_inspection_points": 1},
+        ]
+    )["gate_status"] == "fail"
+    assert gate.classify_gate(
+        [
+            {"episode": 5, "visited_inspection_points": 4},
+            {"episode": 10, "visited_inspection_points": 1},
+        ]
+    )["gate_status"] == "regressed"

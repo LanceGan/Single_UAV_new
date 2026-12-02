@@ -12,6 +12,7 @@ from simulation_protocol import load_protocol
 
 
 class World(object):
+    PROGRESS_SCHEMA = "signed_endpoint_distance_v1"
     # Reward terms are designed in seconds of the objective T + tau, then
     # scaled once by REWARD_SCALE so returns stay in a critic-friendly range.
     REWARD_SCALE = 0.01
@@ -28,6 +29,7 @@ class World(object):
     NEIGHBOR_DIRECTIONS = 8
     STALL_DISTANCE = 1e-3  # slots moving less than this count as motionless
     QOS_ENFORCEMENT_MODES = ("hard", "continue")
+    ARRIVAL_MODES = ("segment", "endpoint")
 
     def __init__(self, length=10, width=10, uav_num=1, user_num=10,dist_max=0.10,
                  delta_t=0.5,t=200, uav_h=1,
@@ -47,7 +49,9 @@ class World(object):
                  boundary_scale=None,
                  arrival_reward=None,
                  completion_reward=None,
-                 infeasible_penalty=None):
+                 infeasible_penalty=None,
+                 acceptance_radius_override_m=None,
+                 arrival_mode="segment"):
         if variant not in self.VARIANTS:
             raise ValueError(f"unknown variant {variant!r}; expected one of {self.VARIANTS}")
         if qos_enforcement not in self.QOS_ENFORCEMENT_MODES:
@@ -77,6 +81,9 @@ class World(object):
         if not 0.0 < self.outage_probability_threshold <= 1.0:
             raise ValueError("outage_probability_threshold must be in (0, 1]")
         self.a2g_blind = bool(a2g_blind)
+        # Baselines whose published input does not include an A2G uplink map
+        # receive no A2G-rate-shaped positive reward.
+        self.reward_a2g_aware = not self.a2g_blind
         if self.a2g_blind and self.map_neighborhood:
             raise ValueError("a2g_blind is not supported with the AB map-neighborhood variant")
         self.state_dim = (self.BASE_STATE_DIM - (1 if self.a2g_blind else 0)
@@ -94,6 +101,12 @@ class World(object):
         if infeasible_penalty is not None:
             self.INFEASIBLE_PENALTY = float(infeasible_penalty)
         self.uav_num = uav_num  # 总的无人机数目
+        if arrival_mode not in self.ARRIVAL_MODES:
+            raise ValueError(
+                f"unknown arrival_mode {arrival_mode!r}; "
+                f"expected one of {self.ARRIVAL_MODES}"
+            )
+        self.arrival_mode = arrival_mode
         self.users_path = users_name # 用户位置存储路径
         self.user_num = user_num  # 用户数目
         self.Users = []
@@ -110,6 +123,10 @@ class World(object):
         self.fa = 0.0  # 出界
         self.r = 0.0  # 奖励
         self.reward_term_totals = self._empty_reward_terms()
+        self.delay_reward_weight = 1.0
+        self.qos_reward_weight = 1.0
+        self.stall_penalty_s = 0.0
+        self.boundary_event_penalty_s = 0.0
         self.terminal = False
         self.total_engy = 0.0
         # Cumulative outage is retained as a diagnostic.  The hard QoS
@@ -169,7 +186,13 @@ class World(object):
                 protocol.training_seed if fading_seed is None else int(fading_seed)
             )
             self.SIR_THRESHOLD_COMM = float(protocol.g2a_sinr_threshold_db)
-            self.distance = float(protocol.acceptance_radius_m) / 100.0
+            acceptance_radius_m = float(protocol.acceptance_radius_m)
+            if acceptance_radius_override_m is not None:
+                acceptance_radius_m = float(acceptance_radius_override_m)
+            if acceptance_radius_m <= 0.0:
+                raise ValueError("acceptance radius must be positive")
+            self.acceptance_radius_m = acceptance_radius_m
+            self.distance = acceptance_radius_m / 100.0
             if not np.isclose(
                 self.outage_probability_threshold,
                 protocol.outage_probability_threshold,
@@ -190,6 +213,7 @@ class World(object):
             self.a2g_snr_min = float(self.radio_maps.a2g_snr.min())
             self.a2g_snr_max = float(self.radio_maps.a2g_snr.max())
         self.current_a2g_snr = 0.0
+        self.current_g2a_sinr = 0.0
         self.current_g2a_outage_probability = 0.0
         self.transmit = False # 是否完成数据传输
         self.trans_delay_start = 0
@@ -372,13 +396,47 @@ class World(object):
             if self.protocol_mode == "final"
             else self.dist_max / self.delta_T
         )
+        boundary_penalty = -fa * self.BOUNDARY_SCALE
+        if fa > 0.0:
+            boundary_penalty -= self.boundary_event_penalty_s
         terms = {
             "time": -self.delta_T * 2.0 * self.objective_w1,
-            "delay": (-self.delta_T * 2.0 * self.objective_w2) if pending_upload else 0.0,
+            "delay": (
+                -self.delta_T
+                * 2.0
+                * self.objective_w2
+                * self.delay_reward_weight
+            ) if pending_upload else 0.0,
             "progress": self.PROGRESS_WEIGHT * dis_forward / speed,
-            "boundary": -fa * self.BOUNDARY_SCALE,
+            "boundary": boundary_penalty,
+            "idle": (
+                -self.stall_penalty_s
+                if getattr(self, "_stall_run", 0) > 0
+                else 0.0
+            ),
         }
         return sum(self.add_scaled_term(name, value) for name, value in terms.items())
+
+    def configure_reward_curriculum(
+        self,
+        *,
+        delay_weight=1.0,
+        qos_weight=1.0,
+        stall_penalty_s=0.0,
+        boundary_event_penalty_s=0.0,
+    ):
+        values = {
+            "delay_weight": float(delay_weight),
+            "qos_weight": float(qos_weight),
+            "stall_penalty_s": float(stall_penalty_s),
+            "boundary_event_penalty_s": float(boundary_event_penalty_s),
+        }
+        if any(value < 0.0 for value in values.values()):
+            raise ValueError("curriculum reward weights must be non-negative")
+        self.delay_reward_weight = values["delay_weight"]
+        self.qos_reward_weight = values["qos_weight"]
+        self.stall_penalty_s = values["stall_penalty_s"]
+        self.boundary_event_penalty_s = values["boundary_event_penalty_s"]
 
     def add_scaled_term(self, name, seconds):
         value = seconds * self.REWARD_SCALE
@@ -390,7 +448,7 @@ class World(object):
 
     @staticmethod
     def _empty_reward_terms():
-        return {name: 0.0 for name in ("time", "delay", "progress", "boundary", "upload",
+        return {name: 0.0 for name in ("time", "delay", "progress", "boundary", "idle", "upload",
                                        "arrival", "completion", "incomplete_upload", "timeout", "qos")}
 
     def add_reward_term(self, name, value):
@@ -493,6 +551,7 @@ class World(object):
         MaxSINR_A2G = self.get_date_rate_A2G(uav_location)  # 空对地的最大dB
         MaxSINR_G2A = self.get_date_rate_G2A(uav_location)  # 地对空的最大dB
         self.current_a2g_snr = MaxSINR_A2G
+        self.current_g2a_sinr = self.get_date_rate_G2A(uav_location)
         self.current_g2a_outage_probability = self.get_g2a_outage_probability(uav_location)
         g2a_outage = (
             self.current_g2a_outage_probability >= self.outage_probability_threshold
@@ -524,7 +583,11 @@ class World(object):
                 self.trans_delay += self.trans_delay_end-self.trans_delay_start
 
         reward += self.get_reward(fa, reduce_dis, pending_upload)
-        if self.last_uploaded_data > 0 and self.current_payload > 0:
+        if (
+            self.reward_a2g_aware
+            and self.last_uploaded_data > 0
+            and self.current_payload > 0
+        ):
             reward += self.add_scaled_term("upload", self.UPLOAD_LEG_REWARD * self.last_uploaded_data / self.current_payload)
 
         # The hard QoS constraint limits one continuous outage segment.  In
@@ -536,7 +599,10 @@ class World(object):
             and not self.qos_violated
         ):
             self.qos_violated = True
-            reward += self.add_scaled_term("qos", -self.INFEASIBLE_PENALTY)
+            reward += self.add_scaled_term(
+                "qos",
+                -self.INFEASIBLE_PENALTY * self.qos_reward_weight,
+            )
             if self.qos_enforcement == "hard":
                 self.terminal = False
                 self.r = reward
@@ -640,6 +706,7 @@ class World(object):
         self.g2a_sector_override = self._initial_g2a_sector_override
         initial_location = np.array([[self.UAVs[0].x, self.UAVs[0].y]])
         self.current_a2g_snr = self.get_date_rate_A2G(initial_location)
+        self.current_g2a_sinr = self.get_date_rate_G2A(initial_location)
         self.current_g2a_outage_probability = self.get_g2a_outage_probability(initial_location)
         self._final_previous_position = initial_location[0].copy()
         return self.observe(self.target_loc), self.t
@@ -735,18 +802,33 @@ class World(object):
         else:
             self._stall_run = 0
 
-        distance_before = self._segment_disk_distance(
-            start_position, start_position, self.target_loc
+        old_target = np.asarray(self.target_loc, dtype=float).copy()
+        endpoint_distance_before = float(
+            np.linalg.norm(start_position - old_target)
         )
-        distance_after = self._segment_disk_distance(
-            start_position, end_position, self.target_loc
+        endpoint_distance_after = float(
+            np.linalg.norm(end_position - old_target)
         )
-        self.target_dis = distance_after
-        self.min_target_distance = min(self.min_target_distance, distance_after)
-        progress_m = max(0.0, (distance_before - distance_after) * 100.0)
+        if self.arrival_mode == "endpoint":
+            arrival_distance = endpoint_distance_after
+        else:
+            arrival_distance = self._segment_disk_distance(
+                start_position, end_position, old_target
+            )
+        self.target_dis = endpoint_distance_after
+        self.min_target_distance = min(
+            self.min_target_distance, endpoint_distance_after
+        )
+        # Signed endpoint progress prevents a forward/backward cycle from
+        # accumulating fictitious positive shaping. Arrival remains a separate
+        # protocol check and may still use segment-to-disk distance.
+        progress_m = (
+            endpoint_distance_before - endpoint_distance_after
+        ) * 100.0
 
         location = end_position.reshape(1, 2)
         self.current_a2g_snr = self.get_date_rate_A2G(location)
+        self.current_g2a_sinr = self.get_date_rate_G2A(location)
         self.current_g2a_outage_probability = self.get_g2a_outage_probability(location)
         outage_probability = float(self.current_g2a_outage_probability)
         self.out_time += outage_probability * self.delta_T
@@ -775,7 +857,11 @@ class World(object):
                 self.trans_delay_end = self.t
 
         reward = self.get_reward(fa, progress_m, pending_upload)
-        if uploaded > 0.0 and self.current_payload > 0.0:
+        if (
+            self.reward_a2g_aware
+            and uploaded > 0.0
+            and self.current_payload > 0.0
+        ):
             reward += self.add_scaled_term(
                 "upload",
                 self.UPLOAD_LEG_REWARD * uploaded / self.current_payload,
@@ -786,11 +872,14 @@ class World(object):
             and not self.qos_violated
         ):
             self.qos_violated = True
-            reward += self.add_scaled_term("qos", -self.INFEASIBLE_PENALTY)
+            reward += self.add_scaled_term(
+                "qos",
+                -self.INFEASIBLE_PENALTY * self.qos_reward_weight,
+            )
 
         done = False
         arrival_radius_world = self.distance
-        if distance_after <= arrival_radius_world:
+        if arrival_distance <= arrival_radius_world:
             if not self.transmit:
                 reward += self.add_scaled_term(
                     "incomplete_upload", -self.INFEASIBLE_PENALTY

@@ -24,6 +24,7 @@ from typing import Callable
 
 import numpy as np
 
+import final_launch_profiles as launch_profiles
 from simulation_protocol import PROTOCOL
 
 
@@ -45,6 +46,7 @@ def order_source_fingerprint() -> str:
     digest = hashlib.sha256()
     source_paths = (
         ROOT / "run_final_e5.py",
+        ROOT / "final_launch_profiles.py",
         ROOT / "final_sequences.py",
         ROOT / "sequence_optimizers.py",
         ROOT / "simulation_protocol.py",
@@ -119,6 +121,8 @@ class Pipeline:
     executor: str
     trainer: str
     a2g_blind: bool = False
+    # Kept for compatibility with the summary tooling. Official E5 runs are
+    # self-contained and never reuse component actors.
     reuse_group: str | None = None
     reuse_component: str | None = None
 
@@ -130,8 +134,6 @@ PIPELINES = (
         "priga",
         "CA-TD3",
         "ca_td3",
-        reuse_group="E1",
-        reuse_component="E1/ca_td3/baseline/{level}/td3_bc",
     ),
     Pipeline(
         "distance_tsp_ca_td3",
@@ -139,8 +141,6 @@ PIPELINES = (
         "distance_tsp",
         "CA-TD3",
         "ca_td3",
-        reuse_group="E3",
-        reuse_component="E3/distance_tsp_visible/baseline/{level}/td3_bc",
     ),
     Pipeline(
         "communication_tsp_ca_td3",
@@ -156,15 +156,21 @@ PIPELINES = (
         "MCO-A*",
         "deterministic_mco",
     ),
-    Pipeline("eega_td3", "EEGA + TD3", "eega", "TD3", "td3"),
+    Pipeline(
+        "eega_td3",
+        "EEGA + TD3",
+        "eega",
+        "TD3",
+        "td3",
+        a2g_blind=True,
+    ),
     Pipeline(
         "capud_priga_ppo",
         "PRIGA + CAPUD-inspired PPO (P3 adapted)",
         "priga",
         "CAPUD-inspired PPO",
         "capud_ppo",
-        reuse_group="E1",
-        reuse_component="E1/capud_ppo/baseline/{level}/ppo",
+        a2g_blind=True,
     ),
     Pipeline(
         "sa_d3qn",
@@ -182,22 +188,34 @@ PIPELINES = (
         "wu_astar_pso",
     ),
 )
-SHARED_PIPELINE_IDS = frozenset(
-    {"drm_ho", "distance_tsp_ca_td3", "capud_priga_ppo"}
-)
+# Compatibility name retained for summary tooling. No official E5 pipeline is
+# borrowed from E1/E3 anymore.
+SHARED_PIPELINE_IDS = frozenset()
+
+TRAINER_PROFILES = {
+    "ca_td3": launch_profiles.CA_TD3_PROFILE,
+    "td3": launch_profiles.EEGA_TD3_PROFILE,
+    "capud_ppo": launch_profiles.CAPUD_PPO_PROFILE,
+    "d3qn": launch_profiles.SA_D3QN_PROFILE,
+}
+
+
+def pipeline_profile(pipeline: Pipeline):
+    try:
+        return TRAINER_PROFILES[pipeline.trainer]
+    except KeyError as exc:
+        raise ValueError(
+            f"pipeline {pipeline.pipeline_id!r} has no learning profile"
+        ) from exc
 
 
 def select_pipelines(requested=(), *, include_shared=False):
+    del include_shared
     requested = set(requested)
     return tuple(
         pipeline
         for pipeline in PIPELINES
-        if (
-            pipeline.pipeline_id in requested
-            if requested
-            else include_shared
-            or pipeline.pipeline_id not in SHARED_PIPELINE_IDS
-        )
+        if not requested or pipeline.pipeline_id in requested
     )
 
 
@@ -220,38 +238,51 @@ def _final_sequence_solver(method: str) -> Callable:
 def solve_orders(output_root: Path, levels=LEVELS) -> dict[str, dict[str, object]]:
     cache_path = output_root / "orders.json"
     fingerprint = order_source_fingerprint()
+    orders: dict[str, dict[str, object]] = {}
     if cache_path.is_file():
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
         if (
             cached.get("protocol_version") == PROTOCOL.version
+            and cached.get("launch_profile_version")
+            == launch_profiles.PROFILE_VERSION
             and cached.get("cache_schema") == ORDER_CACHE_SCHEMA
             and cached.get("source_fingerprint") == fingerprint
         ):
-            return cached["orders"]
-    orders: dict[str, dict[str, object]] = {}
+            cached_orders = cached.get("orders", {})
+            if all(
+                level in cached_orders.get(pipeline.pipeline_id, {})
+                for pipeline in PIPELINES
+                for level in levels
+            ):
+                return cached_orders
+            orders = cached_orders
     for pipeline in PIPELINES:
         if pipeline.order_method == "wu_astar_pso":
-            orders[pipeline.pipeline_id] = {
-                level: {
-                    "order": None,
-                    "meta": {
-                        "method": "Wu A*-PSO task order",
-                        "external_solver": True,
+            pipeline_orders = orders.setdefault(pipeline.pipeline_id, {})
+            for level in levels:
+                pipeline_orders.setdefault(
+                    level,
+                    {
+                        "order": None,
+                        "meta": {
+                            "method": "Wu A*-PSO task order",
+                            "external_solver": True,
+                        },
                     },
-                }
-                for level in levels
-            }
+                )
             continue
         solver = _final_sequence_solver(pipeline.order_method)
-        orders[pipeline.pipeline_id] = {}
+        pipeline_orders = orders.setdefault(pipeline.pipeline_id, {})
         for level in levels:
+            if level in pipeline_orders:
+                continue
             order, meta = solver(level, seed=PROTOCOL.training_seed)
             order = [int(node) for node in order]
             if sorted(order) != list(range(1, 9)):
                 raise ValueError(
                     f"{pipeline.pipeline_id}/{level} is not a legal 8-point permutation"
                 )
-            orders[pipeline.pipeline_id][level] = {
+            pipeline_orders[level] = {
                 "order": order,
                 "meta": meta,
             }
@@ -260,6 +291,7 @@ def solve_orders(output_root: Path, levels=LEVELS) -> dict[str, dict[str, object
         json.dumps(
             {
                 "protocol_version": PROTOCOL.version,
+                "launch_profile_version": launch_profiles.PROFILE_VERSION,
                 "cache_schema": ORDER_CACHE_SCHEMA,
                 "source_fingerprint": fingerprint,
                 "orders": orders,
@@ -278,43 +310,15 @@ def run_dir(
     level: str,
     component_root: Path | None = None,
 ) -> Path:
-    if pipeline.reuse_group is not None:
-        if component_root is None:
-            return (
-                output_root
-                / pipeline.pipeline_id
-                / "baseline"
-                / level
-                / (
-                    "ppo"
-                    if pipeline.trainer == "capud_ppo"
-                    else "td3_bc"
-                )
-            )
-        if pipeline.reuse_component is None:
-            raise ValueError(
-                f"reused pipeline lacks a component path: "
-                f"{pipeline.pipeline_id}"
-            )
-        relative = component_root / pipeline.reuse_component.format(level=level)
-        direct = relative
-        if direct.exists():
-            return direct
-        candidates = sorted(component_root.glob(f"*/{relative.relative_to(component_root)}"))
-        existing = [path for path in candidates if path.exists()]
-        if len(existing) == 1:
-            return existing[0]
-        if len(existing) > 1:
-            raise ValueError(
-                f"multiple component runs match {pipeline.pipeline_id}/{level}: "
-                f"{existing}"
-            )
-        return direct
+    del component_root
     if pipeline.trainer == "d3qn":
         return output_root / pipeline.pipeline_id / level / "d3qn"
     if pipeline.trainer in ("deterministic_mco", "wu_astar_pso"):
         return output_root / pipeline.pipeline_id / level
-    algorithm = "td3_bc" if pipeline.trainer == "ca_td3" else "td3"
+    if pipeline.trainer == "capud_ppo":
+        algorithm = "ppo"
+    else:
+        algorithm = "td3_bc" if pipeline.trainer == "ca_td3" else "td3"
     return (
         output_root
         / pipeline.pipeline_id
@@ -373,14 +377,14 @@ def _is_complete(
     expected_episodes = (
         0 if deterministic else PROTOCOL.training_episodes
     )
-    expected_algorithm = {
-        "ca_td3": "td3_bc",
-        "td3": "td3",
-        "d3qn": "d3qn",
-        "capud_ppo": "ppo",
-        "deterministic_mco": "mco_deterministic",
-        "wu_astar_pso": "wu_astar_pso",
-    }[pipeline.trainer]
+    expected_algorithm = (
+        {
+            "deterministic_mco": "mco_deterministic",
+            "wu_astar_pso": "wu_astar_pso",
+        }[pipeline.trainer]
+        if deterministic
+        else pipeline_profile(pipeline).algorithm
+    )
     expected_variant = "baseline"
     protocol = config.get("protocol") or {}
     stored_order = config.get("order")
@@ -418,11 +422,7 @@ def _is_complete(
         and _float_close(protocol.get("speed_max_mps"), PROTOCOL.speed_max_mps)
         and _float_close(protocol.get("bandwidth_mhz"), PROTOCOL.bandwidth_mhz)
         and _float_close(protocol.get("outage_budget_s"), PROTOCOL.outage_budget_s)
-        and (
-            deterministic
-            or pipeline.reuse_group is not None
-            or config.get("device") == (device or "cpu")
-        )
+        and (deterministic or config.get("device") == (device or "cpu"))
     )
     if not common_ok:
         return False
@@ -463,43 +463,11 @@ def _is_complete(
             and config.get("preflight_success") is True
             and config.get("allow_preflight_failure") is False
             and config.get("preflight_allowed_failure") is False
+            and launch_profiles.run_config_matches_profile(
+                config,
+                pipeline_profile(pipeline),
+            )
         )
-        if pipeline.trainer in ("ca_td3", "d3qn"):
-            training_ok = training_ok and (
-                config.get("teacher") == "mapguide"
-                and _float_close(config.get("guide_prob"), 0.5)
-                and _float_close(config.get("guide_min_prob"), 0.5)
-            )
-        if pipeline.trainer == "ca_td3":
-            training_ok = training_ok and (
-                _float_close(config.get("bc_weight"), 1.0)
-                and _float_close(config.get("bc_min_weight"), 0.25)
-                and int(config.get("bc_decay_episodes", -1)) == 600
-                and _float_close(config.get("demo_fraction"), 0.25)
-            )
-        if pipeline.trainer == "td3":
-            training_ok = training_ok and (
-                _float_close(config.get("guide_prob"), 0.0)
-                and _float_close(config.get("guide_min_prob"), 0.0)
-            )
-        if pipeline.trainer == "d3qn":
-            training_ok = training_ok and (
-                bool(config.get("a2g_blind")) == pipeline.a2g_blind
-                and int(config.get("n_step", -1)) == 10
-                and int(config.get("action_repeat", -1)) == 1
-                and int(config.get("pretrain_demo_episodes", -1)) == 40
-                and int(config.get("pretrain_updates", -1)) == 20000
-            )
-        if pipeline.trainer == "capud_ppo":
-            training_ok = training_ok and (
-                config.get("method") == "capud_ppo"
-                and config.get("capud_inspired") is True
-                and isinstance(config.get("capud_adaptation"), dict)
-                and bool(config.get("a2g_blind", False)) is False
-                and config.get("teacher") == "none"
-                and _float_close(config.get("guide_prob"), 0.0)
-                and _float_close(config.get("guide_min_prob"), 0.0)
-            )
     return bool(training_ok)
 
 
@@ -550,6 +518,7 @@ def build_command(
         str(base),
     ]
     if pipeline.trainer == "ca_td3":
+        profile = launch_profiles.CA_TD3_PROFILE
         return [
             python,
             str(ROOT / "Train_SINR.py"),
@@ -558,29 +527,14 @@ def build_command(
             str(PROTOCOL.training_episodes),
             "--gamma",
             str(PROTOCOL.gamma),
-            "--algorithm",
-            "td3_bc",
-            "--teacher",
-            "mapguide",
-            "--guide_prob",
-            "0.5",
-            "--guide_min_prob",
-            "0.5",
-            "--guided_warmup_episodes",
-            "400",
-            "--bc_weight",
-            "1.0",
-            "--bc_min_weight",
-            "0.25",
-            "--bc_decay_episodes",
-            "600",
-            "--demo_fraction",
-            "0.25",
+            *launch_profiles.sinr_behavior_cli_args(profile),
+            *launch_profiles.navigation_cli_args(profile),
             "--device",
             device,
         ]
     if pipeline.trainer == "td3":
-        return [
+        profile = launch_profiles.EEGA_TD3_PROFILE
+        command = [
             python,
             str(ROOT / "Train_SINR.py"),
             *common,
@@ -588,14 +542,15 @@ def build_command(
             str(PROTOCOL.training_episodes),
             "--gamma",
             str(PROTOCOL.gamma),
-            "--algorithm",
-            "td3",
-            "--teacher",
-            "mapguide",
+            *launch_profiles.sinr_behavior_cli_args(profile),
+            *launch_profiles.navigation_cli_args(profile),
             "--device",
             device,
         ]
+        command.append("--a2g_blind")
+        return command
     if pipeline.trainer == "d3qn":
+        profile = launch_profiles.SA_D3QN_PROFILE
         command = [
             python,
             str(ROOT / "Train_D3QN.py"),
@@ -606,27 +561,15 @@ def build_command(
             str(PROTOCOL.gamma),
             "--sequence_method",
             "sa_distance" if pipeline.order_method == "sa_distance" else "sa_service",
-            "--teacher",
-            "mapguide",
-            "--guide_prob",
-            "0.5",
-            "--guide_min_prob",
-            "0.5",
-            "--pretrain_demo_episodes",
-            "40",
-            "--pretrain_updates",
-            "20000",
-            "--n_step",
-            "10",
-            "--action_repeat",
-            "1",
+            *launch_profiles.d3qn_behavior_cli_args(profile),
+            *launch_profiles.navigation_cli_args(profile),
             "--device",
             device,
         ]
-        if pipeline.a2g_blind:
-            command.append("--a2g_blind")
+        command.append("--a2g_blind")
         return command
     if pipeline.trainer == "capud_ppo":
+        profile = launch_profiles.CAPUD_PPO_PROFILE
         return [
             python,
             str(ROOT / "Train_CAPUD.py"),
@@ -635,10 +578,8 @@ def build_command(
             str(PROTOCOL.training_episodes),
             "--gamma",
             str(PROTOCOL.gamma),
-            "--teacher",
-            "none",
-            "--variant",
-            "baseline",
+            *launch_profiles.capud_behavior_cli_args(profile),
+            *launch_profiles.navigation_cli_args(profile),
             "--device",
             device,
         ]
@@ -665,28 +606,29 @@ def jobs_for(
     device="cpu",
     component_root: Path | None = None,
 ):
+    del component_root
     jobs = []
     for pipeline in pipelines:
         for level in levels:
-            output = run_dir(
-                output_root, pipeline, level, component_root
-            )
+            output = run_dir(output_root, pipeline, level)
             order_entry = orders[pipeline.pipeline_id][level]
             order = order_entry["order"]
             if order is not None:
                 order = [int(node) for node in order]
-            command = (
-                []
-                if pipeline.reuse_group is not None
-                else build_command(
-                    pipeline=pipeline,
-                    level=level,
-                    order=order,
-                    output=output,
-                    base=output_root / pipeline.pipeline_id,
-                    python=python,
-                    device=device,
-                )
+            command = build_command(
+                pipeline=pipeline,
+                level=level,
+                order=order,
+                output=output,
+                base=output_root / pipeline.pipeline_id,
+                python=python,
+                device=device,
+            )
+            learning_profile = (
+                None
+                if pipeline.trainer
+                in ("deterministic_mco", "wu_astar_pso")
+                else pipeline_profile(pipeline)
             )
             jobs.append(
                 {
@@ -700,7 +642,17 @@ def jobs_for(
                         output, pipeline, level, order, device
                     ),
                     "device": device,
-                    "reuse_group": pipeline.reuse_group,
+                    "reuse_group": None,
+                    "launch_profile_version": (
+                        launch_profiles.PROFILE_VERSION
+                        if learning_profile is not None
+                        else None
+                    ),
+                    "launch_profile": (
+                        launch_profiles.profile_metadata(learning_profile)
+                        if learning_profile is not None
+                        else None
+                    ),
                 }
             )
     return jobs
@@ -751,7 +703,11 @@ def execute_job(job):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output_root", type=Path, default=ROOT / "journal_results" / "v6-e5")
+    parser.add_argument(
+        "--output_root",
+        type=Path,
+        default=ROOT / "journal_results" / "e5-official-v2",
+    )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
     parser.add_argument(
         "--pipeline",
@@ -770,16 +726,13 @@ def main():
     parser.add_argument(
         "--include-shared",
         action="store_true",
-        help=(
-            "Include DRM-HO and Distance-TSP shared jobs; by default the E5 "
-            "runner executes only the additional learning pipelines and MCO."
-        ),
+        help="Deprecated compatibility flag; all eight pipelines are now self-contained.",
     )
     parser.add_argument(
         "--component-root",
         type=Path,
         default=None,
-        help="Component matrix root used to validate shared E1/E3 runs.",
+        help="Deprecated compatibility argument; component actors are not reused.",
     )
     parser.add_argument(
         "--allow_partial_restart",
@@ -804,14 +757,6 @@ def main():
         if args.component_root is not None
         else None
     )
-    if (
-        any(pipeline.reuse_group is not None for pipeline in selected)
-        and component_root is None
-    ):
-        raise ValueError(
-            "--component-root is required when validating DRM-HO or "
-            "Distance-TSP shared pipelines"
-        )
     jobs = jobs_for(
         output_root,
         orders,
@@ -824,6 +769,11 @@ def main():
     pending = [job for job in jobs if not job["complete"]]
     manifest = {
         "protocol_version": PROTOCOL.version,
+        "launch_profile_version": launch_profiles.PROFILE_VERSION,
+        "launch_profiles": {
+            profile.name: launch_profiles.profile_metadata(profile)
+            for profile in TRAINER_PROFILES.values()
+        },
         "protocol": PROTOCOL.as_dict(),
         "order_cache_schema": ORDER_CACHE_SCHEMA,
         "order_source_fingerprint": order_source_fingerprint(),
@@ -841,16 +791,6 @@ def main():
     if args.plan_only:
         print(json.dumps(manifest, indent=2, ensure_ascii=False))
         return
-    missing_reused = [
-        job["job_id"]
-        for job in pending
-        if job.get("reuse_group") is not None
-    ]
-    if missing_reused:
-        raise FileNotFoundError(
-            "shared E1/E3 runs are incomplete or missing: "
-            + ", ".join(missing_reused)
-        )
     if not args.allow_partial_restart:
         partial = [
             str(Path(job["output"]))

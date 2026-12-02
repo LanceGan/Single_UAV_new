@@ -1,6 +1,5 @@
 import torch
 from TD3 import TD3
-from DDPG import DDPG
 import ReplayBuffer
 from World import World
 from reward_logging import log_reward_terms
@@ -23,8 +22,20 @@ from exploration import exploration_scales
 from map_guidance import MapGuide
 from astar_teacher import AStarTeacher, load_or_plan_teacher_path
 from demonstration import linear_decay
+from reward_curriculum import build_curriculum
+from navigation_pretraining import (
+    make_target_bearing_dataset,
+    pretrain_target_bearing_actor,
+)
 from mission_preflight import run_preflight
-from evaluate_policy import STATE_SCHEMA, A2G_BLIND_STATE_SCHEMA, load_run_context, _build_world, rollout, selection_key
+from evaluate_policy import (
+    A2G_BLIND_STATE_SCHEMA,
+    STATE_SCHEMA,
+    _build_world,
+    load_run_context,
+    rollout,
+    selection_key,
+)
 from simulation_protocol import PROTOCOL
 import json
 import random
@@ -54,8 +65,9 @@ def create_parser():
     parser.add_argument("--episodes", help="training episode count", type=int, default=2000)
     parser.add_argument("--output_root", default="journal_results")
     parser.add_argument("--ga_iterations", type=int, default=500)
-    parser.add_argument("--algorithm", choices=("td3", "ddpg", "td3_bc", "ddpg_bc"), default="td3",
-                        help="td3/ddpg are standard agents; td3_bc/ddpg_bc add MapGuide demonstrations and imitation")
+    parser.add_argument("--algorithm", choices=("td3", "td3_bc"), default="td3",
+                        help="TD3 is the supported continuous agent; td3_bc adds "
+                             "MapGuide demonstrations and imitation")
     parser.add_argument("--outage_max_s", type=float, default=100.0,
                         help="hard maximum-continuous G2A outage budget")
     parser.add_argument("--total_steps", type=int, default=1000,
@@ -108,6 +120,70 @@ def create_parser():
         choices=("current", "progress4", "strong_progress"),
         default="current",
         help="diagnostic reward profile; current is the frozen formal profile",
+    )
+    parser.add_argument(
+        "--curriculum",
+        choices=("none", "feasibility_three_stage"),
+        default="none",
+        help="optional training-only reward curriculum; evaluation always uses "
+             "the paper protocol and final reward",
+    )
+    parser.add_argument(
+        "--curriculum_stage1_fraction",
+        type=float,
+        default=0.3,
+        help="fraction of episodes spent learning navigation feasibility",
+    )
+    parser.add_argument(
+        "--curriculum_stage2_fraction",
+        type=float,
+        default=0.3,
+        help="fraction spent transitioning delay and QoS weights",
+    )
+    parser.add_argument(
+        "--heading_representation",
+        choices=("absolute", "target_bearing_residual"),
+        default="absolute",
+        help="Actor-internal heading parameterization; the emitted action remains "
+             "absolute [speed, heading]",
+    )
+    parser.add_argument(
+        "--heading_residual_limit_deg",
+        type=float,
+        default=180.0,
+        help="maximum absolute target-relative heading residual for the residual actor",
+    )
+    parser.add_argument(
+        "--target_bearing_pretrain_updates",
+        type=int,
+        default=0,
+        help="supervised target-bearing updates before TD3 training",
+    )
+    parser.add_argument(
+        "--target_bearing_pretrain_samples",
+        type=int,
+        default=40000,
+        help="randomized target-bearing states used for pretraining",
+    )
+    parser.add_argument(
+        "--target_bearing_anchor_weight",
+        type=float,
+        default=1.0,
+        help="behavior-cloning weight that preserves target-bearing navigation "
+             "during TD3 actor updates",
+    )
+    parser.add_argument(
+        "--acceptance_radius_m",
+        type=float,
+        default=10.0,
+        help="acceptance radius in metres for newly launched runs",
+    )
+    parser.add_argument(
+        "--arrival_mode",
+        choices=("segment", "endpoint"),
+        default="endpoint",
+        help="arrival predicate; endpoint uses distance(current_position, target) "
+             "at each discrete decision step",
     )
     parser.add_argument("--a2g_blind", action="store_true",
                         help="deny the trajectory stack all A2G knowledge (sequence baselines): "
@@ -284,6 +360,29 @@ train_memory_size_arg = args.train_memory_size
 guided_warmup_episodes = args.guided_warmup_episodes
 payloads = PROTOCOL.payloads(data_level) if FINAL_PROTOCOL else load_fixed_payloads(data_level)
 output_paths = build_output_paths(args.output_root, data_level, algorithm, variant=args.variant)
+if args.curriculum != "none":
+    if not FINAL_PROTOCOL:
+        parser.error("--curriculum currently requires --protocol_mode final")
+    if args.reward_profile != "current":
+        parser.error("--curriculum cannot be combined with another reward_profile")
+if args.target_bearing_pretrain_updates > 0:
+    if not FINAL_PROTOCOL:
+        parser.error("target-bearing pretraining requires --protocol_mode final")
+    if args.heading_representation != "target_bearing_residual":
+        parser.error(
+            "target-bearing pretraining requires "
+            "--heading_representation target_bearing_residual"
+        )
+    if args.target_bearing_anchor_weight < 0.0:
+        parser.error("--target_bearing_anchor_weight must be non-negative")
+if not 0.0 < args.heading_residual_limit_deg <= 180.0:
+    parser.error("--heading_residual_limit_deg must be in (0, 180]")
+curriculum = build_curriculum(
+    args.curriculum,
+    args.episodes,
+    stage1_fraction=args.curriculum_stage1_fraction,
+    stage2_fraction=args.curriculum_stage2_fraction,
+)
 
 train_path = str(output_paths["logs"])
 mkdir(train_path)
@@ -400,6 +499,8 @@ world_kwargs = dict(
     objective_w2=args.objective_w2,
     outage_probability_threshold=args.outage_probability_threshold,
     qos_enforcement=args.qos_enforcement,
+    acceptance_radius_override_m=args.acceptance_radius_m,
+    arrival_mode=args.arrival_mode,
 )
 if args.reward_profile == "progress4":
     world_kwargs.update(progress_weight=4.0)
@@ -426,7 +527,9 @@ preflight = run_preflight(data_level, output_paths["root"] / "preflight", order=
                           protocol_mode=args.protocol_mode,
                           allow_budget_override=bool(
                               args.allow_qos_budget_override
-                          ))
+                          ),
+                          acceptance_radius_override_m=args.acceptance_radius_m,
+                          arrival_mode=args.arrival_mode)
 print("Mission preflight:", {k: preflight[k] for k in (
     "success", "time_s", "outage_s", "total_outage_s", "uploaded_mb", "visited_points"
 )}, flush=True)
@@ -460,8 +563,21 @@ if args.preflight_only:
     "qos_constraint": "max_contiguous_outage",
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
-    "reward_schema": "v4-seconds: -(T + tau) + 2x progress + milestones; T_out only as hard constraint; x0.01",
+    "reward_schema": "v5-signed-endpoint: -(T + tau) + signed 2x progress + milestones; T_out only as hard constraint; x0.01",
+    "progress_schema": World.PROGRESS_SCHEMA,
+    "heading_representation": args.heading_representation,
+    "heading_residual_limit_deg": args.heading_residual_limit_deg,
     "reward_profile": args.reward_profile,
+    "curriculum": (
+        curriculum.schedule() if curriculum is not None
+        else {"kind": "none"}
+    ),
+    "acceptance_radius_m": (
+        float(args.acceptance_radius_m)
+        if args.acceptance_radius_m is not None
+        else float(PROTOCOL.acceptance_radius_m)
+    ),
+    "arrival_mode": args.arrival_mode,
     "reward_parameters": {
         "progress_weight": float(world.PROGRESS_WEIGHT),
         "boundary_scale": float(world.BOUNDARY_SCALE),
@@ -522,13 +638,115 @@ kwargs = {
     "Q_batchsize": 256,
     "device": args.device,
     "action_order": "final" if FINAL_PROTOCOL else "legacy",
+    "heading_representation": args.heading_representation,
+    "heading_residual_limit_rad": math.radians(
+        args.heading_residual_limit_deg
+    ),
 }
-model = TD3(**kwargs) if profile["base"] == "td3" else DDPG(**kwargs)
+model = TD3(**kwargs)
 model_path = str(output_paths["model_prefix"])
 mkdir(str(output_paths["model_prefix"].parent))
+
+pretrain_result = None
+if args.target_bearing_pretrain_updates > 0:
+    pretrain_states, pretrain_actions = make_target_bearing_dataset(
+        world,
+        samples=args.target_bearing_pretrain_samples,
+        seed=args.seed,
+    )
+    pretrain_result = pretrain_target_bearing_actor(
+        model.actor,
+        pretrain_states,
+        pretrain_actions,
+        updates=args.target_bearing_pretrain_updates,
+        seed=args.seed,
+    )
+    model.set_navigation_anchor(
+        pretrain_states,
+        pretrain_actions,
+        args.target_bearing_anchor_weight,
+    )
+    model.actor_target.load_state_dict(model.actor.state_dict())
+    model.actor_target.eval()
+    model.save("pretrained_navigation", model_path)
+    pretrain_report, _ = rollout(
+        eval_context,
+        _build_world(eval_context),
+        model.select_action,
+    )
+    pretrain_public = {
+        key: value
+        for key, value in pretrain_report.items()
+        if key not in ("visits", "reward_terms", "map_hashes")
+    }
+    (output_paths["root"] / "pretrained_navigation_eval.json").write_text(
+        json.dumps(
+            {
+                "training": pretrain_result,
+                "evaluation": pretrain_public,
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    eval_history.append(
+        {
+            "episode": 0,
+            **{
+                key: pretrain_report[key]
+                for key in (
+                    "success",
+                    "termination_reason",
+                    "visited_inspection_points",
+                    "uploaded_mb",
+                    "task_time_s",
+                    "transmission_delay_s",
+                    "outage_time_s",
+                    "total_outage_time_s",
+                    "total_return",
+                    "boundary_violations",
+                    "stall_steps",
+                    "max_stall_run",
+                )
+            },
+            "heading_representation": args.heading_representation,
+            "pretrained_navigation": True,
+        }
+    )
+    run_config = json.loads(
+        (output_paths["root"] / "run_config.json").read_text(encoding="utf-8")
+    )
+    run_config["target_bearing_pretraining"] = pretrain_result
+    run_config["target_bearing_anchor_weight"] = (
+        args.target_bearing_anchor_weight
+    )
+    (output_paths["root"] / "run_config.json").write_text(
+        json.dumps(run_config, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    print(
+        "Target-bearing pretraining:",
+        {
+            **pretrain_result,
+            "evaluation": pretrain_public,
+        },
+        flush=True,
+    )
+
 replay_buffer = ReplayBuffer.ReplayBuffer(
     s_dim, a_dim, max_size=int(buffer), demo_max_size=int(buffer),
     demo_fraction=profile["demo_fraction"], device=model.device)
+
+def make_replay_buffer():
+    return ReplayBuffer.ReplayBuffer(
+        s_dim,
+        a_dim,
+        max_size=int(buffer),
+        demo_max_size=int(buffer),
+        demo_fraction=profile["demo_fraction"],
+        device=model.device,
+    )
 
 # 早停和最佳模型保存
 best_reward = -float('inf')
@@ -539,6 +757,12 @@ no_improve_count = 0
 ep_rewards = []
 ep_guided = []  # reward curves can separate MapGuide episodes from actor episodes
 ep_exploration_noise = []
+episode_stages = []
+episode_delay_weights = []
+episode_qos_weights = []
+episode_stall_penalties = []
+episode_boundary_penalties = []
+current_curriculum_stage = None
 location = np.zeros([3, world.uav_num])
 
 print(f"开始训练，探索策略: {exploration_strategy}")
@@ -547,6 +771,48 @@ print(f"初始探索噪声: {max_exploration}, 最小探索噪声: {min_explorat
 # 主训练循环
 for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
     t3 = time.time()
+    curriculum_state = (
+        curriculum.state_for_episode(episode) if curriculum is not None else None
+    )
+    if curriculum_state is None:
+        curriculum_state = {
+            "stage": 3,
+            "stage_episode": episode,
+            "stage_length": total_episode,
+            "stage_progress": episode / float(total_episode),
+            "delay_weight": 1.0,
+            "qos_weight": 1.0,
+            "stall_penalty_s": 0.0,
+            "boundary_event_penalty_s": 0.0,
+        }
+    else:
+        curriculum_state = curriculum_state.as_dict()
+    stage_number = int(curriculum_state["stage"])
+    if curriculum is not None and stage_number != current_curriculum_stage:
+        if current_curriculum_stage is not None:
+            model.save(f"stage{current_curriculum_stage}_final", model_path)
+            print(
+                f"Curriculum stage {current_curriculum_stage} complete; "
+                f"starting stage {stage_number} at episode {episode}",
+                flush=True,
+            )
+            replay_buffer = make_replay_buffer()
+            best_reward = -float("inf")
+            no_improve_count = 0
+        current_curriculum_stage = stage_number
+    world.configure_reward_curriculum(
+        delay_weight=curriculum_state["delay_weight"],
+        qos_weight=curriculum_state["qos_weight"],
+        stall_penalty_s=curriculum_state["stall_penalty_s"],
+        boundary_event_penalty_s=curriculum_state["boundary_event_penalty_s"],
+    )
+    episode_stages.append(stage_number)
+    episode_delay_weights.append(float(curriculum_state["delay_weight"]))
+    episode_qos_weights.append(float(curriculum_state["qos_weight"]))
+    episode_stall_penalties.append(float(curriculum_state["stall_penalty_s"]))
+    episode_boundary_penalties.append(
+        float(curriculum_state["boundary_event_penalty_s"])
+    )
     s, t = world.reset()
     demo_actor = (AStarTeacher(world, teacher_positions) if args.teacher == "astar" and teacher_positions is not None
                   else MapGuide(world, use_a2g=not args.a2g_blind))
@@ -686,20 +952,43 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
             "success", "termination_reason", "visited_inspection_points", "uploaded_mb",
             "task_time_s", "transmission_delay_s", "outage_time_s",
             "total_outage_time_s", "total_return",
-            "boundary_violations", "stall_steps", "max_stall_run")}})
+            "boundary_violations", "stall_steps", "max_stall_run")},
+            "curriculum_stage": stage_number,
+            "curriculum": curriculum_state})
         writer.add_scalar('eval/success', float(report["success"]), episode)
         writer.add_scalar('eval/visited_inspection_points', report["visited_inspection_points"], episode)
         writer.add_scalar('eval/objective_s', report["task_time_s"] + report["transmission_delay_s"], episode)
         writer.add_scalar('eval/outage_time', report["outage_time_s"], episode)
         writer.add_scalar('eval/boundary_collisions', report["boundary_violations"], episode)
         writer.add_scalar('eval/max_stall_run', report["max_stall_run"], episode)
-        if eval_best_report is None or (selection_key(report, args.objective_w1, args.objective_w2)
-                                        < selection_key(eval_best_report, args.objective_w1, args.objective_w2)):
+        if stage_number == 3 and (
+            eval_best_report is None
+            or (
+                selection_key(report, args.objective_w1, args.objective_w2)
+                < selection_key(
+                    eval_best_report,
+                    args.objective_w1,
+                    args.objective_w2,
+                )
+            )
+        ):
             eval_best_report = {**report, "episode": episode}
             model.save("eval_best", model_path)
         (output_paths["root"] / "eval_history.json").write_text(json.dumps(
-            {"eval_best": {k: v for k, v in eval_best_report.items() if k not in ("visits", "reward_terms", "map_hashes")},
-             "history": eval_history}, indent=2, ensure_ascii=False), encoding="utf-8")
+            {
+                "eval_best": (
+                    {
+                        k: v
+                        for k, v in eval_best_report.items()
+                        if k not in ("visits", "reward_terms", "map_hashes")
+                    }
+                    if eval_best_report is not None else None
+                ),
+                "history": eval_history,
+            },
+            indent=2,
+            ensure_ascii=False,
+        ), encoding="utf-8")
     writer.add_scalar('episode/min_target_distance', world.min_target_distance, episode)
     writer.add_scalar('episode/outage_time', world.max_contiguous_outage_s, episode)
     writer.add_scalar('episode/total_outage_time', world.out_time, episode)
@@ -717,6 +1006,25 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
     writer.add_scalar('training/demo_fraction', replay_buffer.demo_fraction, episode)
     writer.add_scalar('training/critic_updates', model.q_iteration, episode)
     writer.add_scalar('training/actor_updates', model.a_iteration, episode)
+    writer.add_scalar(
+        'training/navigation_anchor_loss',
+        getattr(model, 'navigation_anchor_loss', 0.0),
+        episode,
+    )
+    writer.add_scalar(
+        'training/navigation_anchor_weight',
+        getattr(model, 'navigation_anchor_weight', 0.0),
+        episode,
+    )
+    writer.add_scalar('curriculum/stage', stage_number, episode)
+    writer.add_scalar('curriculum/delay_weight', curriculum_state["delay_weight"], episode)
+    writer.add_scalar('curriculum/qos_weight', curriculum_state["qos_weight"], episode)
+    writer.add_scalar('curriculum/stall_penalty_s', curriculum_state["stall_penalty_s"], episode)
+    writer.add_scalar(
+        'curriculum/boundary_event_penalty_s',
+        curriculum_state["boundary_event_penalty_s"],
+        episode,
+    )
     
     if episode % 50 == 0:
         model.save(episode, model_path)
@@ -777,6 +1085,13 @@ if len(ep_rewards) > 200:
         episode_guided=np.asarray(ep_guided, dtype=bool),
         exploration_noise=np.asarray(ep_exploration_noise),
         return_moving_average=np.asarray(return_mov_avg),
+        curriculum_stage=np.asarray(episode_stages),
+        curriculum_delay_weight=np.asarray(episode_delay_weights),
+        curriculum_qos_weight=np.asarray(episode_qos_weights),
+        curriculum_stall_penalty_s=np.asarray(episode_stall_penalties),
+        curriculum_boundary_event_penalty_s=np.asarray(
+            episode_boundary_penalties
+        ),
     )
 else:
     np.savez(output_paths["root"] / 'UAV_TD3_improved', ep_rewards=ep_rewards, ep_guided=ep_guided, 
@@ -786,6 +1101,13 @@ else:
         episode_rewards=np.asarray(ep_rewards),
         episode_guided=np.asarray(ep_guided, dtype=bool),
         exploration_noise=np.asarray(ep_exploration_noise),
+        curriculum_stage=np.asarray(episode_stages),
+        curriculum_delay_weight=np.asarray(episode_delay_weights),
+        curriculum_qos_weight=np.asarray(episode_qos_weights),
+        curriculum_stall_penalty_s=np.asarray(episode_stall_penalties),
+        curriculum_boundary_event_penalty_s=np.asarray(
+            episode_boundary_penalties
+        ),
     )
 
 writer.close()

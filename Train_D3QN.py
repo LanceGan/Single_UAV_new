@@ -1,8 +1,11 @@
 """Train the D3QN baseline: guide-free, A* demo pairs, or MapGuide teacher episodes."""
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
+import math
 import random
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,6 +30,11 @@ from evaluate_policy import (
 from astar_teacher import d3qn_demo_pairs
 from map_guidance import MapGuide
 from mission_preflight import run_preflight
+from navigation_pretraining import (
+    collect_discrete_dagger_dataset,
+    make_discrete_navigation_dataset,
+    make_target_bearing_dataset,
+)
 from sequence_runner import solve_ga_order
 from sequence_optimizers import (
     distance_astar_order,
@@ -61,6 +69,11 @@ def create_parser():
     parser.add_argument("--outage_max_s", type=float, default=100.0,
                         help="hard maximum-continuous G2A outage budget")
     parser.add_argument(
+        "--outage_probability_threshold",
+        type=float,
+        default=PROTOCOL.outage_probability_threshold,
+    )
+    parser.add_argument(
         "--total_steps",
         type=int,
         default=1000,
@@ -70,6 +83,12 @@ def create_parser():
         "--qos_enforcement",
         choices=World.QOS_ENFORCEMENT_MODES,
         default="hard",
+    )
+    parser.add_argument("--acceptance_radius_m", type=float, default=10.0)
+    parser.add_argument(
+        "--arrival_mode",
+        choices=("segment", "endpoint"),
+        default="endpoint",
     )
     parser.add_argument("--gamma", type=float, default=0.995)
     parser.add_argument("--buffer", type=int, default=200_000)
@@ -138,6 +157,52 @@ def create_parser():
         help="Explicitly retain an infeasible preflight and continue training.",
     )
     parser.add_argument("--preflight_only", action="store_true")
+    parser.add_argument(
+        "--target_bearing_pretrain_updates",
+        type=int,
+        default=0,
+        help="supervised discrete target-bearing updates before online D3QN",
+    )
+    parser.add_argument(
+        "--target_bearing_pretrain_samples",
+        type=int,
+        default=40000,
+    )
+    parser.add_argument(
+        "--target_bearing_anchor_weight",
+        type=float,
+        default=1.0,
+        help="cross-entropy anchor that preserves target-bearing discrete actions",
+    )
+    parser.add_argument(
+        "--target_bearing_outage_weight",
+        type=float,
+        default=0.0,
+        help="one-step G2A outage weight for risk-aware discrete navigation labels",
+    )
+    parser.add_argument(
+        "--target_bearing_dagger_iterations",
+        type=int,
+        default=0,
+        help="closed-loop correction rounds using the risk-aware discrete labeler",
+    )
+    parser.add_argument(
+        "--target_bearing_dagger_updates",
+        type=int,
+        default=4000,
+        help="supervised updates after each correction round",
+    )
+    parser.add_argument(
+        "--mapguide_navigation_pretrain_trajectories",
+        type=int,
+        default=0,
+        help="random-start single-leg MapGuide trajectories used as safe discrete labels",
+    )
+    parser.add_argument(
+        "--mapguide_navigation_pretrain_updates",
+        type=int,
+        default=0,
+    )
     return parser
 
 
@@ -187,6 +252,8 @@ def _make_world(
     total_steps=1000,
     qos_enforcement="hard",
     protocol_mode="legacy",
+    acceptance_radius_m=None,
+    arrival_mode="endpoint",
 ):
     if protocol_mode == "final":
         return World(
@@ -211,6 +278,8 @@ def _make_world(
             outage_probability_threshold=PROTOCOL.outage_probability_threshold,
             bandwidth_mhz=PROTOCOL.bandwidth_mhz,
             protocol_mode="final",
+            acceptance_radius_override_m=acceptance_radius_m,
+            arrival_mode=arrival_mode,
         )
     return World(
         length=20,
@@ -267,12 +336,106 @@ def _rollout_context(run_dir, config, state_dim):
         source_delta_t=0.5,
         bandwidth_mhz=PROTOCOL.bandwidth_mhz if final else 1.0,
         data_rate_in_mb=True,
+        acceptance_radius_m=float(
+            config.get(
+                "acceptance_radius_m",
+                PROTOCOL.acceptance_radius_m,
+            )
+        ),
+        arrival_mode=str(config.get("arrival_mode", "endpoint")),
     )
 
 
 def _evaluate_agent(agent, codec, context, world):
     report, _ = rollout(context, world, evaluation_action(agent, codec))
     return report
+
+
+def make_mapguide_discrete_dataset(
+    world,
+    codec,
+    *,
+    trajectories,
+    seed,
+):
+    """Collect safe single-leg discrete labels from randomized MapGuide starts."""
+    rng = np.random.default_rng(int(seed))
+    world.reset()
+    guide = MapGuide(world, use_a2g=True)
+    targets = np.asarray(
+        [[user.x, user.y] for user in world.Users],
+        dtype=float,
+    )
+    states, actions = [], []
+    completed = 0
+    for _ in range(int(trajectories)):
+        target = targets[int(rng.integers(0, len(targets)))]
+        while True:
+            position = rng.uniform(
+                [0.1, 0.1],
+                [world.length - 0.1, world.width - 0.1],
+            )
+            if np.linalg.norm(position - target) >= 0.5:
+                break
+        world.UAVs[0].x, world.UAVs[0].y = map(float, position)
+        world.target_loc = target.copy()
+        world.transmit = True
+        world.data_size = 0.0
+        world.current_payload = 0.0
+        world.Traverse_order = 0
+        world.current_contiguous_outage_s = 0.0
+        world.max_contiguous_outage_s = 0.0
+        world.out_time = 0.0
+        world.qos_violated = False
+        world.fa = 0
+        world.boundary_clip_count = 0
+        location = position.reshape(1, 2)
+        world.current_a2g_snr = world.get_date_rate_A2G(location)
+        world.current_g2a_outage_probability = (
+            world.get_g2a_outage_probability(location)
+        )
+        state = world.observe(target)
+        step = 0
+        guide.key = None
+        guide.route = []
+        guide.index = 0
+        done = False
+        with contextlib.redirect_stdout(io.StringIO()):
+            while step < 3000 and not done:
+                teacher_action = demonstration_action(
+                    world,
+                    guide,
+                    "mapguide",
+                )
+                teacher_action = np.asarray(
+                    teacher_action,
+                    dtype=float,
+                ).copy()
+                if teacher_action[0] <= 1e-9:
+                    teacher_action[1] = math.atan2(
+                        world.target_loc[1] - world.UAVs[0].y,
+                        world.target_loc[0] - world.UAVs[0].x,
+                    )
+                # The discrete action set has no sub-10 m/s movement. Preserve
+                # the teacher's safe heading and use the nearest moving speed.
+                teacher_action[0] = 20.0
+                action_index = codec.encode(teacher_action)
+                states.append(np.asarray(state, dtype=np.float32).copy())
+                actions.append(action_index)
+                state, _, done, step, _ = world.step_inside(
+                    codec.decode(action_index),
+                    state,
+                    step,
+                )
+                if world.Traverse_order >= 1:
+                    completed += 1
+                    break
+    world.reset()
+    return (
+        np.asarray(states, dtype=np.float32),
+        np.asarray(actions, dtype=np.int64),
+        {"trajectories": int(trajectories), "completed": completed},
+    )
 
 
 def _write_training_plot(run_dir, rewards, losses, epsilons):
@@ -390,6 +553,11 @@ def run_training(
         "state_dim": state_dim,
         "state_schema": state_schema,
         "a2g_blind": a2g_blind,
+        "reward_schema": (
+            "G2A-only task reward; no A2G uplink-map shaping"
+            if a2g_blind
+            else "dual-map World task reward"
+        ),
         "total_steps": int(getattr(args, "total_steps", PROTOCOL.horizon_steps if final else 1000)),
         "qos_enforcement": str(getattr(args, "qos_enforcement", "hard")),
         "qos_constraint": "max_contiguous_outage",
@@ -425,10 +593,15 @@ def run_training(
         "checkpoint_schema": D3QNAgent.CHECKPOINT_SCHEMA,
         "done_mask": "all episode endings disable bootstrap",
         "protocol_mode": "final" if final else "legacy",
+        "acceptance_radius_m": float(
+            getattr(args, "acceptance_radius_m", PROTOCOL.acceptance_radius_m)
+        ),
+        "arrival_mode": str(getattr(args, "arrival_mode", "endpoint")),
         "protocol_version": PROTOCOL.version if final else None,
         "protocol": PROTOCOL.as_dict() if final else None,
         "delta_t_s": PROTOCOL.delta_t_s if final else 0.5,
         "dist_max": PROTOCOL.world_speed_max if final else 0.25,
+        "bandwidth_mhz": PROTOCOL.bandwidth_mhz if final else 1.0,
     }
     world_arguments = {
         "payloads": payloads,
@@ -441,6 +614,10 @@ def run_training(
         ),
         "qos_enforcement": str(getattr(args, "qos_enforcement", "hard")),
         "protocol_mode": "final" if final else "legacy",
+        "acceptance_radius_m": float(
+            getattr(args, "acceptance_radius_m", PROTOCOL.acceptance_radius_m)
+        ),
+        "arrival_mode": str(getattr(args, "arrival_mode", "endpoint")),
     }
     training_world = world_factory(**world_arguments)
     if int(training_world.state_dim) != state_dim:
@@ -462,6 +639,8 @@ def run_training(
             ),
             qos_enforcement=world_arguments["qos_enforcement"],
             protocol_mode=world_arguments["protocol_mode"],
+            acceptance_radius_override_m=world_arguments["acceptance_radius_m"],
+            arrival_mode=world_arguments["arrival_mode"],
         )
         if not preflight["success"] and not getattr(
             args, "allow_preflight_failure", False
@@ -518,6 +697,160 @@ def run_training(
     paths = checkpoint_paths(run_dir)
     paths["final"].parent.mkdir(parents=True, exist_ok=True)
 
+    target_bearing_pretrain = None
+    mapguide_navigation_pretrain = None
+    pretrain_eval = None
+    pretrain_updates = int(
+        getattr(args, "target_bearing_pretrain_updates", 0)
+    )
+    if pretrain_updates > 0:
+        if not final:
+            raise ValueError("target-bearing pretraining requires final protocol")
+        pretrain_samples = int(
+            getattr(args, "target_bearing_pretrain_samples", 40000)
+        )
+        outage_weight = float(
+            getattr(args, "target_bearing_outage_weight", 0.0)
+        )
+        if outage_weight > 0.0:
+            pretrain_states, pretrain_actions = (
+                make_discrete_navigation_dataset(
+                    training_world,
+                    codec,
+                    samples=pretrain_samples,
+                    seed=args.seed,
+                    outage_weight=outage_weight,
+                )
+            )
+        else:
+            pretrain_states, pretrain_continuous_actions = (
+                make_target_bearing_dataset(
+                    training_world,
+                    samples=pretrain_samples,
+                    seed=args.seed,
+                )
+            )
+            pretrain_actions = np.asarray(
+                [
+                    codec.encode(action)
+                    for action in pretrain_continuous_actions
+                ],
+                dtype=np.int64,
+            )
+        target_bearing_pretrain = agent.pretrain_navigation(
+            pretrain_states,
+            pretrain_actions,
+            updates=pretrain_updates,
+            batch_size=args.batch_size,
+        )
+        dagger_iterations = int(
+            getattr(args, "target_bearing_dagger_iterations", 0)
+        )
+        dagger_history = []
+        for dagger_iteration in range(1, dagger_iterations + 1):
+            with contextlib.redirect_stdout(io.StringIO()):
+                correction_states, correction_actions = (
+                    collect_discrete_dagger_dataset(
+                        training_world,
+                        codec,
+                        lambda state: agent.select_action(
+                            state,
+                            epsilon=0.0,
+                        ),
+                        outage_weight=outage_weight,
+                    )
+                )
+            pretrain_states = np.concatenate(
+                (pretrain_states, correction_states),
+                axis=0,
+            )
+            pretrain_actions = np.concatenate(
+                (pretrain_actions, correction_actions),
+                axis=0,
+            )
+            dagger_result = agent.pretrain_navigation(
+                pretrain_states,
+                pretrain_actions,
+                updates=int(
+                    getattr(args, "target_bearing_dagger_updates", 4000)
+                ),
+                batch_size=args.batch_size,
+            )
+            dagger_history.append(
+                {
+                    "iteration": dagger_iteration,
+                    "correction_samples": int(len(correction_states)),
+                    **dagger_result,
+                }
+            )
+        target_bearing_pretrain["dagger"] = dagger_history
+        anchor_states = pretrain_states
+        anchor_actions = pretrain_actions
+        mapguide_trajectories = int(
+            getattr(
+                args,
+                "mapguide_navigation_pretrain_trajectories",
+                0,
+            )
+        )
+        mapguide_updates = int(
+            getattr(args, "mapguide_navigation_pretrain_updates", 0)
+        )
+        if mapguide_trajectories > 0 and mapguide_updates > 0:
+            safe_states, safe_actions, collection = (
+                make_mapguide_discrete_dataset(
+                    training_world,
+                    codec,
+                    trajectories=mapguide_trajectories,
+                    seed=args.seed + 100,
+                )
+            )
+            mapguide_navigation_pretrain = agent.pretrain_navigation(
+                safe_states,
+                safe_actions,
+                updates=mapguide_updates,
+                batch_size=args.batch_size,
+            )
+            mapguide_navigation_pretrain.update(collection)
+            anchor_states = np.concatenate(
+                (pretrain_states, safe_states),
+                axis=0,
+            )
+            anchor_actions = np.concatenate(
+                (pretrain_actions, safe_actions),
+                axis=0,
+            )
+        agent.set_navigation_anchor(
+            anchor_states,
+            anchor_actions,
+            float(getattr(args, "target_bearing_anchor_weight", 1.0)),
+        )
+        agent.save(
+            paths["final"].parent / "d3qn_pretrained_navigation.pt",
+            {
+                "episode": 0,
+                "target_bearing_pretraining": target_bearing_pretrain,
+                "mapguide_navigation_pretraining": (
+                    mapguide_navigation_pretrain
+                ),
+                "anchor_samples": int(len(anchor_states)),
+            },
+        )
+        stored_config = json.loads(
+            (run_dir / "run_config.json").read_text(encoding="utf-8")
+        )
+        stored_config["target_bearing_pretraining"] = target_bearing_pretrain
+        stored_config["mapguide_navigation_pretraining"] = (
+            mapguide_navigation_pretrain
+        )
+        stored_config["target_bearing_anchor_weight"] = (
+            agent.navigation_anchor_weight
+        )
+        (run_dir / "run_config.json").write_text(
+            json.dumps(stored_config, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
     rewards = []
     episode_losses = []
     epsilons = []
@@ -526,6 +859,51 @@ def run_training(
     eval_best = None
     best_reward = -float("inf")
     global_step = 0
+
+    if target_bearing_pretrain is not None:
+        numpy_state = np.random.get_state()
+        python_state = random.getstate()
+        try:
+            evaluation_world = world_factory(**world_arguments)
+        finally:
+            np.random.set_state(numpy_state)
+            random.setstate(python_state)
+        pretrain_report = evaluator(agent, codec, context, evaluation_world)
+        pretrain_eval = {"episode": 0, **pretrain_report}
+        eval_history.append(pretrain_eval)
+        metadata = {
+            "episode": 0,
+            "global_step": 0,
+            "data_level": args.data_level,
+            "target_bearing_pretraining": True,
+        }
+        agent.save(
+            paths["final"].parent / "d3qn_pretrained_reference.pt",
+            metadata,
+        )
+        (run_dir / "pretrained_navigation_eval.json").write_text(
+            json.dumps(
+                {
+                    "training": target_bearing_pretrain,
+                    "evaluation": pretrain_report,
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        (run_dir / "eval_history.json").write_text(
+            json.dumps(
+                {
+                    "selection": config["model_selection"],
+                    "best": eval_best,
+                    "history": eval_history,
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
 
     action_repeat = (
         1 if final
@@ -601,6 +979,48 @@ def run_training(
         for _ in range(pretrain_updates):
             agent.learn(replay, demo=demo)  # online partition empty: demo-only batches
         global_step = 0  # epsilon schedule starts fresh for online interaction
+        if target_bearing_pretrain is not None:
+            numpy_state = np.random.get_state()
+            python_state = random.getstate()
+            try:
+                evaluation_world = world_factory(**world_arguments)
+            finally:
+                np.random.set_state(numpy_state)
+                random.setstate(python_state)
+            combined_report = evaluator(
+                agent,
+                codec,
+                context,
+                evaluation_world,
+            )
+            combined_item = {"episode": 0, **combined_report}
+            eval_history[0] = combined_item
+            payload = json.loads(
+                (run_dir / "pretrained_navigation_eval.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            payload["mapguide_pretraining"] = {
+                "episodes": pretrain_episodes,
+                "updates": pretrain_updates,
+                "evaluation": combined_report,
+            }
+            (run_dir / "pretrained_navigation_eval.json").write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            (run_dir / "eval_history.json").write_text(
+                json.dumps(
+                    {
+                        "selection": config["model_selection"],
+                        "best": eval_best,
+                        "history": eval_history,
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
 
     for episode in range(1, args.episodes + 1):
         guide_probability = (

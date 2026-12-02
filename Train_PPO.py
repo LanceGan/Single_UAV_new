@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import io
 import json
+import math
 import random
 from collections import deque
 from pathlib import Path
@@ -27,6 +28,7 @@ from evaluate_policy import (
 from map_guidance import MapGuide
 from mission_preflight import run_preflight
 from demonstration import linear_decay
+from navigation_pretraining import make_target_bearing_dataset
 from training_actions import demonstration_action
 from sequence_optimizers import (
     distance_sa_order,
@@ -71,6 +73,41 @@ def create_parser():
     )
     parser.add_argument("--objective_w1", type=float, default=0.5)
     parser.add_argument("--objective_w2", type=float, default=0.5)
+    parser.add_argument(
+        "--heading_representation",
+        choices=("absolute", "target_bearing_residual"),
+        default="absolute",
+    )
+    parser.add_argument(
+        "--heading_residual_limit_deg",
+        type=float,
+        default=180.0,
+    )
+    parser.add_argument(
+        "--target_bearing_pretrain_updates",
+        type=int,
+        default=0,
+    )
+    parser.add_argument(
+        "--target_bearing_pretrain_samples",
+        type=int,
+        default=40000,
+    )
+    parser.add_argument(
+        "--target_bearing_anchor_weight",
+        type=float,
+        default=1.0,
+    )
+    parser.add_argument(
+        "--acceptance_radius_m",
+        type=float,
+        default=10.0,
+    )
+    parser.add_argument(
+        "--arrival_mode",
+        choices=("segment", "endpoint"),
+        default="endpoint",
+    )
     parser.add_argument("--variant", choices=World.VARIANTS, default="A")
     parser.add_argument("--a2g_blind", action="store_true")
     parser.add_argument("--sequence_method",
@@ -190,6 +227,8 @@ def make_world(args, order, payloads):
             qos_enforcement=args.qos_enforcement,
             bandwidth_mhz=PROTOCOL.bandwidth_mhz,
             protocol_mode="final",
+            acceptance_radius_override_m=args.acceptance_radius_m,
+            arrival_mode=args.arrival_mode,
         )
     return World(
         length=20,
@@ -303,6 +342,21 @@ def main():
         torch.cuda.manual_seed_all(args.seed)
 
     final = args.protocol_mode == "final"
+    if args.heading_representation == "target_bearing_residual" and not final:
+        raise ValueError(
+            "target_bearing_residual requires --protocol_mode final"
+        )
+    if args.target_bearing_pretrain_updates > 0:
+        if not final:
+            raise ValueError("target-bearing pretraining requires final protocol")
+        if args.heading_representation != "target_bearing_residual":
+            raise ValueError(
+                "target-bearing pretraining requires residual heading"
+            )
+    if not 0.0 < args.heading_residual_limit_deg <= 180.0:
+        raise ValueError("--heading_residual_limit_deg must be in (0, 180]")
+    if args.target_bearing_anchor_weight < 0.0:
+        raise ValueError("--target_bearing_anchor_weight must be non-negative")
     payloads = PROTOCOL.payloads(args.data_level) if final else load_fixed_payloads(args.data_level)
     order, sequence_meta = build_sequence(args, payloads)
     order = [int(node) for node in order]
@@ -327,6 +381,8 @@ def main():
         a2g_blind=args.a2g_blind,
         qos_enforcement=args.qos_enforcement,
         protocol_mode=args.protocol_mode,
+        acceptance_radius_override_m=args.acceptance_radius_m,
+        arrival_mode=args.arrival_mode,
     )
     if not preflight["success"]:
         if not args.allow_preflight_failure:
@@ -360,6 +416,10 @@ def main():
         ),
         "model_selection": "eval_best: feasible first, then minimum weighted T + tau",
         "evaluation_control": "deterministic policy mean (no sampling, no guidance)",
+        "heading_representation": args.heading_representation,
+        "heading_residual_limit_deg": args.heading_residual_limit_deg,
+        "acceptance_radius_m": args.acceptance_radius_m,
+        "arrival_mode": args.arrival_mode,
         "reward_schema": "v4-seconds: -(T + tau) + 2x progress + milestones; max contiguous outage hard constraint; x0.01",
         "demonstration": (
             f"{args.pretrain_demo_episodes} MapGuide episodes followed by "
@@ -405,8 +465,13 @@ def main():
         seed=args.seed,
         device=args.device,
         action_order="final" if final else "legacy",
+        heading_representation=args.heading_representation,
+        heading_residual_limit_rad=math.radians(
+            args.heading_residual_limit_deg
+        ),
     )
     pretrain_loss = None
+    navigation_pretrain = None
     if args.teacher == "mapguide" and args.pretrain_demo_episodes > 0:
         demo_world = make_world(args, order, payloads)
         demo_states, demo_actions = collect_mapguide_demonstrations(
@@ -422,6 +487,45 @@ def main():
             "updates": args.pretrain_updates,
             "loss": pretrain_loss,
         }, indent=2), encoding="utf-8")
+
+    if args.target_bearing_pretrain_updates > 0:
+        target_states, target_actions = make_target_bearing_dataset(
+            world,
+            samples=args.target_bearing_pretrain_samples,
+            seed=args.seed,
+        )
+        target_loss = agent.pretrain_actor(
+            target_states,
+            target_actions,
+            updates=args.target_bearing_pretrain_updates,
+            batch_size=args.batch_size,
+        )
+        agent.set_navigation_anchor(
+            target_states,
+            target_actions,
+            args.target_bearing_anchor_weight,
+        )
+        agent.save_actor(
+            model_dir / "ppo_ppo_actorpretrained_navigation.pth"
+        )
+        navigation_pretrain = {
+            "samples": int(len(target_states)),
+            "updates": int(args.target_bearing_pretrain_updates),
+            "loss": float(target_loss),
+            "anchor_weight": float(args.target_bearing_anchor_weight),
+        }
+        (run_dir / "navigation_pretraining.json").write_text(
+            json.dumps(navigation_pretrain, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        config = json.loads(
+            (run_dir / "run_config.json").read_text(encoding="utf-8")
+        )
+        config["navigation_pretraining"] = navigation_pretrain
+        (run_dir / "run_config.json").write_text(
+            json.dumps(config, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
 
     eval_context = load_run_context(run_dir)
     eval_history = []
@@ -459,6 +563,26 @@ def main():
             episode,
         )
         writer.add_scalar("eval/max_contiguous_outage_s", report["outage_time_s"], episode)
+        return item
+
+    if navigation_pretrain is not None:
+        initial_eval = evaluate(0)
+        (run_dir / "pretrained_navigation_eval.json").write_text(
+            json.dumps(
+                {
+                    "navigation_pretraining": navigation_pretrain,
+                    "mapguide_pretrain_loss": pretrain_loss,
+                    "evaluation": {
+                        key: value
+                        for key, value in initial_eval.items()
+                        if key not in ("visits", "reward_terms", "map_hashes")
+                    },
+                },
+                indent=2,
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
 
     demo_states = deque(maxlen=int(args.demo_capacity))
     demo_actions = deque(maxlen=int(args.demo_capacity))
@@ -528,6 +652,16 @@ def main():
                     writer.add_scalar("train/policy_loss", metrics["policy_loss"], global_step)
                     writer.add_scalar("train/value_loss", metrics["value_loss"], global_step)
                     writer.add_scalar("train/entropy", metrics["entropy"], global_step)
+                    writer.add_scalar(
+                        "train/navigation_anchor_loss",
+                        metrics.get("navigation_anchor_loss", 0.0),
+                        global_step,
+                    )
+                    writer.add_scalar(
+                        "train/navigation_anchor_loss",
+                        metrics["navigation_anchor_loss"],
+                        global_step,
+                    )
 
         rewards.append(episode_reward)
         lengths.append(episode_length)

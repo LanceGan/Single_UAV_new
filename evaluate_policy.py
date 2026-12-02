@@ -27,7 +27,7 @@ from evaluation_protocol import (
     equivalent_step_count,
 )
 from training_config import ALGORITHMS
-from td3_actor import Actor, FinalActor
+from td3_actor import Actor, FinalActor, TargetBearingResidualActor
 from simulation_protocol import PROTOCOL
 
 
@@ -132,6 +132,10 @@ class RunContext:
     data_rate_in_mb: bool = True
     protocol_mode: str = "legacy"
     max_speed_mps: float = 0.25
+    acceptance_radius_m: float = 5.0
+    arrival_mode: str = "segment"
+    heading_representation: str = "absolute"
+    heading_residual_limit_rad: float = math.pi
     protocol: object = PROTOCOL
 
     @property
@@ -251,6 +255,42 @@ def load_run_context(
     )
     if not 0.0 < outage_probability_threshold <= 1.0:
         raise ValueError("outage_probability_threshold must be in (0, 1]")
+    acceptance_radius_m = float(
+        config.get(
+            "acceptance_radius_m",
+            PROTOCOL.acceptance_radius_m if final else 5.0,
+        )
+    )
+    if acceptance_radius_m <= 0.0:
+        raise ValueError("acceptance_radius_m must be positive")
+    arrival_mode = str(config.get("arrival_mode", "segment"))
+    if arrival_mode not in World.ARRIVAL_MODES:
+        raise ValueError(
+            f"run_config.json has unsupported arrival_mode {arrival_mode!r}; "
+            f"expected one of {World.ARRIVAL_MODES}"
+        )
+    heading_representation = str(
+        config.get("heading_representation", "absolute")
+    )
+    if heading_representation not in ("absolute", "target_bearing_residual"):
+        raise ValueError(
+            "run_config.json has unsupported heading_representation "
+            f"{heading_representation!r}"
+        )
+    if heading_representation == "target_bearing_residual" and not final:
+        raise ValueError(
+            "target_bearing_residual heading is only supported in final protocol"
+        )
+    heading_residual_limit_deg = float(
+        config.get("heading_residual_limit_deg", 180.0)
+    )
+    if not 0.0 < heading_residual_limit_deg <= 180.0:
+        raise ValueError(
+            "heading_residual_limit_deg must be in (0, 180]"
+        )
+    heading_residual_limit_rad = math.radians(
+        heading_residual_limit_deg
+    )
     if a2g_blind and config["variant"] == "AB":
         raise ValueError("a2g_blind runs cannot use the AB map-neighborhood variant")
     expected_dim = (World.BASE_STATE_DIM - (1 if a2g_blind else 0)
@@ -296,6 +336,10 @@ def load_run_context(
         max_speed_mps=(
             PROTOCOL.speed_max_mps if final else target_dist_max
         ),
+        acceptance_radius_m=acceptance_radius_m,
+        arrival_mode=arrival_mode,
+        heading_representation=heading_representation,
+        heading_residual_limit_rad=heading_residual_limit_rad,
     )
 
 
@@ -315,21 +359,34 @@ def checkpoint_paths(run_dir, algorithm, episodes):
 
 
 def selection_key(report, w1=0.5, w2=0.5):
-    """Select feasible, then complete-infeasible, then incomplete rollouts.
+    """Rank checkpoints by mission progress, feasibility, and objective.
 
-    Equal weights reproduce the legacy T + tau ordering (scale is irrelevant
-    to the ordering); weighted-objective runs select their eval_best by the
-    objective they were actually trained for.
+    Feasibility is a reported property rather than an eligibility gate, so a
+    baseline with no feasible checkpoint still receives its best observed one.
     """
     objective = 2.0 * (w1 * report["task_time_s"] + w2 * report["transmission_delay_s"])
-    progress = (report["visited_inspection_points"], report["uploaded_mb"])
+    points = int(report.get("visited_inspection_points", 0))
+    uploaded = float(report.get("uploaded_mb", 0.0))
     qos_feasible = bool(report.get("qos_feasible", report["success"]))
-    mission_complete = bool(report.get("mission_complete", qos_feasible))
-    if qos_feasible:
-        return (0, objective, 0.0, 0.0)
-    if mission_complete:
-        return (1, objective, 0.0, 0.0)
-    return (2, 0.0, -progress[0], -progress[1])
+    mission_complete = bool(
+        report.get("mission_complete", report.get("success", False))
+    )
+    outage = report.get("outage_time_s")
+    limit = report.get("outage_limit_s")
+    if outage is not None and limit is not None:
+        qos_excess = max(0.0, float(outage) - float(limit))
+    elif qos_feasible:
+        qos_excess = 0.0
+    else:
+        qos_excess = float("inf")
+    return (
+        0 if mission_complete else 1,
+        -points,
+        -uploaded,
+        0 if qos_feasible else 1,
+        qos_excess,
+        objective,
+    )
 
 
 def load_actor(
@@ -340,6 +397,8 @@ def load_actor(
     max_distance=0.25,
     max_action_value=None,
     final_action_order=False,
+    heading_representation="absolute",
+    heading_residual_limit_rad=math.pi,
 ):
     checkpoint = Path(checkpoint)
     if not checkpoint.is_file():
@@ -361,8 +420,19 @@ def load_actor(
         actor = SACDeploymentActor(policy).cpu()
         checkpoint_actor = policy
     else:
-        actor_class = FinalActor if final_action_order else Actor
-        actor = actor_class(state_dim, 2, net_width, max_action).cpu()
+        if (
+            final_action_order
+            and heading_representation == "target_bearing_residual"
+        ):
+            actor = TargetBearingResidualActor(
+                state_dim,
+                net_width,
+                max_action,
+                heading_residual_limit_rad=heading_residual_limit_rad,
+            ).cpu()
+        else:
+            actor_class = FinalActor if final_action_order else Actor
+            actor = actor_class(state_dim, 2, net_width, max_action).cpu()
         checkpoint_actor = actor
     try:
         state_dict = torch.load(checkpoint, map_location="cpu", weights_only=True)
@@ -426,6 +496,8 @@ def _build_world(context):
             bandwidth_mhz=context.bandwidth_mhz,
             data_rate_in_mb=context.data_rate_in_mb,
             protocol_mode="final",
+            acceptance_radius_override_m=context.acceptance_radius_m,
+            arrival_mode=context.arrival_mode,
             allow_budget_override=not math.isclose(
                 context.outage_max_s, PROTOCOL.outage_budget_s
             ),
@@ -471,6 +543,8 @@ def evaluate_checkpoint(context, checkpoint):
             else context.dist_max
         ),
         final_action_order=context.protocol_mode == "final",
+        heading_representation=context.heading_representation,
+        heading_residual_limit_rad=context.heading_residual_limit_rad,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)
@@ -637,6 +711,16 @@ def rollout(context, world, act, action_repeat=None):
         "trajectory_steps": int(step),
         "mission_horizon_s": context.total_steps * context.delta_t,
         "evaluation_delta_t_s": context.delta_t,
+        "acceptance_radius_m": context.acceptance_radius_m,
+        "arrival_mode": context.arrival_mode,
+        "heading_representation": getattr(
+            context,
+            "heading_representation",
+            "discrete_relative_heading",
+        ),
+        "heading_residual_limit_deg": math.degrees(
+            getattr(context, "heading_residual_limit_rad", 0.0)
+        ),
         "policy_interval_s": context.policy_interval_s,
         "action_repeat_slots": action_repeat,
         "bandwidth_mhz": context.bandwidth_mhz,
@@ -659,6 +743,7 @@ def rollout(context, world, act, action_repeat=None):
         "total_return": total_reward,
         "reward_terms": reward_terms,
         "reward_accounting_error": float(abs(sum(reward_terms.values()) - total_reward)),
+        "progress_schema": World.PROGRESS_SCHEMA,
         "inspection_order": list(context.order),
         "payloads_mb": context.payloads_mb.tolist(),
         "visits": visits,

@@ -7,7 +7,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from td3_actor import Actor, FinalActor
+import math
+
+from td3_actor import Actor, FinalActor, TargetBearingResidualActor
 
 
 class ValueNetwork(nn.Module):
@@ -46,10 +48,26 @@ class PPOAgent:
         seed=1,
         device=None,
         action_order="legacy",
+        heading_representation="absolute",
+        heading_residual_limit_rad=math.pi,
     ):
         if action_order not in ("legacy", "final"):
             raise ValueError("action_order must be 'legacy' or 'final'")
+        if heading_representation not in ("absolute", "target_bearing_residual"):
+            raise ValueError(
+                "heading_representation must be 'absolute' or "
+                "'target_bearing_residual'"
+            )
+        if action_order == "legacy" and heading_representation != "absolute":
+            raise ValueError(
+                "target_bearing_residual requires final action order"
+            )
+        heading_residual_limit_rad = float(heading_residual_limit_rad)
+        if not 0.0 < heading_residual_limit_rad <= math.pi:
+            raise ValueError("heading_residual_limit_rad must be in (0, pi]")
         self.action_order = action_order
+        self.heading_representation = heading_representation
+        self.heading_residual_limit_rad = heading_residual_limit_rad
         self.device = torch.device(
             device or ("cuda" if torch.cuda.is_available() else "cpu")
         )
@@ -64,8 +82,24 @@ class PPOAgent:
             self.min_action = torch.tensor(
                 [-max_action[0].item(), 0.0], dtype=torch.float32, device=self.device
             )
-        actor_class = FinalActor if action_order == "final" else Actor
-        self.actor = actor_class(state_dim, action_dim, net_width, max_action).to(self.device)
+        if (
+            action_order == "final"
+            and heading_representation == "target_bearing_residual"
+        ):
+            self.actor = TargetBearingResidualActor(
+                state_dim,
+                net_width,
+                max_action,
+                heading_residual_limit_rad=heading_residual_limit_rad,
+            ).to(self.device)
+        else:
+            actor_class = FinalActor if action_order == "final" else Actor
+            self.actor = actor_class(
+                state_dim,
+                action_dim,
+                net_width,
+                max_action,
+            ).to(self.device)
         self.value = ValueNetwork(state_dim, net_width).to(self.device)
         self.log_std = nn.Parameter(
             torch.tensor([-1.4, -1.5], dtype=torch.float32, device=self.device)
@@ -89,6 +123,25 @@ class PPOAgent:
         self.value_coef = float(value_coef)
         self.max_grad_norm = float(max_grad_norm)
         self.action_dim = int(action_dim)
+        self.navigation_anchor_weight = 0.0
+        self.navigation_anchor_states = None
+        self.navigation_anchor_actions = None
+        self.navigation_anchor_loss = 0.0
+
+    def set_navigation_anchor(self, states, actions, weight):
+        self.navigation_anchor_weight = float(weight)
+        if self.navigation_anchor_weight < 0.0:
+            raise ValueError("navigation anchor weight must be non-negative")
+        self.navigation_anchor_states = torch.as_tensor(
+            states,
+            dtype=torch.float32,
+            device=self.device,
+        )
+        self.navigation_anchor_actions = torch.as_tensor(
+            actions,
+            dtype=torch.float32,
+            device=self.device,
+        )
 
     def _tensor_state(self, state):
         return torch.as_tensor(state, dtype=torch.float32, device=self.device).reshape(1, -1)
@@ -97,27 +150,66 @@ class PPOAgent:
         hidden = torch.tanh(self.actor.l1(states))
         hidden = torch.tanh(self.actor.l2(hidden))
         hidden = torch.tanh(self.actor.l3(hidden))
+        if self.heading_representation == "target_bearing_residual":
+            return torch.cat(
+                (
+                    self.actor.speed_head(hidden),
+                    self.actor.heading_residual_head(hidden),
+                ),
+                dim=1,
+            )
         return self.actor.l4(hidden)
 
-    def _bounded_action(self, raw):
+    def _bounded_action(self, raw, states=None):
         tanh_raw = torch.tanh(raw)
         if self.action_order == "final":
             speed = (tanh_raw[:, :1] + 1.0) * 0.5 * self.max_action[0]
-            heading = tanh_raw[:, 1:2] * self.max_action[1]
+            if self.heading_representation == "target_bearing_residual":
+                if states is None:
+                    raise ValueError(
+                        "states are required for residual heading decoding"
+                    )
+                target_bearing = torch.atan2(states[:, 3], states[:, 2])
+                heading = (
+                    target_bearing
+                    + tanh_raw[:, 1:2]
+                    * self.heading_residual_limit_rad
+                )
+                heading = torch.atan2(
+                    torch.sin(heading),
+                    torch.cos(heading),
+                )
+            else:
+                heading = tanh_raw[:, 1:2] * self.max_action[1]
             return torch.cat((speed, heading), dim=1)
         heading = tanh_raw[:, :1] * self.max_action[0]
         distance = (tanh_raw[:, 1:2] + 1.0) * 0.5 * self.max_action[1]
         return torch.cat((heading, distance), dim=1)
 
-    def _unbounded_action(self, action):
+    def _unbounded_action(self, action, states=None):
         action = torch.as_tensor(
             action, dtype=torch.float32, device=self.device
         )
         if self.action_order == "final":
+            if self.heading_representation == "target_bearing_residual":
+                if states is None:
+                    raise ValueError(
+                        "states are required for residual heading encoding"
+                    )
+                target_bearing = torch.atan2(states[:, 3], states[:, 2])
+                heading = torch.atan2(
+                    torch.sin(action[:, 1] - target_bearing),
+                    torch.cos(action[:, 1] - target_bearing),
+                )
+                heading_normalized = (
+                    heading / self.heading_residual_limit_rad
+                )
+            else:
+                heading_normalized = action[:, 1] / self.max_action[1]
             normalized = torch.stack(
                 (
                     action[:, 0] / self.max_action[0] * 2.0 - 1.0,
-                    action[:, 1] / self.max_action[1],
+                    heading_normalized,
                 ),
                 dim=1,
             )
@@ -136,7 +228,19 @@ class PPOAgent:
     def _transformed_log_prob(self, raw, distribution):
         tanh_raw = torch.tanh(raw)
         scale = (
-            torch.stack((0.5 * self.max_action[0], self.max_action[1]))
+            torch.stack(
+                (
+                    0.5 * self.max_action[0],
+                    torch.as_tensor(
+                        self.heading_residual_limit_rad,
+                        dtype=torch.float32,
+                        device=self.device,
+                    )
+                    if self.heading_representation
+                    == "target_bearing_residual"
+                    else self.max_action[1],
+                )
+            )
             if self.action_order == "final"
             else torch.stack((self.max_action[0], 0.5 * self.max_action[1]))
         )
@@ -154,10 +258,30 @@ class PPOAgent:
         )
         return raw_mean, torch.distributions.Normal(raw_mean, std)
 
+    def _behavior_cloning_loss(self, prediction, target):
+        if self.action_order == "final":
+            heading = (
+                1.0 - torch.cos(prediction[:, 1:2] - target[:, 1:2])
+            ).mean()
+            speed = (
+                (prediction[:, :1] - target[:, :1])
+                / self.max_action[0]
+            ).pow(2).mean()
+        else:
+            heading = (
+                1.0 - torch.cos(prediction[:, :1] - target[:, :1])
+            ).mean()
+            distance = (
+                (prediction[:, 1:2] - target[:, 1:2])
+                / self.max_action[1]
+            ).pow(2).mean()
+        return heading + (speed if self.action_order == "final" else distance)
+
     def deterministic_action(self, state):
         with torch.no_grad():
-            raw_mean = self._raw_mean(self._tensor_state(state))
-            return self._bounded_action(raw_mean)[0].cpu().numpy()
+            states = self._tensor_state(state)
+            raw_mean = self._raw_mean(states)
+            return self._bounded_action(raw_mean, states)[0].cpu().numpy()
 
     def value_of(self, state):
         with torch.no_grad():
@@ -168,7 +292,7 @@ class PPOAgent:
             states = self._tensor_state(state)
             _, distribution = self._distribution(states)
             raw = distribution.rsample()
-            action = self._bounded_action(raw)
+            action = self._bounded_action(raw, states)
             log_prob = self._transformed_log_prob(raw, distribution)
             value = self.value(states)
         return (
@@ -191,7 +315,7 @@ class PPOAgent:
 
     def evaluate_actions(self, states, actions):
         _, distribution = self._distribution(states)
-        raw = self._unbounded_action(actions)
+        raw = self._unbounded_action(actions, states)
         log_prob = self._transformed_log_prob(raw, distribution)
         entropy = distribution.entropy().sum(dim=-1)
         return log_prob, entropy
@@ -227,6 +351,7 @@ class PPOAgent:
         count = states.shape[0]
         indices = np.arange(count)
         policy_losses, value_losses, entropies = [], [], []
+        anchor_losses = []
 
         for _ in range(int(epochs)):
             np.random.shuffle(indices)
@@ -249,30 +374,38 @@ class PPOAgent:
                     demo_states, demo_actions = demo_pair
                     demo_idx = torch.randint(0, demo_states.shape[0], (demo_batch,), device=self.device)
                     pred = self.actor(demo_states[demo_idx])
-                    if self.action_order == "final":
-                        heading = (
-                            1.0 - torch.cos(
-                                pred[:, 1:2] - demo_actions[demo_idx][:, 1:2]
-                            )
-                        ).mean()
-                        distance = (
-                            (
-                                pred[:, :1] - demo_actions[demo_idx][:, :1]
-                            ) / self.max_action[0]
-                        ).pow(2).mean()
-                    else:
-                        heading = (
-                            1.0 - torch.cos(
-                                pred[:, :1] - demo_actions[demo_idx][:, :1]
-                            )
-                        ).mean()
-                        distance = (
-                            (
-                                pred[:, 1:2] - demo_actions[demo_idx][:, 1:2]
-                            ) / self.max_action[1]
-                        ).pow(2).mean()
-                    bc_loss = heading + distance
+                    bc_loss = self._behavior_cloning_loss(
+                        pred,
+                        demo_actions[demo_idx],
+                    )
                     policy_loss = policy_loss + bc_weight * bc_loss
+                anchor_loss_value = 0.0
+                if (
+                    self.navigation_anchor_weight > 0.0
+                    and self.navigation_anchor_states is not None
+                ):
+                    anchor_count = min(
+                        max(1, int(batch_size * 0.5)),
+                        len(self.navigation_anchor_states),
+                    )
+                    anchor_indices = torch.randint(
+                        0,
+                        len(self.navigation_anchor_states),
+                        (anchor_count,),
+                        device=self.device,
+                    )
+                    anchor_prediction = self.actor(
+                        self.navigation_anchor_states[anchor_indices]
+                    )
+                    anchor_loss = self._behavior_cloning_loss(
+                        anchor_prediction,
+                        self.navigation_anchor_actions[anchor_indices],
+                    )
+                    policy_loss = (
+                        policy_loss
+                        + self.navigation_anchor_weight * anchor_loss
+                    )
+                    anchor_loss_value = float(anchor_loss.detach())
 
                 values = self.value(batch_states)
                 value_loss = F.mse_loss(values, batch_returns)
@@ -298,11 +431,14 @@ class PPOAgent:
                 policy_losses.append(float(policy_loss.item()))
                 value_losses.append(float(value_loss.item()))
                 entropies.append(float(entropy_mean.item()))
+                anchor_losses.append(anchor_loss_value)
 
+        self.navigation_anchor_loss = float(np.mean(anchor_losses))
         return {
             "policy_loss": float(np.mean(policy_losses)),
             "value_loss": float(np.mean(value_losses)),
             "entropy": float(np.mean(entropies)),
+            "navigation_anchor_loss": self.navigation_anchor_loss,
         }
 
     def pretrain_actor(self, states, actions, updates=5000, batch_size=256):
@@ -315,21 +451,7 @@ class PPOAgent:
             indices = torch.randint(0, states.shape[0], (min(int(batch_size), states.shape[0]),))
             predicted = self.actor(states[indices])
             target = actions[indices]
-            if self.action_order == "final":
-                heading_loss = (
-                    1.0 - torch.cos(predicted[:, 1:2] - target[:, 1:2])
-                ).mean()
-                distance_loss = (
-                    (predicted[:, :1] - target[:, :1]) / self.max_action[0]
-                ).pow(2).mean()
-            else:
-                heading_loss = (
-                    1.0 - torch.cos(predicted[:, :1] - target[:, :1])
-                ).mean()
-                distance_loss = (
-                    (predicted[:, 1:2] - target[:, 1:2]) / self.max_action[1]
-                ).pow(2).mean()
-            loss = heading_loss + distance_loss
+            loss = self._behavior_cloning_loss(predicted, target)
             self.actor_optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(

@@ -69,6 +69,9 @@ class D3QNRunContext:
     bandwidth_mhz: float = DEFAULT_BANDWIDTH_MHZ
     data_rate_in_mb: bool = True
     protocol_mode: str = "legacy"
+    max_speed_mps: float = 0.25
+    acceptance_radius_m: float = 5.0
+    arrival_mode: str = "segment"
 
     @property
     def action_repeat(self):
@@ -185,6 +188,17 @@ def load_d3qn_run_context(
     qos_enforcement = str(config.get("qos_enforcement", "hard"))
     if qos_enforcement not in World.QOS_ENFORCEMENT_MODES:
         raise ValueError(f"unsupported qos_enforcement {qos_enforcement!r}")
+    acceptance_radius_m = float(
+        config.get(
+            "acceptance_radius_m",
+            PROTOCOL.acceptance_radius_m if final else 5.0,
+        )
+    )
+    if acceptance_radius_m <= 0.0:
+        raise ValueError("acceptance_radius_m must be positive")
+    arrival_mode = str(config.get("arrival_mode", "segment"))
+    if arrival_mode not in World.ARRIVAL_MODES:
+        raise ValueError(f"unsupported arrival_mode {arrival_mode!r}")
     return D3QNRunContext(
         run_dir=run_dir,
         config=config,
@@ -207,6 +221,11 @@ def load_d3qn_run_context(
         bandwidth_mhz=target_bandwidth_mhz,
         data_rate_in_mb=bandwidth_mhz is not None or "bandwidth_mhz" in config,
         protocol_mode=protocol_mode,
+        max_speed_mps=(
+            PROTOCOL.speed_max_mps if final else target_dist_max
+        ),
+        acceptance_radius_m=acceptance_radius_m,
+        arrival_mode=arrival_mode,
     )
 
 
@@ -269,6 +288,8 @@ def _build_world(context):
             bandwidth_mhz=context.bandwidth_mhz,
             data_rate_in_mb=context.data_rate_in_mb,
             protocol_mode="final",
+            acceptance_radius_override_m=context.acceptance_radius_m,
+            arrival_mode=context.arrival_mode,
             allow_budget_override=not math.isclose(
                 context.outage_max_s, PROTOCOL.outage_budget_s
             ),

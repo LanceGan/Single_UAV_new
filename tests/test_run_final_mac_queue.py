@@ -6,11 +6,30 @@ import numpy as np
 import pytest
 
 import run_final_mac_queue as queue
+from final_launch_profiles import PROFILE_VERSION, get_profile
 from simulation_protocol import PROTOCOL
 
 
-def test_mac_queue_has_exactly_nine_final_e5_jobs():
-    jobs = queue.build_jobs("python3")
+def _orders():
+    return {
+        group: {
+            level: {
+                "order": [1, 8, 6, 5, 2, 7, 3, 4],
+                "meta": {},
+            }
+            for level in ("low", "medium", "high")
+        }
+        for group in ("communication_tsp_ca_td3", "eega_td3")
+    }
+
+
+def _jobs(monkeypatch):
+    monkeypatch.setattr(queue, "_orders", _orders)
+    return queue.build_jobs("python3")
+
+
+def test_mac_queue_has_exactly_nine_final_e5_jobs(monkeypatch):
+    jobs = _jobs(monkeypatch)
     assert len(jobs) == 9
     assert Counter(job.group for job in jobs) == {"E5": 9}
     assert Counter(job.level for job in jobs) == {
@@ -30,8 +49,8 @@ def test_mac_queue_has_exactly_nine_final_e5_jobs():
         )
 
 
-def test_mac_queue_contains_only_final_e5_mac_owned_pipelines():
-    ids = {job.job_id for job in queue.build_jobs("python3")}
+def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
+    ids = {job.job_id for job in _jobs(monkeypatch)}
     assert any("communication_tsp" in job_id for job_id in ids)
     assert any("eega" in job_id for job_id in ids)
     assert any("wu_astar_pso" in job_id for job_id in ids)
@@ -39,10 +58,15 @@ def test_mac_queue_contains_only_final_e5_mac_owned_pipelines():
     assert not any("capud" in job_id.lower() for job_id in ids)
 
 
-def test_wu_jobs_delegate_order_search_to_wu_runner():
+def test_mac_queue_uses_the_official_e5_output_and_order_root():
+    assert queue.OUTPUT_ROOT.parts[-3:] == ("journal_results", "e5-official-v2", "mac")
+    assert queue.ORDERS_PATH.parent.name == "e5-official-v2"
+
+
+def test_wu_jobs_delegate_order_search_to_wu_runner(monkeypatch):
     jobs = {
         job.level: job
-        for job in queue.build_jobs("python3")
+        for job in _jobs(monkeypatch)
         if job.order is None
     }
     assert set(jobs) == {"low", "medium", "high"}
@@ -51,11 +75,45 @@ def test_wu_jobs_delegate_order_search_to_wu_runner():
         assert job.command[1].endswith("run_wu_astar_pso.py")
 
 
+def test_learning_jobs_use_the_frozen_profile(monkeypatch):
+    jobs = _jobs(monkeypatch)
+    ca = next(
+        job for job in jobs
+        if job.job_id.startswith("E5/communication_tsp")
+    )
+    eega = next(
+        job for job in jobs if job.job_id.startswith("E5/eega")
+    )
+
+    ca_args = list(ca.command)
+    assert ca.launch_profile == "ca_td3"
+    assert ca_args[ca_args.index("--algorithm") + 1] == "td3_bc"
+    assert ca_args[ca_args.index("--heading_representation") + 1] == (
+        "target_bearing_residual"
+    )
+    assert ca_args[ca_args.index("--heading_residual_limit_deg") + 1] == "30"
+    assert ca_args[ca_args.index("--target_bearing_pretrain_updates") + 1] == (
+        "4000"
+    )
+    assert ca_args[ca_args.index("--target_bearing_anchor_weight") + 1] == "5"
+    assert ca_args[ca_args.index("--acceptance_radius_m") + 1] == "10"
+    assert ca_args[ca_args.index("--arrival_mode") + 1] == "endpoint"
+    assert "--a2g_blind" not in ca_args
+
+    eega_args = list(eega.command)
+    assert eega.launch_profile == "eega_td3"
+    assert eega_args[eega_args.index("--algorithm") + 1] == "td3"
+    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "30"
+    assert eega_args[eega_args.index("--target_bearing_anchor_weight") + 1] == "5"
+    assert eega_args[eega_args.index("--guide_prob") + 1] == "0"
+    assert eega_args[eega_args.index("--bc_weight") + 1] == "0"
+    assert "--a2g_blind" in eega_args
+
+
 def _write_completed_run(job, root):
     run = replace(job, actual_run_dir=root)
     root.mkdir(parents=True)
-    guide_prob = float(queue._command_value(job.command, "--guide_prob") or 0.0)
-    guide_min = float(queue._command_value(job.command, "--guide_min_prob") or 0.0)
+    profile = get_profile(job.launch_profile)
     config = {
         "protocol_mode": "final",
         "protocol_version": PROTOCOL.version,
@@ -71,8 +129,41 @@ def _write_completed_run(job, root):
         "outage_max_s": float(queue._command_value(job.command, "--outage_max_s")),
         "objective_w1": float(queue._command_value(job.command, "--objective_w1") or 0.5),
         "objective_w2": float(queue._command_value(job.command, "--objective_w2") or 0.5),
-        "guide_prob": guide_prob,
-        "guide_min_prob": guide_min,
+        "teacher": profile.teacher,
+        "guide_prob": float(
+            queue._command_value(job.command, "--guide_prob") or 0.0
+        ),
+        "guide_min_prob": float(
+            queue._command_value(job.command, "--guide_min_prob") or 0.0
+        ),
+        "guided_warmup_episodes": int(
+            queue._command_value(job.command, "--guided_warmup_episodes") or 0
+        ),
+        "bc_weight": float(queue._command_value(job.command, "--bc_weight") or 0.0),
+        "bc_min_weight": float(
+            queue._command_value(job.command, "--bc_min_weight") or 0.0
+        ),
+        "bc_decay_episodes": int(
+            queue._command_value(job.command, "--bc_decay_episodes") or 0
+        ),
+        "demo_fraction": float(
+            queue._command_value(job.command, "--demo_fraction") or 0.0
+        ),
+        "a2g_blind": "--a2g_blind" in job.command,
+        "state_dim": profile.state_dim,
+        "heading_representation": profile.heading_representation,
+        "heading_residual_limit_deg": profile.heading_residual_limit_deg,
+        "target_bearing_pretrain_updates": (
+            profile.target_bearing_pretrain_updates
+        ),
+        "target_bearing_pretrain_samples": profile.target_bearing_pretrain_samples,
+        "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+        "acceptance_radius_m": profile.acceptance_radius_m,
+        "arrival_mode": profile.arrival_mode,
+        "target_bearing_pretraining": {
+            "updates": profile.target_bearing_pretrain_updates,
+            "samples": profile.target_bearing_pretrain_samples,
+        },
         "qos_enforcement": "continue",
         "qos_constraint": "max_contiguous_outage",
         "variant": "baseline",
@@ -85,16 +176,6 @@ def _write_completed_run(job, root):
         "delta_t_s": PROTOCOL.delta_t_s,
         "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
     }
-    if config["algorithm"] == "td3_bc":
-        config.update(
-            {
-                "teacher": "mapguide",
-                "bc_weight": 1.0,
-                "bc_min_weight": 0.25,
-                "bc_decay_episodes": 600,
-                "demo_fraction": 0.25,
-            }
-        )
     (root / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
     (root / "eval_history.json").write_text(
         json.dumps(
@@ -113,8 +194,8 @@ def _write_completed_run(job, root):
     return run, config
 
 
-def test_complete_requires_exact_final_config(tmp_path):
-    job = queue.build_jobs("python3")[0]
+def test_complete_requires_exact_final_config(monkeypatch, tmp_path):
+    job = _jobs(monkeypatch)[0]
     run, config = _write_completed_run(job, tmp_path / "run")
 
     assert queue.complete(run)
@@ -126,8 +207,22 @@ def test_complete_requires_exact_final_config(tmp_path):
     assert not queue.complete(run)
 
 
-def test_wu_completion_requires_protocol_metrics_and_eval_history(tmp_path):
-    job = next(item for item in queue.build_jobs("python3") if item.order is None)
+def test_complete_rejects_old_navigation_profile(monkeypatch, tmp_path):
+    job = next(item for item in _jobs(monkeypatch) if item.launch_profile == "eega_td3")
+    run, config = _write_completed_run(job, tmp_path / "run")
+
+    assert queue.complete(run)
+    config["a2g_blind"] = False
+    (run.actual_run_dir / "run_config.json").write_text(
+        json.dumps(config), encoding="utf-8"
+    )
+    assert not queue.complete(run)
+
+
+def test_wu_completion_requires_protocol_metrics_and_eval_history(
+    monkeypatch, tmp_path
+):
+    job = next(item for item in _jobs(monkeypatch) if item.order is None)
     run = replace(job, actual_run_dir=tmp_path / "run")
     run.actual_run_dir.mkdir(parents=True)
     config = {
@@ -174,6 +269,25 @@ def test_wu_completion_requires_protocol_metrics_and_eval_history(tmp_path):
         json.dumps(config), encoding="utf-8"
     )
     assert not queue.complete(run)
+
+
+def test_plan_only_manifest_records_profile_provenance(
+    monkeypatch, tmp_path, capsys
+):
+    jobs = _jobs(monkeypatch)
+    monkeypatch.setattr(queue, "OUTPUT_ROOT", tmp_path / "mac")
+    monkeypatch.setattr(
+        "sys.argv",
+        ["run_final_mac_queue.py", "--plan_only", "--job", jobs[0].job_id],
+    )
+
+    queue.main()
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["launch_profile_version"] == PROFILE_VERSION
+    job = payload["jobs"][0]
+    if job["launch_profile"] is not None:
+        assert job["launch_profile_metadata"]["version"] == PROFILE_VERSION
 
 
 def test_queue_output_lock_rejects_duplicate_driver(tmp_path):

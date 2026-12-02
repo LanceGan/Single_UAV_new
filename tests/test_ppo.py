@@ -78,6 +78,82 @@ def test_ppo_final_exploration_scale_does_not_collapse_speed_noise():
     assert distribution.stddev[0, 1].item() < 0.1
 
 
+def test_ppo_target_bearing_residual_action_and_log_prob_are_consistent():
+    agent = PPOAgent(
+        state_dim=8,
+        action_dim=2,
+        max_action=np.array([20.0, math.pi], dtype=np.float32),
+        net_width=32,
+        seed=5,
+        device="cpu",
+        action_order="final",
+        heading_representation="target_bearing_residual",
+        heading_residual_limit_rad=math.radians(45.0),
+    )
+    states = torch.zeros((1, 8), dtype=torch.float32)
+    states[:, 2] = 0.2
+    states[:, 3] = -0.4
+    with torch.no_grad():
+        _, distribution = agent._distribution(states)
+        raw = distribution.sample()
+        bounded = agent._bounded_action(raw, states)
+        actual, _ = agent.evaluate_actions(states, bounded)
+        scale = torch.tensor(
+            [10.0, math.radians(45.0)],
+            dtype=torch.float32,
+        )
+        tanh_raw = torch.tanh(raw)
+        expected = (
+            distribution.log_prob(raw)
+            - torch.log(torch.clamp(1.0 - tanh_raw.pow(2), min=1e-6))
+            - torch.log(scale)
+        ).sum(dim=-1)
+
+    torch.testing.assert_close(actual, expected, rtol=1e-5, atol=1e-5)
+    target_bearing = torch.atan2(states[:, 3], states[:, 2])
+    deviation = torch.abs(
+        torch.atan2(
+            torch.sin(bounded[:, 1] - target_bearing),
+            torch.cos(bounded[:, 1] - target_bearing),
+        )
+    )
+    assert torch.all(deviation <= math.radians(45.0) + 1e-6)
+
+
+def test_ppo_navigation_anchor_contributes_to_update():
+    agent = PPOAgent(
+        state_dim=8,
+        action_dim=2,
+        max_action=np.array([20.0, math.pi], dtype=np.float32),
+        net_width=32,
+        seed=5,
+        device="cpu",
+        action_order="final",
+        heading_representation="target_bearing_residual",
+        heading_residual_limit_rad=math.radians(45.0),
+    )
+    rng = np.random.default_rng(4)
+    states = rng.normal(size=(16, 8)).astype(np.float32)
+    actions = np.zeros((16, 2), dtype=np.float32)
+    actions[:, 0] = 20.0
+    actions[:, 1] = np.arctan2(states[:, 3], states[:, 2])
+    anchor_states = states.copy()
+    anchor_actions = actions.copy()
+    agent.set_navigation_anchor(anchor_states, anchor_actions, 1.0)
+
+    metrics = agent.update(
+        states=states,
+        actions=actions,
+        old_log_probs=np.zeros(16, dtype=np.float32),
+        returns=np.zeros(16, dtype=np.float32),
+        advantages=np.ones(16, dtype=np.float32),
+        epochs=1,
+        batch_size=8,
+    )
+
+    assert np.isfinite(metrics["navigation_anchor_loss"])
+
+
 def test_ppo_demonstrations_call_mapguide_without_exploration_noise():
     class World:
         protocol_mode = "legacy"
@@ -168,3 +244,5 @@ def test_ppo_parser_defaults_match_fixed_training_budget():
     assert args.demo_capacity == 100_000
     assert args.learning_rate == 3e-4
     assert args.gamma == 0.995
+    assert args.heading_representation == "absolute"
+    assert args.target_bearing_pretrain_updates == 0

@@ -1,5 +1,6 @@
 import json
 import hashlib
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -12,7 +13,7 @@ import numpy as np
 from simulation_protocol import PROTOCOL
 
 
-def test_load_run_context_accepts_ddpg_configuration(tmp_path):
+def test_load_run_context_rejects_removed_ddpg_configuration(tmp_path):
     from evaluate_policy import STATE_SCHEMA, load_run_context
 
     data_dir = Path(__file__).resolve().parents[1] / "results" / "datas"
@@ -38,22 +39,8 @@ def test_load_run_context_accepts_ddpg_configuration(tmp_path):
     }
     (tmp_path / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
 
-    context = load_run_context(tmp_path)
-    config["state_schema"] = "legacy"
-    (tmp_path / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
-    with pytest.raises(ValueError, match="state schema"):
+    with pytest.raises(ValueError, match="unsupported algorithm"):
         load_run_context(tmp_path)
-
-    assert context.algorithm == "ddpg"
-    assert context.outage_probability_threshold == 0.3
-    assert context.total_steps == 1000
-    assert context.qos_enforcement == "hard"
-
-    config["state_schema"] = STATE_SCHEMA
-    config.pop("outage_probability_threshold")
-    (tmp_path / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
-    legacy_context = load_run_context(tmp_path)
-    assert legacy_context.outage_probability_threshold == 0.5
 
 
 def test_load_run_context_reads_v5_horizon_and_qos_mode(tmp_path):
@@ -120,6 +107,30 @@ def _final_config():
 
 
 def test_final_context_accepts_exact_protocol(tmp_path):
+    from evaluate_policy import _build_world, load_run_context
+
+    config = _final_config()
+    config["acceptance_radius_m"] = 10.0
+    config["arrival_mode"] = "endpoint"
+    config["heading_representation"] = "target_bearing_residual"
+    config["heading_residual_limit_deg"] = 45.0
+    (tmp_path / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
+
+    context = load_run_context(tmp_path)
+    assert context.protocol_mode == "final"
+    assert context.dist_max == pytest.approx(PROTOCOL.world_speed_max)
+    assert context.acceptance_radius_m == pytest.approx(10.0)
+    assert context.arrival_mode == "endpoint"
+    assert context.heading_representation == "target_bearing_residual"
+    assert math.degrees(context.heading_residual_limit_rad) == pytest.approx(
+        45.0
+    )
+    world = _build_world(context)
+    assert world.acceptance_radius_m == pytest.approx(10.0)
+    assert world.arrival_mode == "endpoint"
+
+
+def test_final_context_without_arrival_fields_replays_frozen_segment_protocol(tmp_path):
     from evaluate_policy import load_run_context
 
     (tmp_path / "run_config.json").write_text(
@@ -127,8 +138,11 @@ def test_final_context_accepts_exact_protocol(tmp_path):
     )
 
     context = load_run_context(tmp_path)
-    assert context.protocol_mode == "final"
-    assert context.dist_max == pytest.approx(PROTOCOL.world_speed_max)
+
+    assert context.acceptance_radius_m == pytest.approx(
+        PROTOCOL.acceptance_radius_m
+    )
+    assert context.arrival_mode == "segment"
 
 
 def test_final_context_rejects_wrong_step_distance(tmp_path):
@@ -286,13 +300,11 @@ def test_load_run_context_rejects_unknown_qos_mode(tmp_path):
         load_run_context(tmp_path)
 
 
-def test_checkpoint_paths_use_algorithm_specific_training_names(tmp_path):
+def test_checkpoint_paths_reject_removed_ddpg_algorithm(tmp_path):
     from evaluate_policy import checkpoint_paths
 
-    paths = checkpoint_paths(tmp_path, "ddpg", 1000)
-
-    assert paths["final"].name == "ddpg_ddpg_actor1000.pth"
-    assert paths["training_best"].name == "ddpg_ddpg_actorbest.pth"
+    with pytest.raises(ValueError, match="unsupported algorithm"):
+        checkpoint_paths(tmp_path, "ddpg", 1000)
 
 
 @pytest.mark.parametrize(
@@ -408,16 +420,22 @@ def _report(
     time_s=150.0,
     delay_s=100.0,
     mission_complete=None,
+    qos_feasible=None,
+    outage_s=None,
+    outage_limit_s=5.0,
 ):
     complete = success if mission_complete is None else mission_complete
+    qos = success if qos_feasible is None else qos_feasible
     return {
         "success": success,
-        "qos_feasible": success,
+        "qos_feasible": qos,
         "mission_complete": complete,
         "visited_inspection_points": visited,
         "uploaded_mb": uploaded,
         "task_time_s": time_s,
         "transmission_delay_s": delay_s,
+        "outage_time_s": outage_s,
+        "outage_limit_s": outage_limit_s,
     }
 
 
@@ -466,6 +484,24 @@ def test_selection_key_ranks_complete_infeasible_before_incomplete():
 
     assert [record["mission_complete"] for record in ranked] == [True, True, False]
     assert [record["task_time_s"] for record in ranked[:2]] == [210.0, 220.0]
+
+
+def test_selection_can_choose_best_infeasible_checkpoint():
+    from evaluate_policy import selection_key
+
+    worse = _report(
+        False,
+        mission_complete=True,
+        qos_feasible=False,
+        outage_s=9.0,
+    )
+    better = _report(
+        False,
+        mission_complete=True,
+        qos_feasible=False,
+        outage_s=6.0,
+    )
+    assert selection_key(better) < selection_key(worse)
 
 
 def test_checkpoint_paths_include_eval_best_only_when_saved(tmp_path):

@@ -23,7 +23,9 @@ def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
                   qos_enforcement="hard", delta_t=0.5,
                   bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
                   protocol_mode="legacy",
-                  allow_budget_override=False):
+                  allow_budget_override=False,
+                  acceptance_radius_override_m=None,
+                  arrival_mode="endpoint"):
     final = protocol_mode == "final"
     payloads = PROTOCOL.payloads(level) if final else load_fixed_payloads(level)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -63,6 +65,8 @@ def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
                 bandwidth_mhz=bandwidth_mhz,
                 protocol_mode="final",
                 allow_budget_override=allow_budget_override,
+                acceptance_radius_override_m=acceptance_radius_override_m,
+                arrival_mode=arrival_mode,
             )
         else:
             world = World(length=20, width=20, uav_num=1,
@@ -141,6 +145,12 @@ def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
               ),
               "protocol_mode": protocol_mode,
               "protocol": PROTOCOL.as_dict() if final else None,
+              "acceptance_radius_m": (
+                  float(acceptance_radius_override_m)
+                  if acceptance_radius_override_m is not None
+                  else float(PROTOCOL.acceptance_radius_m)
+              ),
+              "arrival_mode": arrival_mode,
               "method": "map-aware reference guidance (no learned policy)"}
     if output_dir is not None:
         path = Path(output_dir) / level

@@ -35,13 +35,9 @@ def build_output_paths(output_root, level, algorithm, variant=None):
 ALGORITHMS = {
     "td3": {"base": "td3", "guide_prob": 0.0, "guide_min_prob": 0.0, "bc_weight": 0.0,
             "bc_min_weight": 0.0, "demo_fraction": 0.0},
-    "ddpg": {"base": "ddpg", "guide_prob": 0.0, "guide_min_prob": 0.0, "bc_weight": 0.0,
-             "bc_min_weight": 0.0, "demo_fraction": 0.0},
     # MapGuide episodes continue for the whole run at a persistent floor.
     "td3_bc": {"base": "td3", "guide_prob": 0.5, "guide_min_prob": 0.2, "bc_weight": 1.0,
                "bc_min_weight": 0.25, "demo_fraction": 0.25},
-    "ddpg_bc": {"base": "ddpg", "guide_prob": 0.5, "guide_min_prob": 0.2, "bc_weight": 1.0,
-                "bc_min_weight": 0.25, "demo_fraction": 0.25},
     "ppo": {"base": "ppo", "guide_prob": 0.0, "guide_min_prob": 0.0, "bc_weight": 0.0,
             "bc_min_weight": 0.0, "demo_fraction": 0.0},
     "sac": {"base": "sac", "guide_prob": 0.5, "guide_min_prob": 0.5, "bc_weight": 1.0,

@@ -9,7 +9,12 @@ from World import World
 from simulation_protocol import PROTOCOL
 
 
-def _final_world(*, total_steps=100):
+def _final_world(
+    *,
+    total_steps=100,
+    acceptance_radius_override_m=None,
+    arrival_mode="segment",
+):
     return World(
         length=PROTOCOL.world_length,
         width=PROTOCOL.world_length,
@@ -28,6 +33,8 @@ def _final_world(*, total_steps=100):
         qos_enforcement="continue",
         bandwidth_mhz=PROTOCOL.bandwidth_mhz,
         protocol_mode="final",
+        acceptance_radius_override_m=acceptance_radius_override_m,
+        arrival_mode=arrival_mode,
     )
 
 
@@ -86,6 +93,46 @@ def test_segment_disk_arrival_uses_closest_point_not_only_endpoint():
     assert World._segment_disk_distance(start, end, center) == pytest.approx(0.04)
 
 
+def test_endpoint_arrival_rejects_segment_crossing_when_endpoint_is_outside():
+    world = _final_world(
+        acceptance_radius_override_m=0.5,
+        arrival_mode="endpoint",
+    )
+    state, step = world.reset()
+    target = np.asarray([1.0, 1.0])
+    world.target_loc = target
+    world.UAVs[0].x, world.UAVs[0].y = target - np.asarray([0.01, 0.0])
+    world.transmit = True
+
+    _, _, done, _, _ = world.step_inside([20.0, 0.0], state, step)
+
+    assert not done
+    assert world.Traverse_order == 0
+    assert np.linalg.norm(
+        np.asarray([world.UAVs[0].x, world.UAVs[0].y]) - target
+    ) > world.distance
+
+
+def test_endpoint_arrival_accepts_endpoint_inside_acceptance_radius():
+    world = _final_world(
+        acceptance_radius_override_m=3.0,
+        arrival_mode="endpoint",
+    )
+    state, step = world.reset()
+    target = np.asarray([1.0, 1.0])
+    world.target_loc = target
+    world.UAVs[0].x, world.UAVs[0].y = target - np.asarray([0.01, 0.0])
+    world.transmit = True
+
+    _, _, done, _, _ = world.step_inside([20.0, 0.0], state, step)
+
+    assert not done
+    assert world.Traverse_order == 1
+    assert np.linalg.norm(
+        np.asarray([world.UAVs[0].x, world.UAVs[0].y]) - target
+    ) <= world.distance
+
+
 def test_continuous_outage_integrates_probability_and_resets_current_value():
     world = _final_world()
     state, step = world.reset()
@@ -131,6 +178,46 @@ def test_full_speed_progress_reward_matches_time_slot_scale():
         * world.REWARD_SCALE
     )
     assert reward == pytest.approx(expected_progress + expected_time)
+
+
+def test_signed_progress_cancels_forward_backward_cycle():
+    world = _final_world(
+        acceptance_radius_override_m=10.0,
+        arrival_mode="endpoint",
+    )
+    state, step = world.reset()
+    world.target_loc = np.asarray([2.0, 1.0])
+    world.UAVs[0].x, world.UAVs[0].y = 1.0, 1.0
+    world.transmit = True
+
+    state, _, done, step, _ = world.step_inside([20.0, 0.0], state, step)
+    assert not done
+    forward_progress = world.reward_term_totals["progress"]
+    state, _, done, step, _ = world.step_inside(
+        [20.0, math.pi],
+        state,
+        step,
+    )
+    assert not done
+
+    total_progress = world.reward_term_totals["progress"]
+    assert forward_progress > 0.0
+    assert total_progress == pytest.approx(0.0, abs=1e-12)
+
+
+def test_signed_progress_penalizes_motion_away_from_target():
+    world = _final_world(
+        acceptance_radius_override_m=10.0,
+        arrival_mode="endpoint",
+    )
+    state, step = world.reset()
+    world.target_loc = np.asarray([2.0, 1.0])
+    world.UAVs[0].x, world.UAVs[0].y = 1.0, 1.0
+    world.transmit = True
+
+    _, _, _, _, _ = world.step_inside([20.0, math.pi], state, step)
+
+    assert world.reward_term_totals["progress"] < 0.0
 
 
 def test_final_budget_override_requires_explicit_opt_in():

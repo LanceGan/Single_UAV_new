@@ -4,12 +4,13 @@ from pathlib import Path
 
 import numpy as np
 
+import final_launch_profiles as launch_profiles
 import summarize_final_all as summary
 from simulation_protocol import PROTOCOL
 
 
 def _config(algorithm="td3"):
-    return {
+    config = {
         "algorithm": algorithm,
         "base_agent": algorithm,
         "data_level": "low",
@@ -33,6 +34,40 @@ def _config(algorithm="td3"):
         "objective_w1": 0.5,
         "objective_w2": 0.5,
     }
+    try:
+        profile = launch_profiles.get_profile_for_algorithm(algorithm)
+    except ValueError:
+        return config
+    config.update(
+        {
+            "a2g_blind": profile.a2g_blind,
+            "state_dim": profile.state_dim,
+            "heading_representation": profile.heading_representation,
+            "heading_residual_limit_deg": profile.heading_residual_limit_deg,
+            "target_bearing_pretrain_updates": (
+                profile.target_bearing_pretrain_updates
+            ),
+            "target_bearing_pretrain_samples": (
+                profile.target_bearing_pretrain_samples
+            ),
+            "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+            "acceptance_radius_m": profile.acceptance_radius_m,
+            "arrival_mode": profile.arrival_mode,
+            "target_bearing_pretraining": {
+                "updates": profile.target_bearing_pretrain_updates,
+                "samples": profile.target_bearing_pretrain_samples,
+            },
+            "teacher": profile.teacher,
+            "guide_prob": profile.guide_prob,
+            "guide_min_prob": profile.guide_min_prob,
+            "guided_warmup_episodes": profile.guided_warmup_episodes,
+            "bc_weight": profile.bc_weight,
+            "bc_min_weight": profile.bc_min_weight,
+            "bc_decay_episodes": profile.bc_decay_episodes,
+            "demo_fraction": profile.demo_fraction,
+        }
+    )
+    return config
 
 
 def _run(root: Path, relative: str, *, algorithm="td3"):
@@ -94,6 +129,42 @@ def test_inspect_rejects_wrong_step_distance(tmp_path):
 
     assert record["status"] == "invalid_config"
     assert "dist_max" in record["status_reason"]
+
+
+def test_default_roots_use_official_e5_output_only():
+    roots = {str(path) for path in summary.DEFAULT_ROOTS}
+    assert any(path.endswith("journal_results/e5-official-v2") for path in roots)
+    assert not any(path.endswith("journal_results/v6-e5") for path in roots)
+
+
+def test_machine_scoped_e5_path_keeps_pipeline_method_name(tmp_path):
+    run = _run(
+        tmp_path,
+        "e5-official-v2/mac/eega_td3/baseline/low/td3",
+    )
+
+    record = summary.inspect_run(run)
+
+    assert record["group"] == "E5"
+    assert record["method"] == "eega_td3"
+
+
+def test_inspect_rejects_stale_e5_launch_profile(tmp_path):
+    run = _run(
+        tmp_path,
+        "e5-official-v2/eega_td3/baseline/low/td3",
+    )
+    config = json.loads((run / "run_config.json").read_text())
+    config["a2g_blind"] = False
+    (run / "run_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+
+    record = summary.inspect_run(run)
+
+    assert record["status"] == "invalid_config"
+    assert "launch profile" in record["status_reason"]
 
 
 def test_assisted_and_deterministic_metadata_are_preserved(tmp_path):

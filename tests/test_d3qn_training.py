@@ -76,6 +76,10 @@ def test_formal_d3qn_defaults_match_the_three_thousand_episode_recipe():
     assert args.action_repeat == 2
     assert args.pretrain_demo_episodes == 40
     assert args.pretrain_updates == 20_000
+    assert args.target_bearing_pretrain_updates == 0
+    assert args.target_bearing_anchor_weight == pytest.approx(1.0)
+    assert args.acceptance_radius_m == pytest.approx(10.0)
+    assert args.arrival_mode == "endpoint"
     assert args.sequence_method == "iga"
     assert args.a2g_blind is False
 
@@ -220,9 +224,11 @@ def test_tiny_training_writes_reproducible_artifacts_and_uses_fixed_order(tmp_pa
     reports = iter(
         [
             {"success": False, "visited_inspection_points": 5, "uploaded_mb": 300.0,
-             "task_time_s": 500.0, "transmission_delay_s": 100.0},
+                 "mission_complete": False, "qos_feasible": False,
+                 "task_time_s": 500.0, "transmission_delay_s": 100.0},
             {"success": True, "visited_inspection_points": 6, "uploaded_mb": 450.0,
-             "task_time_s": 200.0, "transmission_delay_s": 80.0},
+                 "mission_complete": True, "qos_feasible": True,
+                 "task_time_s": 200.0, "transmission_delay_s": 80.0},
         ]
     )
     args = Namespace(

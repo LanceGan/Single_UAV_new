@@ -216,6 +216,8 @@ class CAPUDPPOAgent:
         device="cpu",
         action_order="final",
         adaptation=None,
+        heading_representation="absolute",
+        heading_residual_limit_rad=math.pi,
     ):
         if action_order != "final":
             raise ValueError(
@@ -235,6 +237,8 @@ class CAPUDPPOAgent:
             seed=seed,
             device=device,
             action_order=action_order,
+            heading_representation=heading_representation,
+            heading_residual_limit_rad=heading_residual_limit_rad,
         )
 
     def sample_action(self, state, *, sinr_db=None, rng=None):
@@ -270,6 +274,12 @@ class CAPUDPPOAgent:
     def update(self, **kwargs):
         return self.policy.update(**kwargs)
 
+    def pretrain_actor(self, states, actions, **kwargs):
+        return self.policy.pretrain_actor(states, actions, **kwargs)
+
+    def set_navigation_anchor(self, states, actions, weight):
+        return self.policy.set_navigation_anchor(states, actions, weight)
+
     def save_actor(self, checkpoint):
         self.policy.save_actor(checkpoint)
 
@@ -285,8 +295,8 @@ class CAPUDPPOAgent:
             "source": "Oh et al., CAPUD",
             "retained": [
                 "continuous PPO",
-                "communication-zone auxiliary reward",
-                "communication-aware adaptive exploration",
+                "G2A SINR-zone auxiliary reward",
+                "G2A communication-aware adaptive exploration",
                 "latent-action PPO ratios",
             ],
             "adapted_away": [
@@ -296,6 +306,7 @@ class CAPUDPPOAgent:
             ],
             "ppo_log_prob_scope": "tanh-squashed latent action",
             "execution_noise_scope": "environment transformation outside PPO ratio",
+            "radio_map_access": "G2A outage/probability only; no A2G uplink map",
         }
 
 

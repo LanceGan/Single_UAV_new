@@ -1,4 +1,4 @@
-"""Run the final-v6 E1, E3, and E4A component experiments.
+"""Run the official final E1, E3, and E4A component experiments.
 
 The runner keeps independent output trees per machine, refuses to reuse
 partial directories, and validates every completed run against the job command
@@ -15,12 +15,13 @@ import os
 import subprocess
 import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
+import final_launch_profiles as launch_profiles
 from run_final_e5 import (
     ORDER_CACHE_SCHEMA,
     acquire_output_lock,
@@ -31,7 +32,7 @@ from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-ORDERS_PATH = ROOT / "journal_results" / "v6-e5" / "orders.json"
+ORDERS_PATH = ROOT / "journal_results" / "e5-official-v2" / "orders.json"
 LEVELS = ("low", "medium", "high")
 QOS_BUDGETS = (3.0, 4.0, 6.0, 8.0)
 
@@ -47,12 +48,23 @@ class Job:
     actual_run_dir: Path
     command: tuple[str, ...]
     a2g_blind: bool = False
+    launch_profile: str | None = None
+
+
+def _job_profile(job: Job) -> launch_profiles.LaunchProfile | None:
+    if job.trainer == "ca_td3":
+        return _ca_profile(blind=job.a2g_blind)
+    if job.launch_profile is None:
+        return None
+    return launch_profiles.get_profile(job.launch_profile)
 
 
 def load_orders() -> dict:
     payload = json.loads(ORDERS_PATH.read_text(encoding="utf-8"))
     if payload.get("protocol_version") != PROTOCOL.version:
         raise ValueError("cached order protocol is stale")
+    if payload.get("launch_profile_version") != launch_profiles.PROFILE_VERSION:
+        raise ValueError("cached order launch profile is stale")
     if payload.get("cache_schema") != ORDER_CACHE_SCHEMA:
         raise ValueError("cached order schema is stale")
     if payload.get("source_fingerprint") != order_source_fingerprint():
@@ -103,27 +115,26 @@ def _common_sinr(
     return command
 
 
-def _ca_flags() -> list[str]:
-    return [
-        "--algorithm",
-        "td3_bc",
-        "--teacher",
-        "mapguide",
-        "--guide_prob",
-        "0.5",
-        "--guide_min_prob",
-        "0.5",
-        "--guided_warmup_episodes",
-        "400",
-        "--bc_weight",
-        "1.0",
-        "--bc_min_weight",
-        "0.25",
-        "--bc_decay_episodes",
-        "600",
-        "--demo_fraction",
-        "0.25",
+def _ca_profile(*, blind: bool):
+    if not blind:
+        return launch_profiles.CA_TD3_PROFILE
+    return replace(
+        launch_profiles.CA_TD3_PROFILE,
+        name="ca_td3_blind",
+        a2g_blind=True,
+        state_dim=7,
+    )
+
+
+def _ca_flags(*, blind: bool = False) -> list[str]:
+    profile = _ca_profile(blind=blind)
+    command = [
+        *launch_profiles.sinr_behavior_cli_args(profile),
+        *launch_profiles.navigation_cli_args(profile),
     ]
+    if blind:
+        command.append("--a2g_blind")
+    return command
 
 
 def _e1_ca_job(
@@ -143,6 +154,7 @@ def _e1_ca_job(
         output_root=output_root,
         actual_run_dir=output_root / "baseline" / level / "td3_bc",
         command=tuple(command),
+        launch_profile=launch_profiles.CA_TD3_PROFILE.name,
     )
 
 
@@ -175,20 +187,13 @@ def _e1_d3qn_job(
         ",".join(str(node) for node in order),
         "--output_root",
         str(output_root),
-        "--teacher",
-        "mapguide",
-        "--guide_prob",
-        "0.5",
-        "--guide_min_prob",
-        "0.5",
-        "--pretrain_demo_episodes",
-        "40",
-        "--pretrain_updates",
-        "20000",
-        "--n_step",
-        "10",
-        "--action_repeat",
-        "1",
+        *launch_profiles.d3qn_behavior_cli_args(
+            launch_profiles.SA_D3QN_PROFILE
+        ),
+        *launch_profiles.navigation_cli_args(
+            launch_profiles.SA_D3QN_PROFILE
+        ),
+        "--a2g_blind",
         "--device",
         device,
     ]
@@ -201,6 +206,8 @@ def _e1_d3qn_job(
         output_root,
         output_root / level / "d3qn",
         tuple(command),
+        a2g_blind=True,
+        launch_profile=launch_profiles.SA_D3QN_PROFILE.name,
     )
 
 
@@ -233,10 +240,12 @@ def _e1_capud_job(
         ",".join(str(node) for node in order),
         "--output_root",
         str(output_root),
-        "--variant",
-        "baseline",
-        "--teacher",
-        "none",
+        *launch_profiles.capud_behavior_cli_args(
+            launch_profiles.CAPUD_PPO_PROFILE
+        ),
+        *launch_profiles.navigation_cli_args(
+            launch_profiles.CAPUD_PPO_PROFILE
+        ),
         "--device",
         device,
     ]
@@ -249,6 +258,8 @@ def _e1_capud_job(
         output_root,
         output_root / "baseline" / level / "ppo",
         tuple(command),
+        a2g_blind=True,
+        launch_profile=launch_profiles.CAPUD_PPO_PROFILE.name,
     )
 
 
@@ -292,9 +303,7 @@ def _e3_job(
     command = _common_sinr(
         python, level, order, output_root, device, PROTOCOL.outage_budget_s
     )
-    command += _ca_flags()
-    if blind:
-        command.append("--a2g_blind")
+    command += _ca_flags(blind=blind)
     return Job(
         f"E3/{label}/{level}",
         "E3",
@@ -305,6 +314,7 @@ def _e3_job(
         output_root / "baseline" / level / "td3_bc",
         tuple(command),
         a2g_blind=blind,
+        launch_profile=_ca_profile(blind=blind).name,
     )
 
 
@@ -331,6 +341,7 @@ def _e4a_job(
         output_root,
         output_root / "baseline" / level / "td3_bc",
         tuple(command),
+        launch_profile=launch_profiles.CA_TD3_PROFILE.name,
     )
 
 
@@ -343,7 +354,7 @@ def build_jobs(
     device: str = "cpu",
 ) -> list[Job]:
     base = (
-        ROOT / "journal_results" / "final-v6" / "components"
+        ROOT / "journal_results" / "e5-official-v2" / "components"
         if base is None
         else Path(base)
     )
@@ -526,39 +537,11 @@ def validate_completed_job(job: Job, config: dict, eval_payload: dict, history) 
     if expected_device is not None and config.get("device") != expected_device:
         return False
 
-    if job.trainer == "ca_td3":
-        return (
-            config.get("teacher") == "mapguide"
-            and _float_close(config.get("guide_prob"), 0.5)
-            and _float_close(config.get("guide_min_prob"), 0.5)
-            and _float_close(config.get("bc_weight"), 1.0)
-            and _float_close(config.get("bc_min_weight"), 0.25)
-            and int(config.get("bc_decay_episodes", -1)) == 600
-            and _float_close(config.get("demo_fraction"), 0.25)
-            and bool(config.get("a2g_blind", False)) == job.a2g_blind
-        )
-    if job.trainer == "d3qn":
-        return (
-            bool(config.get("a2g_blind", False)) is False
-            and config.get("teacher") == "mapguide"
-            and _float_close(config.get("guide_prob"), 0.5)
-            and _float_close(config.get("guide_min_prob"), 0.5)
-            and int(config.get("n_step", -1)) == 10
-            and int(config.get("action_repeat", -1)) == 1
-            and int(config.get("pretrain_demo_episodes", -1)) == 40
-            and int(config.get("pretrain_updates", -1)) == 20000
-        )
-    if job.trainer == "capud_ppo":
-        return (
-            bool(config.get("a2g_blind", False)) is False
-            and config.get("method") == "capud_ppo"
-            and config.get("capud_inspired") is True
-            and isinstance(config.get("capud_adaptation"), dict)
-            and config.get("teacher") == "none"
-            and _float_close(config.get("guide_prob"), 0.0)
-            and _float_close(config.get("guide_min_prob"), 0.0)
-        )
-    return False
+    profile = _job_profile(job)
+    return bool(
+        profile is not None
+        and launch_profiles.run_config_matches_profile(config, profile)
+    )
 
 
 def complete(job: Job) -> bool:
@@ -649,7 +632,7 @@ def main() -> None:
     output_root = (
         ROOT
         / "journal_results"
-        / "final-v6"
+        / "e5-official-v2"
         / "components"
         / args.machine
     )
@@ -685,6 +668,7 @@ def main() -> None:
         "machine": args.machine,
         "device": args.device,
         "protocol_version": PROTOCOL.version,
+        "launch_profile_version": launch_profiles.PROFILE_VERSION,
         "source_commit": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip(),
@@ -698,6 +682,11 @@ def main() -> None:
                 "actual_run_dir": str(job.actual_run_dir),
                 "command": list(job.command),
                 "complete": complete(job),
+                "launch_profile_metadata": (
+                    launch_profiles.profile_metadata(profile)
+                    if (profile := _job_profile(job)) is not None
+                    else None
+                ),
             }
             for job in jobs
         ],

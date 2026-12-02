@@ -8,7 +8,18 @@ import json
 import subprocess
 from pathlib import Path
 
-from run_final_e5 import PIPELINES, ROOT, run_dir
+import final_launch_profiles as launch_profiles
+from run_final_e5 import (
+    PIPELINES,
+    ROOT,
+    _protocol_map_hashes,
+    pipeline_profile,
+    run_dir,
+)
+from simulation_protocol import PROTOCOL
+
+
+DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v2"
 
 
 def _commit() -> str:
@@ -21,12 +32,41 @@ def _read_result(
     pipeline,
     level: str,
     output_root: Path,
-    component_root: Path | None = None,
 ) -> dict:
-    directory = run_dir(output_root, pipeline, level, component_root)
+    directory = run_dir(output_root, pipeline, level)
+    config_path = directory / "run_config.json"
+    if not config_path.is_file():
+        return {
+            "pipeline_id": pipeline.pipeline_id,
+            "display_name": pipeline.display_name,
+            "level": level,
+            "status": "missing",
+            "source_path": str(directory),
+        }
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    if (
+        config.get("protocol_version") != PROTOCOL.version
+        or config.get("map_hashes") != _protocol_map_hashes()
+    ):
+        return {
+            "pipeline_id": pipeline.pipeline_id,
+            "display_name": pipeline.display_name,
+            "level": level,
+            "status": "invalid_protocol",
+            "source_path": str(directory),
+        }
+    if pipeline.trainer not in ("deterministic_mco", "wu_astar_pso"):
+        profile = pipeline_profile(pipeline)
+        if not launch_profiles.run_config_matches_profile(config, profile):
+            return {
+                "pipeline_id": pipeline.pipeline_id,
+                "display_name": pipeline.display_name,
+                "level": level,
+                "status": "invalid_launch_profile",
+                "source_path": str(directory),
+            }
     if pipeline.trainer == "deterministic_mco":
         metrics_path = directory / "metrics.json"
-        config_path = directory / "run_config.json"
         if not metrics_path.is_file():
             return {
                 "pipeline_id": pipeline.pipeline_id,
@@ -36,13 +76,11 @@ def _read_result(
                 "source_path": str(directory),
             }
         metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-        config = json.loads(config_path.read_text(encoding="utf-8"))
         best = metrics
         history = []
         order = metrics["inspection_order"]
     else:
         eval_path = directory / "eval_history.json"
-        config_path = directory / "run_config.json"
         history_path = directory / "training_history.npz"
         if not (eval_path.is_file() and config_path.is_file() and history_path.is_file()):
             return {
@@ -55,7 +93,14 @@ def _read_result(
         payload = json.loads(eval_path.read_text(encoding="utf-8"))
         best = payload.get("eval_best") or payload.get("best")
         history = payload.get("history", [])
-        config = json.loads(config_path.read_text(encoding="utf-8"))
+        if not isinstance(best, dict) or not best:
+            return {
+                "pipeline_id": pipeline.pipeline_id,
+                "display_name": pipeline.display_name,
+                "level": level,
+                "status": "missing_eval_best",
+                "source_path": str(directory),
+            }
         order = config["order"]
     mission_complete = bool(best.get("mission_complete", best.get("success")))
     qos_feasible = bool(best.get("qos_feasible", best.get("success")))
@@ -84,7 +129,9 @@ def _read_result(
         "termination_reason": best.get("termination_reason"),
         "inspection_order": order,
         "payloads_mb": best.get("payloads_mb", config.get("payloads_mb")),
-        "payload_total_mb": sum(best.get("payloads_mb", config.get("payloads_mb", []))),
+        "payload_total_mb": sum(
+            best.get("payloads_mb", config.get("payloads_mb", [])) or []
+        ),
         "task_time_s": task_time,
         "transmission_delay_s": transmission_delay,
         "objective_s": objective,
@@ -96,9 +143,7 @@ def _read_result(
         ),
         "uploaded_mb": best.get("uploaded_mb"),
         "expected_upload_mb": best.get("expected_upload_mb"),
-        "visited_inspection_points": best.get(
-            "visited_inspection_points", best.get("visited_inspection_points")
-        ),
+        "visited_inspection_points": best.get("visited_inspection_points"),
         "training_episodes": config.get(
             "training_episodes",
             0 if pipeline.trainer == "deterministic_mco" else config.get("episodes"),
@@ -120,7 +165,7 @@ def main() -> None:
     parser.add_argument(
         "--output_root",
         type=Path,
-        default=ROOT / "journal_results" / "v6-e5",
+        default=DEFAULT_OUTPUT_ROOT,
     )
     parser.add_argument(
         "--pipeline",
@@ -128,34 +173,16 @@ def main() -> None:
         choices=tuple(pipeline.pipeline_id for pipeline in PIPELINES),
         help="summarize only selected pipelines; repeat to select several",
     )
-    parser.add_argument("--component-root", type=Path, default=None)
-    parser.add_argument("--include-shared", action="store_true")
     args = parser.parse_args()
     output_root = args.output_root.resolve()
     requested = set(args.pipeline or ())
     selected = tuple(
         pipeline
         for pipeline in PIPELINES
-        if (
-            pipeline.pipeline_id in requested
-            if requested
-            else args.include_shared or pipeline.reuse_group is None
-        )
-    )
-    if (
-        any(pipeline.reuse_group is not None for pipeline in selected)
-        and args.component_root is None
-    ):
-        raise ValueError(
-            "--component-root is required when summarizing reused E1/E3 pipelines"
-        )
-    component_root = (
-        args.component_root.resolve()
-        if args.component_root is not None
-        else None
+        if not requested or pipeline.pipeline_id in requested
     )
     records = [
-        _read_result(pipeline, level, output_root, component_root)
+        _read_result(pipeline, level, output_root)
         for pipeline in selected
         for level in ("low", "medium", "high")
     ]
@@ -163,7 +190,8 @@ def main() -> None:
     for record in records:
         counts[record["status"]] = counts.get(record["status"], 0) + 1
     summary = {
-        "protocol_version": "paper-final-v1",
+        "protocol_version": PROTOCOL.version,
+        "launch_profile_version": launch_profiles.PROFILE_VERSION,
         "source_commit": _commit(),
         "output_root": str(output_root),
         "expected_records": len(selected) * 3,
@@ -176,6 +204,7 @@ def main() -> None:
             "All present records are tied to a source directory and map SHA-256.",
         ],
     }
+    output_root.mkdir(parents=True, exist_ok=True)
     (output_root / "summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False),
         encoding="utf-8",

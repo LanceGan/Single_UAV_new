@@ -3,6 +3,7 @@ from collections import Counter
 
 import numpy as np
 
+import final_launch_profiles as launch_profiles
 import run_final_components as components
 from simulation_protocol import PROTOCOL
 
@@ -62,7 +63,52 @@ def test_e1_capud_is_a_clean_final_baseline(monkeypatch, tmp_path):
 
     assert command[command.index("--teacher") + 1] == "none"
     assert command[command.index("--variant") + 1] == "baseline"
+    assert command[command.index("--heading_representation") + 1] == (
+        "target_bearing_residual"
+    )
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "4000"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "1"
     assert job.actual_run_dir.name == "ppo"
+
+
+def test_e1_ca_uses_frozen_residual_anchor_profile(monkeypatch, tmp_path):
+    job = next(
+        item
+        for item in _jobs(monkeypatch, tmp_path)
+        if item.job_id == "E1/ca_td3/low"
+    )
+    command = list(job.command)
+
+    assert command[command.index("--heading_representation") + 1] == (
+        "target_bearing_residual"
+    )
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "4000"
+    assert command[command.index("--target_bearing_pretrain_samples") + 1] == "40000"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "5"
+    assert command[command.index("--acceptance_radius_m") + 1] == "10"
+    assert command[command.index("--arrival_mode") + 1] == "endpoint"
+    assert "--a2g_blind" not in command
+
+
+def test_e1_d3qn_drops_old_mapguide_pretraining(monkeypatch, tmp_path):
+    job = next(
+        item
+        for item in _jobs(monkeypatch, tmp_path)
+        if item.job_id == "E1/d3qn/low"
+    )
+    command = list(job.command)
+
+    assert job.a2g_blind is True
+    assert command[command.index("--teacher") + 1] == "none"
+    assert command[command.index("--pretrain_demo_episodes") + 1] == "0"
+    assert command[command.index("--pretrain_updates") + 1] == "0"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "8000"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "10"
+    assert command[command.index("--epsilon_start") + 1] == "1"
+    assert command[command.index("--epsilon_end") + 1] == "0.05"
+    assert "--a2g_blind" in command
 
 
 def test_e3_contains_visible_and_blind_runs(monkeypatch, tmp_path):
@@ -74,6 +120,8 @@ def test_e3_contains_visible_and_blind_runs(monkeypatch, tmp_path):
 
     assert "--a2g_blind" in jobs["E3/distance_tsp_blind/low"].command
     assert "--a2g_blind" not in jobs["E3/distance_tsp_visible/low"].command
+    assert jobs["E3/distance_tsp_blind/low"].launch_profile == "ca_td3_blind"
+    assert jobs["E3/distance_tsp_visible/low"].launch_profile == "ca_td3"
 
 
 def test_e4a_has_all_budgets_and_explicit_override(monkeypatch, tmp_path):
@@ -103,7 +151,9 @@ class _History:
 
 
 def _valid_config(job):
-    return {
+    profile = components._job_profile(job)
+    assert profile is not None
+    config = {
         "protocol_mode": "final",
         "protocol_version": PROTOCOL.version,
         "protocol": PROTOCOL.as_dict(),
@@ -117,7 +167,7 @@ def _valid_config(job):
         "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
         "qos_enforcement": "continue",
         "qos_constraint": "max_contiguous_outage",
-        "algorithm": "td3_bc",
+        "algorithm": profile.algorithm,
         "episodes": PROTOCOL.training_episodes,
         "total_steps": PROTOCOL.horizon_steps,
         "gamma": PROTOCOL.gamma,
@@ -130,15 +180,61 @@ def _valid_config(job):
         "outage_max_s": PROTOCOL.outage_budget_s,
         "allow_qos_budget_override": False,
         "device": "cpu",
-        "teacher": "mapguide",
-        "guide_prob": 0.5,
-        "guide_min_prob": 0.5,
-        "bc_weight": 1.0,
-        "bc_min_weight": 0.25,
-        "bc_decay_episodes": 600,
-        "demo_fraction": 0.25,
-        "a2g_blind": False,
+        "a2g_blind": profile.a2g_blind,
+        "state_dim": profile.state_dim,
+        "heading_representation": profile.heading_representation,
+        "heading_residual_limit_deg": profile.heading_residual_limit_deg,
+        "target_bearing_pretrain_updates": profile.target_bearing_pretrain_updates,
+        "target_bearing_pretrain_samples": profile.target_bearing_pretrain_samples,
+        "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+        "acceptance_radius_m": profile.acceptance_radius_m,
+        "arrival_mode": profile.arrival_mode,
+        "target_bearing_pretraining": {
+            "updates": profile.target_bearing_pretrain_updates,
+            "samples": profile.target_bearing_pretrain_samples,
+        },
+        "teacher": profile.teacher,
+        "guide_prob": profile.guide_prob,
+        "guide_min_prob": profile.guide_min_prob,
+        "guided_warmup_episodes": profile.guided_warmup_episodes,
+        "bc_weight": profile.bc_weight,
+        "bc_min_weight": profile.bc_min_weight,
+        "bc_decay_episodes": profile.bc_decay_episodes,
+        "demo_fraction": profile.demo_fraction,
     }
+    if profile.algorithm == "d3qn":
+        config.update(
+            {
+                "pretrain_demo_episodes": profile.pretrain_demo_episodes,
+                "pretrain_updates": profile.pretrain_updates,
+                "n_step": profile.n_step,
+                "action_repeat": profile.action_repeat,
+                "epsilon_start": profile.epsilon_start,
+                "epsilon_end": profile.epsilon_end,
+                "epsilon_decay_steps": profile.epsilon_decay_steps,
+                "target_bearing_outage_weight": (
+                    profile.target_bearing_outage_weight
+                ),
+                "target_bearing_dagger_iterations": (
+                    profile.target_bearing_dagger_iterations
+                ),
+                "mapguide_navigation_pretrain_trajectories": 0,
+                "mapguide_navigation_pretrain_updates": 0,
+            }
+        )
+    elif profile.algorithm == "ppo":
+        config.update(
+            {
+                "navigation_pretraining": {
+                    "updates": profile.target_bearing_pretrain_updates,
+                    "samples": profile.target_bearing_pretrain_samples,
+                },
+                "method": "capud_ppo",
+                "capud_inspired": True,
+                "capud_adaptation": {"source": "test"},
+            }
+        )
+    return config
 
 
 def test_completed_job_validation_rejects_wrong_step_distance(monkeypatch, tmp_path):
@@ -154,6 +250,33 @@ def test_completed_job_validation_rejects_wrong_step_distance(monkeypatch, tmp_p
         job, config, eval_payload, _History()
     )
     config["dist_max"] = 0.002
+    assert not components.validate_completed_job(
+        job, config, eval_payload, _History()
+    )
+
+
+def test_completed_job_validation_rejects_stale_profile(monkeypatch, tmp_path):
+    job = next(
+        item
+        for item in _jobs(monkeypatch, tmp_path)
+        if item.job_id == "E1/d3qn/low"
+    )
+    config = _valid_config(job)
+    eval_payload = {
+        "eval_best": {
+            "episode": 25,
+            "mission_complete": False,
+            "qos_feasible": False,
+        },
+        "history": [{"episode": 25}],
+    }
+    assert components.validate_completed_job(
+        job, config, eval_payload, _History()
+    )
+
+    config["teacher"] = "mapguide"
+    config["pretrain_demo_episodes"] = 40
+    config["pretrain_updates"] = 20_000
     assert not components.validate_completed_job(
         job, config, eval_payload, _History()
     )

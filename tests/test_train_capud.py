@@ -35,7 +35,7 @@ class FakeWriter:
 
 
 class OneStepWorld:
-    state_dim = 8
+    state_dim = 7
 
     def __init__(self):
         self.received_actions = []
@@ -45,17 +45,19 @@ class OneStepWorld:
         self.target_loc = np.asarray([8.0, 4.0], dtype=float)
         self.target_dis = 7.0
         self.current_a2g_snr = 12.0
+        self.current_g2a_sinr = 12.0
         self.current_g2a_outage_probability = 0.0
         self.max_contiguous_outage_s = 0.0
-        return np.zeros(8, dtype=np.float32), 0
+        return np.zeros(7, dtype=np.float32), 0
 
     def step_inside(self, action, state, step):
         self.received_actions.append(np.asarray(action, dtype=float).copy())
         self.target_dis = 6.0
         self.current_a2g_snr = 12.0
+        self.current_g2a_sinr = 12.0
         self.current_g2a_outage_probability = 0.0
         return (
-            np.zeros(8, dtype=np.float32),
+            np.zeros(7, dtype=np.float32),
             0.01,
             True,
             int(step) + 1,
@@ -134,6 +136,8 @@ def test_parser_defaults_freeze_final_capud_protocol():
     assert args.teacher == "none"
     assert args.order is None
     assert args.variant == "baseline"
+    assert args.heading_representation == "absolute"
+    assert args.target_bearing_pretrain_updates == 0
 
 
 def test_runner_rejects_mapguide_and_nonfinal_protocol():
@@ -221,20 +225,20 @@ def test_fresh_eval_world_preserves_global_rng_state(monkeypatch):
 
 def test_real_agent_checkpoint_loads_through_public_evaluator(tmp_path):
     args = _minimal_args()
-    agent = create_agent(args, state_dim=8)
+    agent = create_agent(args, state_dim=7)
     checkpoint = tmp_path / "ppo_ppo_actoreval_best.pth"
     agent.save_actor(checkpoint)
 
     actor = load_actor(
         checkpoint,
-        state_dim=8,
+        state_dim=7,
         net_width=args.net_width,
         algorithm="ppo",
         max_action_value=PROTOCOL.speed_max_mps,
         final_action_order=True,
     )
     action = actor(
-        __import__("torch").zeros(1, 8, dtype=__import__("torch").float32)
+        __import__("torch").zeros(1, 7, dtype=__import__("torch").float32)
     )[0].detach().numpy()
     assert 0.0 <= action[0] <= PROTOCOL.speed_max_mps
     assert -math.pi <= action[1] <= math.pi
@@ -328,7 +332,7 @@ def test_tiny_end_to_end_run_writes_complete_provenance_and_outputs(tmp_path):
     assert (run_dir / "preflight").is_dir()
     load_actor(
         checkpoint,
-        state_dim=8,
+        state_dim=7,
         net_width=args.net_width,
         algorithm="ppo",
         max_action_value=PROTOCOL.speed_max_mps,

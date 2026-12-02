@@ -19,12 +19,18 @@ from evaluate_policy import (
     load_run_context,
     validate_final_run_config,
 )
+from final_launch_profiles import (
+    PROFILE_VERSION,
+    get_profile_for_algorithm,
+    profile_metadata,
+    run_config_matches_profile,
+)
 from simulation_protocol import PROTOCOL
 from training_config import ALGORITHMS
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_OUTPUT_ROOT = ROOT / "sync_bundles" / "final-v1"
+DEFAULT_OUTPUT_ROOT = ROOT / "sync_bundles" / PROFILE_VERSION
 
 
 def sha256_file(path: Path) -> str:
@@ -150,6 +156,11 @@ def inspect_run(run_dir: Path, machine: str):
         raise ValueError(f"run does not have a successful full-mission preflight: {run_dir}")
     if bool(config.get("preflight_allowed_failure", False)):
         raise ValueError(f"run explicitly allowed an infeasible preflight: {run_dir}")
+    profile = get_profile_for_algorithm(config.get("algorithm"))
+    if not run_config_matches_profile(config, profile):
+        raise ValueError(
+            f"run does not match frozen launch profile {profile.name!r}: {run_dir}"
+        )
     if config.get("algorithm") == "d3qn":
         load_d3qn_run_context(run_dir)
     else:
@@ -174,11 +185,14 @@ def inspect_run(run_dir: Path, machine: str):
         else None
     )
     actor_stat = actor.stat()
+    launch_profile = profile_metadata(profile)
     return {
         "run_id": run_id,
         "run_dir": run_dir,
         "config": config,
         "config_sha256": canonical_sha256(config),
+        "launch_profile": launch_profile,
+        "launch_profile_sha256": canonical_sha256(launch_profile),
         "actor": actor,
         "actor_sha256": sha256_file(actor),
         "actor_size_bytes": int(actor_stat.st_size),
@@ -230,6 +244,9 @@ def build_manifest(record, machine: str) -> dict:
         "machine": machine,
         "device": config.get("device"),
         "seed": int(config["seed"]),
+        "launch_profile_version": PROFILE_VERSION,
+        "launch_profile": record["launch_profile"],
+        "launch_profile_sha256": record["launch_profile_sha256"],
         "run_id": record["run_id"],
         "method": {
             "algorithm": config["algorithm"],
@@ -335,6 +352,10 @@ def main() -> None:
                             "actor": str(record["actor"]),
                             "actor_sha256": record["actor_sha256"],
                             "config_sha256": record["config_sha256"],
+                            "launch_profile_version": PROFILE_VERSION,
+                            "launch_profile_sha256": record[
+                                "launch_profile_sha256"
+                            ],
                         }
                         for record in records
                     ],

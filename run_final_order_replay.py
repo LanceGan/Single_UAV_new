@@ -1,4 +1,4 @@
-"""Replay final-v6 E1 CA-TD3 actors on the E2 inspection-order grid."""
+"""Replay final E2 CA-TD3 actors on the inspection-order grid."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ import numpy as np
 import torch
 
 import final_sequences
+from final_launch_profiles import PROFILE_VERSION
 from evaluate_policy import (
     _build_world,
     load_actor,
@@ -36,7 +37,7 @@ from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-ORDERS_PATH = ROOT / "journal_results" / "v6-e5" / "orders.json"
+ORDERS_PATH = ROOT / "journal_results" / "e5-official-v2" / "orders.json"
 LEVELS = ("low", "medium", "high")
 METHODS = (
     "priga",
@@ -96,6 +97,8 @@ def _orders() -> dict:
     payload = json.loads(ORDERS_PATH.read_text(encoding="utf-8"))
     if payload.get("protocol_version") != PROTOCOL.version:
         raise ValueError("cached order protocol is stale")
+    if payload.get("launch_profile_version") != PROFILE_VERSION:
+        raise ValueError("cached order launch profile is stale")
     if payload.get("cache_schema") != ORDER_CACHE_SCHEMA:
         raise ValueError("cached order schema is stale")
     if payload.get("source_fingerprint") != order_source_fingerprint():
@@ -109,10 +112,14 @@ def _method_order(method: str, level: str, orders: dict) -> list[int]:
             level, seed=PROTOCOL.training_seed
         )
         return [int(node) for node in order]
+    if method == "drl_sa":
+        order, _ = final_sequences.sa_g2a_final(
+            level, seed=PROTOCOL.training_seed
+        )
+        return [int(node) for node in order]
     pipeline = {
         "priga": "drm_ho",
         "eega": "eega_td3",
-        "drl_sa": "drl_sa",
         "sa_d3qn": "sa_d3qn",
         "eeap_pso": "mco_astar_eeap_pso",
     }[method]
@@ -172,13 +179,13 @@ def _validate_actor_run(job: ReplayJob):
         bandwidth_mhz=PROTOCOL.bandwidth_mhz,
     )
     if context.protocol_mode != "final":
-        raise ValueError("E2 requires a final-v6 actor")
+        raise ValueError("E2 requires an official final-protocol actor")
     if context.algorithm != "td3_bc":
         raise ValueError("E2 requires a CA-TD3 (`td3_bc`) actor")
     expected_order = tuple(_method_order("priga", job.level, _orders()))
     if tuple(context.order) != expected_order:
         raise ValueError(
-            f"actor order for {job.level} is not the E1 PRIGA order"
+            f"actor order for {job.level} is not the frozen PRIGA order"
         )
     return context
 
@@ -492,12 +499,12 @@ def main() -> None:
     parser.add_argument(
         "--output-root",
         type=Path,
-        default=ROOT / "journal_results" / "final-v6" / "mac" / "E2",
+        default=ROOT / "journal_results" / "e5-official-v2" / "e2",
     )
     parser.add_argument(
         "--actor-root",
         type=Path,
-        default=ROOT / "journal_results" / "final-v6" / "mac" / "E1" / "ca_td3",
+        default=ROOT / "journal_results" / "e5-official-v2" / "drm_ho",
         help="Root containing baseline/<level>/td3_bc/model eval_best checkpoints",
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=LEVELS)
@@ -540,6 +547,7 @@ def main() -> None:
             )
     manifest = {
         "protocol_version": PROTOCOL.version,
+        "launch_profile_version": PROFILE_VERSION,
         "protocol": PROTOCOL.as_dict(),
         "order_cache_schema": ORDER_CACHE_SCHEMA,
         "order_source_fingerprint": order_source_fingerprint(),

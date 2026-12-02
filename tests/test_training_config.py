@@ -17,9 +17,9 @@ def test_each_level_has_three_high_and_three_low_payloads():
 
 
 def test_training_outputs_are_isolated_by_data_level(tmp_path):
-    paths = build_output_paths(tmp_path, "low", "ddpg")
-    assert paths["root"] == tmp_path / "low" / "ddpg"
-    assert paths["model_prefix"].parent == tmp_path / "low" / "ddpg" / "models"
+    paths = build_output_paths(tmp_path, "low", "td3")
+    assert paths["root"] == tmp_path / "low" / "td3"
+    assert paths["model_prefix"].parent == tmp_path / "low" / "td3" / "models"
 
 
 def test_algorithm_profiles_separate_standard_and_demonstration_variants():
@@ -29,16 +29,12 @@ def test_algorithm_profiles_separate_standard_and_demonstration_variants():
     assert resolve_algorithm("td3", None, None, None, None) == {
         "base": "td3", "guide_prob": 0.0, "guide_min_prob": 0.0, "bc_weight": 0.0,
         "bc_min_weight": 0.0, "demo_fraction": 0.0}
-    assert resolve_algorithm("ddpg", None, None)["guide_prob"] == 0.0
     assert resolve_algorithm("td3_bc", None, None, None, None) == {
         "base": "td3", "guide_prob": 0.5, "guide_min_prob": 0.2, "bc_weight": 1.0,
         "bc_min_weight": 0.25, "demo_fraction": 0.25}
-    assert resolve_algorithm("ddpg_bc", 0.3, 2.0, 0.2, 0.4, guide_min_prob=0.1) == {
-        "base": "ddpg", "guide_prob": 0.3, "guide_min_prob": 0.1, "bc_weight": 2.0,
-        "bc_min_weight": 0.2, "demo_fraction": 0.4}
     with pytest.raises(ValueError, match="td3_bc"):
         resolve_algorithm("td3", 0.5, None, None, None)
-    with pytest.raises(ValueError, match="ddpg_bc"):
+    with pytest.raises(ValueError, match="unknown algorithm"):
         resolve_algorithm("ddpg", None, 1.0, None, None)
     with pytest.raises(ValueError, match="td3_bc"):
         resolve_algorithm("td3", None, None, 0.25, None)

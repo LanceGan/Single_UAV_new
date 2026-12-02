@@ -121,3 +121,33 @@ def test_capud_agent_log_prob_and_checkpoint_roundtrip(tmp_path):
     )
     restored.load_actor(checkpoint)
     np.testing.assert_allclose(restored.deterministic_action(state), before)
+
+
+def test_capud_agent_supports_bounded_target_bearing_residual_heading():
+    upper = PROTOCOL.action_bounds()[1]
+    agent = CAPUDPPOAgent(
+        state_dim=8,
+        max_action=upper,
+        net_width=32,
+        seed=3,
+        device="cpu",
+        heading_representation="target_bearing_residual",
+        heading_residual_limit_rad=math.radians(20.0),
+    )
+    state = np.zeros(8, dtype=np.float32)
+    state[2] = 0.5
+    latent, executed, log_prob, value, metadata = agent.sample_action(
+        state,
+        sinr_db=12.0,
+        rng=np.random.default_rng(4),
+    )
+    evaluated, _ = agent.evaluate_actions(
+        torch.as_tensor(state).unsqueeze(0),
+        torch.as_tensor(latent, dtype=torch.float32).unsqueeze(0),
+    )
+
+    assert float(evaluated.item()) == pytest.approx(log_prob, abs=1e-5)
+    assert np.isfinite(value)
+    assert 0.0 <= executed[0] <= PROTOCOL.speed_max_mps
+    assert -math.pi <= executed[1] <= math.pi
+    assert metadata["latent_action"] == pytest.approx(latent.tolist())

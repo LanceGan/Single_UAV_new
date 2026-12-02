@@ -12,7 +12,7 @@ from D3QN import (
     double_dqn_targets,
     dqfd_margin_loss,
 )
-from discrete_actions import DiscreteActionCodec
+from discrete_actions import DiscreteActionCodec, FinalDiscreteActionCodec
 
 
 def test_action_codec_has_hover_and_32_unique_bounded_moves():
@@ -134,6 +134,47 @@ def test_learn_adds_weighted_margin_term_for_demonstrations():
     assert unweighted["loss"] == pytest.approx(
         unweighted["td_loss"] + unweighted["nstep_loss"], rel=1e-6
     )
+
+
+def test_navigation_pretraining_and_persistent_anchor_learn_target_actions():
+    rng = np.random.default_rng(4)
+    states = rng.normal(size=(1024, 8)).astype(np.float32)
+    codec = FinalDiscreteActionCodec()
+    headings = rng.uniform(-math.pi, math.pi, size=len(states))
+    states[:, 2] = 0.5 * np.cos(headings)
+    states[:, 3] = 0.5 * np.sin(headings)
+    actions = np.asarray(
+        [codec.encode([20.0, heading]) for heading in headings],
+        dtype=np.int64,
+    )
+    agent = D3QNAgent(
+        8,
+        33,
+        hidden_dim=64,
+        batch_size=64,
+        seed=4,
+        device="cpu",
+    )
+
+    result = agent.pretrain_navigation(
+        states,
+        actions,
+        updates=300,
+        batch_size=64,
+    )
+    agent.set_navigation_anchor(states, actions, 1.0)
+
+    assert result["updates"] == 300
+    assert math.isfinite(result["loss"])
+    assert agent.navigation_anchor_weight == pytest.approx(1.0)
+    with torch.no_grad():
+        predictions = agent.online_network(
+            torch.as_tensor(states[:128])
+        ).argmax(dim=1)
+    accuracy = float((predictions == torch.as_tensor(actions[:128])).float().mean())
+    # The mapping target-relative direction -> nearest discrete action must be
+    # learned well beyond the 1/33 chance baseline.
+    assert accuracy > 0.2
 
 
 def test_nstep_assembler_discounts_and_truncates_at_episode_end():

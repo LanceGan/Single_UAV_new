@@ -32,13 +32,14 @@ from capud_ppo import (
     compute_gae,
 )
 from evaluate_policy import (
-    STATE_SCHEMA,
+    A2G_BLIND_STATE_SCHEMA,
     _build_world,
     load_run_context,
     rollout,
     selection_key,
 )
 from mission_preflight import run_preflight
+from navigation_pretraining import make_target_bearing_dataset
 from simulation_protocol import PROTOCOL
 from training_config import build_output_paths
 
@@ -113,6 +114,42 @@ def create_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--objective_w1", type=float, default=0.5)
     parser.add_argument("--objective_w2", type=float, default=0.5)
+    parser.add_argument(
+        "--heading_representation",
+        choices=("absolute", "target_bearing_residual"),
+        default="absolute",
+        help="Actor-internal heading representation; emitted actions stay absolute",
+    )
+    parser.add_argument(
+        "--heading_residual_limit_deg",
+        type=float,
+        default=20.0,
+    )
+    parser.add_argument(
+        "--target_bearing_pretrain_updates",
+        type=int,
+        default=0,
+    )
+    parser.add_argument(
+        "--target_bearing_pretrain_samples",
+        type=int,
+        default=40000,
+    )
+    parser.add_argument(
+        "--target_bearing_anchor_weight",
+        type=float,
+        default=1.0,
+    )
+    parser.add_argument(
+        "--acceptance_radius_m",
+        type=float,
+        default=10.0,
+    )
+    parser.add_argument(
+        "--arrival_mode",
+        choices=("segment", "endpoint"),
+        default="endpoint",
+    )
     parser.add_argument("--net_width", type=int, default=256)
     parser.add_argument("--learning_rate", type=float, default=3e-4)
     parser.add_argument("--critic_learning_rate", type=float, default=1e-3)
@@ -208,8 +245,19 @@ def _validate_required_cli(args) -> None:
         raise ValueError("CAPUD final runner requires balanced objective weights")
     if getattr(args, "variant", "baseline") != "baseline":
         raise ValueError("CAPUD final runner requires variant baseline")
-    if getattr(args, "a2g_blind", False):
-        raise ValueError("CAPUD requires the communication-aware A2G state")
+    if not 0.0 < float(args.heading_residual_limit_deg) <= 180.0:
+        raise ValueError("heading residual limit must be in (0, 180]")
+    if int(args.target_bearing_pretrain_updates) < 0:
+        raise ValueError("target-bearing pretraining updates must be non-negative")
+    if (
+        int(args.target_bearing_pretrain_updates) > 0
+        and args.heading_representation != "target_bearing_residual"
+    ):
+        raise ValueError(
+            "target-bearing pretraining requires residual heading"
+        )
+    if float(args.target_bearing_anchor_weight) < 0.0:
+        raise ValueError("target-bearing anchor weight must be non-negative")
 
 
 def _final_map_hashes() -> dict[str, str]:
@@ -239,7 +287,7 @@ def make_world(args, order, payloads) -> World:
         BS_loc=PROTOCOL.gbs_world,
         traverse_sequence=list(order),
         variant=args.variant,
-        a2g_blind=False,
+        a2g_blind=True,
         objective_w1=float(args.objective_w1),
         objective_w2=float(args.objective_w2),
         outage_probability_threshold=float(args.outage_probability_threshold),
@@ -249,6 +297,8 @@ def make_world(args, order, payloads) -> World:
         protocol_mode="final",
         fading_seed=int(args.seed),
         allow_budget_override=False,
+        acceptance_radius_override_m=float(args.acceptance_radius_m),
+        arrival_mode=args.arrival_mode,
     )
 
 
@@ -276,6 +326,10 @@ def create_agent(args, state_dim):
         seed=int(args.seed),
         device=args.device,
         action_order="final",
+        heading_representation=args.heading_representation,
+        heading_residual_limit_rad=math.radians(
+            args.heading_residual_limit_deg
+        ),
     )
     # CAPUDPPOAgent intentionally keeps its public wrapper small.  Replace the
     # wrapped PPO with the fully parameterized policy required by the formal CLI.
@@ -297,6 +351,10 @@ def create_agent(args, state_dim):
         seed=int(args.seed),
         device=args.device,
         action_order="final",
+        heading_representation=args.heading_representation,
+        heading_residual_limit_rad=math.radians(
+            args.heading_residual_limit_deg
+        ),
     )
     return wrapper
 
@@ -362,7 +420,7 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
             capud_metadata,
         ) = agent.sample_action(
             state,
-            sinr_db=float(world.current_a2g_snr),
+            sinr_db=float(world.current_g2a_sinr),
         )
         with contextlib.redirect_stdout(io.StringIO()):
             state, task_reward, done, step, _ = world.step_inside(
@@ -383,7 +441,7 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
             else 0.0
         )
         auxiliary = communication_auxiliary_reward(
-            sinr_db=float(world.current_a2g_snr),
+            sinr_db=float(world.current_g2a_sinr),
             progress_m=float(progress_m),
             max_speed_mps=PROTOCOL.speed_max_mps,
             delta_t_s=PROTOCOL.delta_t_s,
@@ -464,6 +522,8 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
 
 
 def _public_best(eval_best):
+    if eval_best is None:
+        return None
     return {
         key: value
         for key, value in eval_best.items()
@@ -491,9 +551,9 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
         "bc_weight": 0.0,
         "bc_min_weight": 0.0,
         "demo_fraction": 0.0,
-        "a2g_blind": False,
+        "a2g_blind": True,
         "state_dim": int(state_dim),
-        "state_schema": STATE_SCHEMA,
+        "state_schema": A2G_BLIND_STATE_SCHEMA,
         "variant": "baseline",
         "qos_constraint": "max_contiguous_outage",
         "objective_w1": 0.5,
@@ -522,8 +582,8 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             "CAPUD communication-aware bounded perturbation outside PPO ratios"
         ),
         "reward_schema": (
-            "World task reward plus CAPUD communication-zone, progress, "
-            "and outage-probability auxiliary terms"
+            "G2A-only World task reward plus CAPUD G2A SINR-zone, "
+            "progress, and outage-probability auxiliary terms; no A2G map"
         ),
         "demonstration": "none",
         "guide_schedule": "none",
@@ -584,13 +644,15 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
         order=order,
         outage_max_s=args.outage_max_s,
         total_steps=args.total_steps,
-        a2g_blind=False,
+        a2g_blind=True,
         outage_probability_threshold=args.outage_probability_threshold,
         qos_enforcement=args.qos_enforcement,
         delta_t=PROTOCOL.delta_t_s,
         bandwidth_mhz=PROTOCOL.bandwidth_mhz,
         protocol_mode="final",
         allow_budget_override=False,
+        acceptance_radius_override_m=float(args.acceptance_radius_m),
+        arrival_mode=args.arrival_mode,
     )
     if preflight.get("map_hashes") != _final_map_hashes():
         raise ValueError("preflight radio-map hashes differ from the frozen maps")
@@ -618,6 +680,42 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
     try:
         eval_context = dependencies.eval_context_loader(run_dir)
         agent = dependencies.agent_factory(args, int(world.state_dim))
+        navigation_pretrain = None
+        if int(args.target_bearing_pretrain_updates) > 0:
+            target_states, target_actions = make_target_bearing_dataset(
+                world,
+                samples=int(args.target_bearing_pretrain_samples),
+                seed=int(args.seed),
+            )
+            target_loss = agent.pretrain_actor(
+                target_states,
+                target_actions,
+                updates=int(args.target_bearing_pretrain_updates),
+                batch_size=int(args.batch_size),
+            )
+            agent.set_navigation_anchor(
+                target_states,
+                target_actions,
+                float(args.target_bearing_anchor_weight),
+            )
+            agent.save_actor(
+                model_dir / "ppo_ppo_actorpretrained_navigation.pth"
+            )
+            navigation_pretrain = {
+                "samples": int(len(target_states)),
+                "updates": int(args.target_bearing_pretrain_updates),
+                "loss": float(target_loss),
+                "anchor_weight": float(args.target_bearing_anchor_weight),
+            }
+            config["navigation_pretraining"] = navigation_pretrain
+            (run_dir / "run_config.json").write_text(
+                json.dumps(config, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            (run_dir / "navigation_pretraining.json").write_text(
+                json.dumps(navigation_pretrain, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
         eval_history = []
         eval_best = None
         transitions = []
@@ -638,7 +736,7 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
                 model_dir / f"ppo_ppo_actor{label}.pth"
             )
 
-        def evaluate(episode):
+        def evaluate(episode, *, select_best=True):
             nonlocal eval_best
             eval_world = dependencies.eval_world_factory(eval_context)
             report, trace = dependencies.rollout_fn(
@@ -648,14 +746,17 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
             )
             item = {"episode": int(episode), **report}
             eval_history.append(item)
-            if eval_best is None or dependencies.selection_fn(
-                report,
-                args.objective_w1,
-                args.objective_w2,
-            ) < dependencies.selection_fn(
-                eval_best,
-                args.objective_w1,
-                args.objective_w2,
+            if select_best and (
+                eval_best is None
+                or dependencies.selection_fn(
+                    report,
+                    args.objective_w1,
+                    args.objective_w2,
+                ) < dependencies.selection_fn(
+                    eval_best,
+                    args.objective_w1,
+                    args.objective_w2,
+                )
             ):
                 eval_best = item
                 save_actor("eval_best")
@@ -691,6 +792,21 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
                 "eval/max_contiguous_outage_s",
                 float(report["outage_time_s"]),
                 episode,
+            )
+            return item
+
+        if navigation_pretrain is not None:
+            initial = evaluate(0, select_best=False)
+            (run_dir / "pretrained_navigation_eval.json").write_text(
+                json.dumps(
+                    {
+                        "navigation_pretraining": navigation_pretrain,
+                        "evaluation": _public_best(initial),
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
             )
 
         for episode in range(1, int(args.episodes) + 1):

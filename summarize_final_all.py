@@ -1,4 +1,4 @@
-"""Build a unified, provenance-preserving final-v6 JSON/CSV summary."""
+"""Build a unified, provenance-preserving final E5 JSON/CSV summary."""
 
 from __future__ import annotations
 
@@ -12,20 +12,26 @@ from pathlib import Path
 
 import numpy as np
 
+import final_launch_profiles as launch_profiles
 from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_ROOTS = (
-    ROOT / "journal_results" / "final-v6" / "components" / "win1",
-    ROOT / "journal_results" / "final-v6" / "components" / "win2",
-    ROOT / "journal_results" / "final-v6" / "components" / "mac",
-    ROOT / "journal_results" / "final-v6" / "mac",
-    ROOT / "journal_results" / "final-v6" / "e2",
-    ROOT / "journal_results" / "v6-e5",
+    ROOT / "journal_results" / "e5-official-v2",
 )
 LEVELS = {"low", "medium", "high"}
 GROUPS = {"E1", "E2", "E3", "E4A", "E4B", "E5"}
+E5_PIPELINE_IDS = {
+    "drm_ho",
+    "distance_tsp_ca_td3",
+    "communication_tsp_ca_td3",
+    "mco_astar_eeap_pso",
+    "eega_td3",
+    "capud_priga_ppo",
+    "sa_d3qn",
+    "wu_astar_pso",
+}
 CSV_COLUMNS = (
     "group",
     "method",
@@ -172,7 +178,10 @@ def _infer_group_and_method(run_dir: Path, config: dict) -> tuple[str, str]:
     group = config.get("group")
     group_index = None
     lower_parts = [part.lower() for part in parts]
-    if "v6-e5" in lower_parts:
+    if "e5-official-v2" in lower_parts:
+        group = "E5"
+        group_index = lower_parts.index("e5-official-v2")
+    elif "v6-e5" in lower_parts:
         group = "E5"
         group_index = lower_parts.index("v6-e5")
     elif group in GROUPS:
@@ -190,7 +199,10 @@ def _infer_group_and_method(run_dir: Path, config: dict) -> tuple[str, str]:
     if group == "E2":
         method = config.get("method") or (tail[0] if tail else "unknown")
     elif group == "E5":
-        method = tail[0] if tail else config.get("algorithm", "unknown")
+        method = next(
+            (part for part in tail if part in E5_PIPELINE_IDS),
+            tail[0] if tail else config.get("algorithm", "unknown"),
+        )
     elif group in ("E3", "E4A", "E4B"):
         method = tail[0] if tail else config.get("algorithm", "unknown")
     else:
@@ -233,6 +245,23 @@ def inspect_run(run_dir: Path) -> dict:
         status_reason = "run_config.json is missing"
 
     group, method = _infer_group_and_method(run_dir, config)
+    algorithm = config.get("algorithm")
+    if (
+        valid
+        and group == "E5"
+        and algorithm not in (None, "mco_deterministic", "wu_astar_pso")
+    ):
+        try:
+            profile = launch_profiles.get_profile_for_algorithm(algorithm)
+        except ValueError:
+            valid = False
+            status_reason = "E5 algorithm has no frozen launch profile"
+        else:
+            if not launch_profiles.run_config_matches_profile(config, profile):
+                valid = False
+                status_reason = (
+                    f"E5 run differs from launch profile {profile.name!r}"
+                )
     best = {}
     history = []
     if eval_path.is_file():
@@ -244,7 +273,6 @@ def inspect_run(run_dir: Path) -> dict:
             valid = False
             status_reason = "eval_history.json is unreadable"
 
-    algorithm = config.get("algorithm")
     requires_training_history = algorithm not in (None, "mco_deterministic")
     history_present = training_path.is_file()
     metrics_present = metrics_path.is_file()
@@ -405,6 +433,7 @@ def build_summary(roots=DEFAULT_ROOTS) -> dict:
         "schema": "final-all-summary-v1",
         "generated_at_unix": time.time(),
         "protocol_version": PROTOCOL.version,
+        "launch_profile_version": launch_profiles.PROFILE_VERSION,
         "protocol": PROTOCOL.as_dict(),
         "map_hashes": _map_hashes(),
         "roots": [str(Path(root).resolve()) for root in roots],
@@ -446,7 +475,7 @@ def main() -> None:
     parser.add_argument(
         "--output-root",
         type=Path,
-        default=ROOT / "journal_results" / "final-v6" / "summary",
+        default=ROOT / "journal_results" / "e5-official-v2" / "summary",
     )
     args = parser.parse_args()
     roots = tuple(args.root) if args.root else DEFAULT_ROOTS

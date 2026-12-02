@@ -252,6 +252,58 @@ class D3QNAgent:
         self.update_count = 0
         self.demo_margin = 0.8
         self.demo_weight = 0.0  # set by the training loop; 0 disables demonstration imitation
+        self.navigation_anchor_weight = 0.0
+        self.navigation_anchor_states = None
+        self.navigation_anchor_actions = None
+        self.navigation_anchor_loss = 0.0
+
+    def set_navigation_anchor(self, states, actions, weight):
+        self.navigation_anchor_weight = float(weight)
+        if self.navigation_anchor_weight < 0.0:
+            raise ValueError("navigation anchor weight must be non-negative")
+        self.navigation_anchor_states = torch.as_tensor(
+            np.asarray(states, dtype=np.float32),
+            device=self.device,
+        )
+        self.navigation_anchor_actions = torch.as_tensor(
+            np.asarray(actions, dtype=np.int64),
+            device=self.device,
+        ).reshape(-1)
+
+    def pretrain_navigation(self, states, actions, updates, batch_size=256):
+        updates = int(updates)
+        if updates <= 0:
+            return {"updates": 0, "loss": None, "samples": int(len(states))}
+        states_t = torch.as_tensor(np.asarray(states, dtype=np.float32), device=self.device)
+        actions_t = torch.as_tensor(
+            np.asarray(actions, dtype=np.int64),
+            device=self.device,
+        ).reshape(-1)
+        if len(states_t) == 0:
+            raise ValueError("cannot pretrain without navigation samples")
+        batch = min(int(batch_size), len(states_t))
+        final_loss = 0.0
+        self.online_network.train()
+        for _ in range(updates):
+            indices = self.rng.integers(0, len(states_t), size=batch)
+            q_values = self.online_network(states_t[indices])
+            loss = F.cross_entropy(q_values, actions_t[indices])
+            self.optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(
+                self.online_network.parameters(),
+                self.gradient_clip,
+            )
+            self.optimizer.step()
+            self.navigation_anchor_loss = float(loss.detach().cpu())
+            final_loss = self.navigation_anchor_loss
+        self.online_network.eval()
+        self.sync_target()
+        return {
+            "updates": updates,
+            "loss": final_loss,
+            "samples": int(len(states_t)),
+        }
 
     def select_action(self, state, epsilon=0.0):
         if self.rng.random() < float(epsilon):
@@ -301,6 +353,26 @@ class D3QNAgent:
                 demo_states_t = torch.as_tensor(demo_states[indices], device=self.device)
                 demo_actions_t = torch.as_tensor(demo_actions[indices], device=self.device).long().unsqueeze(1)
                 loss = loss + weight * self.demonstration_loss(demo_states_t, demo_actions_t)
+        if (
+            self.navigation_anchor_weight > 0.0
+            and self.navigation_anchor_states is not None
+        ):
+            anchor_indices = self.rng.integers(
+                0,
+                len(self.navigation_anchor_states),
+                size=self.batch_size,
+            )
+            anchor_q = self.online_network(
+                self.navigation_anchor_states[anchor_indices]
+            )
+            anchor_loss = F.cross_entropy(
+                anchor_q,
+                self.navigation_anchor_actions[anchor_indices],
+            )
+            self.navigation_anchor_loss = float(anchor_loss.detach().cpu())
+            loss = loss + self.navigation_anchor_weight * anchor_loss
+        else:
+            self.navigation_anchor_loss = 0.0
         self.optimizer.zero_grad(set_to_none=True)
         loss.backward()
         norm = torch.nn.utils.clip_grad_norm_(
@@ -316,6 +388,7 @@ class D3QNAgent:
             "nstep_loss": float(nstep_loss.detach().cpu()),
             "margin_loss": float(margin_loss.detach().cpu()),
             "bc_weight": float(self.bc_weight),
+            "navigation_anchor_loss": float(self.navigation_anchor_loss),
             "gradient_norm": min(float(norm), self.gradient_clip),
         }
 

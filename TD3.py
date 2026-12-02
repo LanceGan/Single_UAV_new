@@ -1,11 +1,12 @@
 import copy
+import math
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.tensorboard import SummaryWriter
 from demonstration import behavior_cloning_loss
-from td3_actor import Actor, FinalActor
+from td3_actor import Actor, FinalActor, TargetBearingResidualActor
 
 def _default_device():
     if torch.cuda.is_available():
@@ -83,15 +84,40 @@ class TD3(object):
 		Q_batchsize = 256,
 		device=None,
 		action_order="legacy",
+		heading_representation="absolute",
+		heading_residual_limit_rad=math.pi,
 	):
 		if action_order not in ("legacy", "final"):
 			raise ValueError("action_order must be 'legacy' or 'final'")
+		if heading_representation not in ("absolute", "target_bearing_residual"):
+			raise ValueError(
+				"heading_representation must be 'absolute' or 'target_bearing_residual'"
+			)
+		if action_order == "legacy" and heading_representation != "absolute":
+			raise ValueError(
+				"target_bearing_residual is only supported by the final action protocol"
+			)
+		heading_residual_limit_rad = float(heading_residual_limit_rad)
+		if not 0.0 < heading_residual_limit_rad <= math.pi:
+			raise ValueError("heading_residual_limit_rad must be in (0, pi]")
 		self.action_order = action_order
+		self.heading_representation = heading_representation
+		self.heading_residual_limit_rad = heading_residual_limit_rad
 		self.device = torch.device(device) if device is not None else _default_device()
 		self.writer = SummaryWriter(train_path)
 		max_action = torch.tensor(max_action, dtype=torch.float32).to(self.device)
-		actor_class = FinalActor if action_order == "final" else Actor
-		self.actor = actor_class(state_dim, action_dim, net_width, max_action).to(self.device)
+		if action_order == "final" and heading_representation == "target_bearing_residual":
+			self.actor = TargetBearingResidualActor(
+				state_dim,
+				net_width,
+				max_action,
+				heading_residual_limit_rad=heading_residual_limit_rad,
+			).to(self.device)
+		else:
+			actor_class = FinalActor if action_order == "final" else Actor
+			self.actor = actor_class(
+				state_dim, action_dim, net_width, max_action
+			).to(self.device)
 		self.actor_optimizer = torch.optim.Adam(self.actor.parameters(), lr=a_lr)
 		self.actor_target = copy.deepcopy(self.actor)
 
@@ -120,7 +146,22 @@ class TD3(object):
 		self.q_iteration = 0
 		self.a_iteration = 0
 		self.bc_weight = 0.0  # set by the training loop; 0 disables imitation
+		self.navigation_anchor_weight = 0.0
+		self.navigation_anchor_states = None
+		self.navigation_anchor_actions = None
+		self.navigation_anchor_loss = 0.0
 		#torch.nn.init.kaiming_normal_(tensor, a=0, mode=‘fan_in’, nonlinearity =‘leaky_relu’)
+
+	def set_navigation_anchor(self, states, actions, weight):
+		self.navigation_anchor_weight = float(weight)
+		if self.navigation_anchor_weight < 0.0:
+			raise ValueError("navigation anchor weight must be non-negative")
+		self.navigation_anchor_states = torch.as_tensor(
+			states, dtype=torch.float32, device=self.device
+		)
+		self.navigation_anchor_actions = torch.as_tensor(
+			actions, dtype=torch.float32, device=self.device
+		)
 
 	def select_action(self, state):#only used when interact with the env
 		with torch.no_grad():
@@ -175,8 +216,49 @@ class TD3(object):
 				speed_first=self.action_order == "final",
 			)
 			a_loss = q_term + self.bc_weight * bc_term
+			self.navigation_anchor_loss = 0.0
+			if (
+				self.navigation_anchor_weight > 0.0
+				and self.navigation_anchor_states is not None
+			):
+				anchor_count = min(
+					self.Q_batchsize,
+					len(self.navigation_anchor_states),
+				)
+				anchor_indices = torch.randint(
+					0,
+					len(self.navigation_anchor_states),
+					(anchor_count,),
+					device=self.device,
+				)
+				anchor_prediction = self.actor(
+					self.navigation_anchor_states[anchor_indices]
+				)
+				anchor_mask = torch.ones(
+					(anchor_count, 1),
+					dtype=torch.float32,
+					device=self.device,
+				)
+				anchor_loss = behavior_cloning_loss(
+					anchor_prediction,
+					self.navigation_anchor_actions[anchor_indices],
+					anchor_mask,
+					float(self.max_action[0]),
+					speed_first=True,
+				)
+				self.navigation_anchor_loss = float(anchor_loss.detach())
+				a_loss = (
+					a_loss
+					+ self.navigation_anchor_weight
+					* anchor_loss
+				)
 			self.writer.add_scalar('a_loss', q_term, self.a_iteration)
 			self.writer.add_scalar('bc_loss', bc_term, self.a_iteration)
+			self.writer.add_scalar(
+				'navigation_anchor_loss',
+				self.navigation_anchor_loss,
+				self.a_iteration,
+			)
 			self.actor_optimizer.zero_grad()
 			a_loss.backward()
 			self.actor_optimizer.step()
