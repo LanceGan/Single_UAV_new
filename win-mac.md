@@ -46,6 +46,17 @@ Win1 已临时处理：
 
 ## 4. 进度日志
 
+### 2026-12-02（第 2 次同步，启动约 25min）
+
+| 状态 | run |
+|---|---|
+| ✅ 运行中 | e1_ca_td3 low（40/3000）、medium（34/3000），~36 s/ep |
+| ✅ 运行中 | e1_capud_ppo low（已过第 1 次评估 ep25，正常训练中）|
+| ⏳ 排队 | e1_ca_td3 high、e1_capud_ppo medium/high |
+
+- 3 个 worker（ca_td3/low + capud_ppo/low + ca_td3/medium），launcher 正常，自动补位。
+- ⚠️ 观察：`Train_CAPUD.py` 的 stdout 不打印 tqdm 的 `X/3000` 进度（只有 init 一行），但 `eval_history.json` / `eval_best` 在正常更新，**确认 CAPUD 在训练、非卡死**。进度以 `eval_history.json` 的评估条目为准。
+
 ### 2026-12-02（首次同步，重启后 ~2min）
 
 | 状态 | run |
