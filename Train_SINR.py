@@ -103,6 +103,12 @@ def create_parser():
                         help="weight on mission time T in the objective (0.5/0.5 = legacy equal weights)")
     parser.add_argument("--objective_w2", type=float, default=0.5,
                         help="weight on transmission delay tau in the objective")
+    parser.add_argument(
+        "--reward_profile",
+        choices=("current", "strong_progress"),
+        default="current",
+        help="diagnostic reward profile; current is the frozen formal profile",
+    )
     parser.add_argument("--a2g_blind", action="store_true",
                         help="deny the trajectory stack all A2G knowledge (sequence baselines): "
                              "state drops the A2G SNR feature and the MapGuide teacher is G2A-only")
@@ -395,6 +401,13 @@ world_kwargs = dict(
     outage_probability_threshold=args.outage_probability_threshold,
     qos_enforcement=args.qos_enforcement,
 )
+if args.reward_profile == "strong_progress":
+    world_kwargs.update(
+        progress_weight=6.0,
+        arrival_reward=100.0,
+        completion_reward=400.0,
+        infeasible_penalty=200.0,
+    )
 if FINAL_PROTOCOL:
     world_kwargs["protocol_mode"] = "final"
     world_kwargs["allow_budget_override"] = bool(
@@ -446,6 +459,7 @@ if args.preflight_only:
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
     "reward_schema": "v4-seconds: -(T + tau) + 2x progress + milestones; T_out only as hard constraint; x0.01",
+    "reward_profile": args.reward_profile,
     "base_agent": profile["base"],
     "demonstration": ("none" if profile["guide_prob"] == 0.0 else
                       f"whole-episode {args.teacher.upper()} demonstration with probability decaying to a persistent floor; "

@@ -42,7 +42,12 @@ class World(object):
                  data_rate_in_mb=True, protocol_mode="legacy",
                  map_directory=None, fading_seed=None,
                  allow_budget_override=False,
-                 g2a_sector_override=None):
+                 g2a_sector_override=None,
+                 progress_weight=None,
+                 boundary_scale=None,
+                 arrival_reward=None,
+                 completion_reward=None,
+                 infeasible_penalty=None):
         if variant not in self.VARIANTS:
             raise ValueError(f"unknown variant {variant!r}; expected one of {self.VARIANTS}")
         if qos_enforcement not in self.QOS_ENFORCEMENT_MODES:
@@ -78,6 +83,16 @@ class World(object):
                           + (2 * self.NEIGHBOR_DIRECTIONS if self.map_neighborhood else 0))
         self.length = length # 区域大小
         self.width = width
+        if progress_weight is not None:
+            self.PROGRESS_WEIGHT = float(progress_weight)
+        if boundary_scale is not None:
+            self.BOUNDARY_SCALE = float(boundary_scale)
+        if arrival_reward is not None:
+            self.ARRIVAL_REWARD = float(arrival_reward)
+        if completion_reward is not None:
+            self.COMPLETION_REWARD = float(completion_reward)
+        if infeasible_penalty is not None:
+            self.INFEASIBLE_PENALTY = float(infeasible_penalty)
         self.uav_num = uav_num  # 总的无人机数目
         self.users_path = users_name # 用户位置存储路径
         self.user_num = user_num  # 用户数目
