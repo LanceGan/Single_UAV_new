@@ -229,6 +229,13 @@ def replay(
             "continuous in-flight upload; hover outside the inspection "
             "acceptance disk if pending"
         ),
+        "trajectory_units": {
+            "positions_world": "world units (1 unit = 100 m)",
+            "actions": "[speed_mps, heading_rad]",
+            "time_s": "s",
+            "pending_mb": "MB",
+            "outage_s": "s",
+        },
     }
     np.savez(
         output / "trajectory.npz",
@@ -345,6 +352,13 @@ def run_level(
                 "planning_a2g": False,
                 "planning_rate_source": planning_rate_source,
                 "path_frozen_before_evaluation": True,
+                "trajectory_units": {
+                    "positions_world": "world units (1 unit = 100 m)",
+                    "actions": "[speed_mps, heading_rad]",
+                    "time_s": "s",
+                    "pending_mb": "MB",
+                    "outage_s": "s",
+                },
                 "objective_note": (
                     "energy follows the source paper; A2G is used only "
                     "after the order and path are frozen"

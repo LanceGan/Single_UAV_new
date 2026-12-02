@@ -169,6 +169,13 @@
   "qos_limit_s": 5.0,
   "trajectory_steps": 4592,
   "boundary_clips": 0,
+  "trajectory_units": {
+    "positions": "world units (1 unit = 100 m)",
+    "actions": "[speed_mps, heading_rad]",
+    "time": "s",
+    "pending": "MB",
+    "outage": "s"
+  },
   "planner": {
     "algorithm": "MCO-A* adapted to final 2 m / 0.1 s execution",
     "profile": "final-hard-qos-binary-outage-state",
@@ -179,7 +186,7 @@
     "searches": 9,
     "expansions": 3972195,
     "generated_states": 4037051,
-    "runtime_s": 15.397910041268915,
+    "runtime_s": 17.597138293087482,
     "failures": [],
     "plans": [
       {

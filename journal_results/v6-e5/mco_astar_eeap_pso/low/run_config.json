@@ -166,5 +166,12 @@
   "delta_t_s": 0.1,
   "planning_note": "MCO-A* uses a conservative binary outage-state approximation during G2A-only search; the path is frozen before evaluation, and A2G is used only by the final World upload ledger.",
   "planning_a2g": false,
-  "path_frozen_before_evaluation": true
+  "path_frozen_before_evaluation": true,
+  "trajectory_units": {
+    "positions_world": "world units (1 unit = 100 m)",
+    "actions": "[speed_mps, heading_rad]",
+    "time_s": "s",
+    "pending_mb": "MB",
+    "outage_s": "s"
+  }
 }

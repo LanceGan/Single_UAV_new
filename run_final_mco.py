@@ -109,7 +109,9 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         profile="final-hard-qos-binary-outage-state",
         freeze_path=True,
     )
-    positions = [state[:2].copy()]
+    positions = [
+        np.asarray([world.UAVs[0].x, world.UAVs[0].y], dtype=float)
+    ]
     actions = [np.zeros(2)]
     times = [0.0]
     current_outage = [0.0]
@@ -128,7 +130,9 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         with contextlib.redirect_stdout(io.StringIO()):
             state, _, done, step, terminal = world.step_inside(action, state, step)
         uploaded += world.last_uploaded_data
-        positions.append(state[:2].copy())
+        positions.append(
+            np.asarray([world.UAVs[0].x, world.UAVs[0].y], dtype=float)
+        )
         actions.append(np.asarray(action, dtype=float))
         times.append(step * PROTOCOL.delta_t_s)
         current_outage.append(world.current_contiguous_outage_s)
@@ -184,6 +188,13 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         "qos_limit_s": PROTOCOL.outage_budget_s,
         "trajectory_steps": int(step),
         "boundary_clips": int(world.boundary_clip_count),
+        "trajectory_units": {
+            "positions": "world units (1 unit = 100 m)",
+            "actions": "[speed_mps, heading_rad]",
+            "time": "s",
+            "pending": "MB",
+            "outage": "s",
+        },
         "planner": guide.planner_audit(),
         "planning_a2g": False,
         "path_frozen_before_evaluation": True,
@@ -198,7 +209,7 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         ),
         "map_hashes": _hashes(),
         "trace": {
-            "positions": np.asarray(positions, dtype=float),
+            "positions_world": np.asarray(positions, dtype=float),
             "actions": np.asarray(actions, dtype=float),
             "time_s": np.asarray(times, dtype=float),
             "current_continuous_outage_s": np.asarray(current_outage),
@@ -287,6 +298,13 @@ def main() -> None:
                 "planning_note": result["planning_note"],
                 "planning_a2g": False,
                 "path_frozen_before_evaluation": True,
+                "trajectory_units": {
+                    "positions_world": "world units (1 unit = 100 m)",
+                    "actions": "[speed_mps, heading_rad]",
+                    "time_s": "s",
+                    "pending_mb": "MB",
+                    "outage_s": "s",
+                },
             },
             indent=2,
             ensure_ascii=False,

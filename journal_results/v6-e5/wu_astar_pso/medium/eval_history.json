@@ -174,6 +174,13 @@
     "planning_a2g": false,
     "path_frozen_before_evaluation": true,
     "upload_policy": "continuous in-flight upload; hover outside the inspection acceptance disk if pending",
+    "trajectory_units": {
+      "positions_world": "world units (1 unit = 100 m)",
+      "actions": "[speed_mps, heading_rad]",
+      "time_s": "s",
+      "pending_mb": "MB",
+      "outage_s": "s"
+    },
     "pso": {
       "method": "Wu A*-PSO task order",
       "objective": "energy",

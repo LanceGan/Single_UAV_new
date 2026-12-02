@@ -149,6 +149,13 @@
   "planning_a2g": false,
   "planning_rate_source": "none",
   "path_frozen_before_evaluation": true,
+  "trajectory_units": {
+    "positions_world": "world units (1 unit = 100 m)",
+    "actions": "[speed_mps, heading_rad]",
+    "time_s": "s",
+    "pending_mb": "MB",
+    "outage_s": "s"
+  },
   "objective_note": "energy follows the source paper; A2G is used only after the order and path are frozen",
   "objective_w1": 0.5,
   "objective_w2": 0.5,
