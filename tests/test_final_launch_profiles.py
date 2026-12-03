@@ -36,6 +36,11 @@ def _config(profile):
         "rollback_on_regression": profile.rollback_on_regression,
         "learning_rate": profile.learning_rate,
         "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
+        "progress_weight": profile.progress_weight,
+        "outage_risk_weight": profile.outage_risk_weight,
+        "upload_delay_weight": profile.upload_delay_weight,
+        "upload_rate_weight": profile.upload_rate_weight,
+        "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
         nested_name: {
             "updates": profile.target_bearing_pretrain_updates,
             "samples": profile.target_bearing_pretrain_samples,
@@ -106,6 +111,21 @@ def test_profiles_isolate_a2g_knowledge():
     ):
         assert profile.state_dim == 7
         assert profile.a2g_blind
+
+
+def test_only_proposed_profile_keeps_navigation_pretraining():
+    assert profiles.CA_TD3_PROFILE.target_bearing_pretrain_updates > 0
+    for profile in (
+        profiles.CA_TD3_REPAIR_PROFILE,
+        profiles.EEGA_TD3_REPAIR_PROFILE,
+        profiles.CAPUD_PPO_PROFILE,
+        profiles.SA_D3QN_REPAIR_PROFILE,
+    ):
+        assert profile.target_bearing_pretrain_updates == 0
+        assert profile.target_bearing_anchor_weight == 0.0
+        assert profile.safe_navigation_pretraining is False
+        assert profile.teacher == "none"
+        assert profile.guide_prob == 0.0
 
 
 def test_d3qn_profile_uses_standard_epsilon_decay_and_no_demo_teacher():

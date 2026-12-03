@@ -23,6 +23,10 @@ from map_guidance import MapGuide
 from astar_teacher import AStarTeacher, load_or_plan_teacher_path
 from demonstration import linear_decay
 from reward_curriculum import build_curriculum
+from training_reward import (
+    apply_training_reward_shaping,
+    reward_config_from_args,
+)
 from navigation_pretraining import (
     make_g2a_safe_navigation_dataset,
     make_target_bearing_dataset,
@@ -87,7 +91,7 @@ def create_parser():
     parser.add_argument("--outage_probability_threshold", type=float, default=0.5,
                         help="G2A outage event threshold kappa_out in (0, 1]")
     parser.add_argument("--train_memory_size", type=int, default=2000)
-    parser.add_argument("--teacher", choices=("astar", "mapguide"), default="astar",
+    parser.add_argument("--teacher", choices=("astar", "mapguide", "none"), default="astar",
                         help="demonstration source for *_bc agents (A* optimal plan, or MapGuide planner)")
     parser.add_argument("--guided_warmup_episodes", type=int, default=400,
                         help="episodes over which the whole-episode demonstration probability decays to guide_min_prob")
@@ -121,6 +125,15 @@ def create_parser():
         choices=("current", "progress4", "strong_progress"),
         default="current",
         help="diagnostic reward profile; current is the frozen formal profile",
+    )
+    parser.add_argument("--progress_weight", type=float, default=4.0)
+    parser.add_argument("--outage_risk_weight", type=float, default=20.0)
+    parser.add_argument("--upload_delay_weight", type=float, default=10.0)
+    parser.add_argument("--upload_rate_weight", type=float, default=5.0)
+    parser.add_argument(
+        "--upload_rate_reference_mb_s",
+        type=float,
+        default=10.0,
     )
     parser.add_argument(
         "--curriculum",
@@ -562,6 +575,8 @@ if FINAL_PROTOCOL:
         args.allow_qos_budget_override
     )
 world = World(**world_kwargs)
+training_reward_config = reward_config_from_args(args)
+world.PROGRESS_WEIGHT = float(training_reward_config.progress_weight)
 s_dim = world.state_dim
 
 preflight = run_preflight(data_level, output_paths["root"] / "preflight", order=trave_order,
@@ -608,7 +623,7 @@ if args.preflight_only:
     "qos_constraint": "max_contiguous_outage",
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
-    "reward_schema": "v5-signed-endpoint: -(T + tau) + signed 2x progress + milestones; T_out only as hard constraint; x0.01",
+    "reward_schema": "v6-dense-map: -(T+tau) + weighted progress + dense G2A outage risk + upload waiting + optional A2G rate bonus + milestones; x0.01",
     "progress_schema": World.PROGRESS_SCHEMA,
     "heading_representation": args.heading_representation,
     "heading_residual_limit_deg": args.heading_residual_limit_deg,
@@ -635,6 +650,12 @@ if args.preflight_only:
         "completion_reward": float(world.COMPLETION_REWARD),
         "infeasible_penalty": float(world.INFEASIBLE_PENALTY),
         "reward_scale": float(world.REWARD_SCALE),
+        "outage_risk_weight": float(training_reward_config.outage_risk_weight),
+        "upload_delay_weight": float(training_reward_config.upload_delay_weight),
+        "upload_rate_weight": float(training_reward_config.upload_rate_weight),
+        "upload_rate_reference_mb_s": float(
+            training_reward_config.upload_rate_reference_mb_s
+        ),
     },
     "base_agent": profile["base"],
     "demonstration": ("none" if profile["guide_prob"] == 0.0 else
@@ -963,6 +984,7 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         )
         
         s_, r, done, t, terminal = world.step_inside(a, s, t)
+        r += apply_training_reward_shaping(world, training_reward_config)
         sum_reward += r
         data_total += world.last_uploaded_data
         replay_buffer.add(s, a, r, s_, replay_terminal_mask(done), demo=guided_episode)
@@ -1016,7 +1038,14 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
             "success", "termination_reason", "visited_inspection_points", "uploaded_mb",
             "task_time_s", "transmission_delay_s", "outage_time_s",
             "total_outage_time_s", "total_return",
-            "boundary_violations", "stall_steps", "max_stall_run")},
+            "boundary_violations", "stall_steps", "max_stall_run",
+            "mean_g2a_outage_probability", "high_outage_time_fraction",
+            "outage_region_distance_m", "upload_active_time_s",
+            "mean_upload_rate_mb_s", "median_upload_rate_mb_s",
+            "p10_upload_rate_mb_s", "p90_upload_rate_mb_s",
+            "high_rate_upload_time_fraction",
+            "mean_upload_a2g_snr_db",
+            "mean_upload_g2a_outage_probability")},
             "curriculum_stage": stage_number,
             "curriculum": curriculum_state})
         writer.add_scalar('eval/success', float(report["success"]), episode)

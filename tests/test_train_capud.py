@@ -7,7 +7,7 @@ import pytest
 
 import Train_CAPUD
 from Train_CAPUD import (
-    FINAL_DISTANCE_TSP_ORDER,
+    FINAL_G2A_AWARE_TSP_ORDERS,
     METHOD,
     METHOD_DISPLAY_NAME,
     RunnerDependencies,
@@ -151,24 +151,30 @@ def test_runner_rejects_mapguide_and_nonfinal_protocol():
         Train_CAPUD._validate_required_cli(args)
 
 
-def test_fixed_order_must_stay_distance_tsp():
+def test_fixed_order_must_stay_g2a_aware_tsp():
     args = _minimal_args()
     order, metadata = build_order(args)
-    assert tuple(order) == FINAL_DISTANCE_TSP_ORDER
-    assert metadata["method"] == "exact Distance-TSP"
-    assert metadata["uses_g2a"] is False
+    assert tuple(order) == FINAL_G2A_AWARE_TSP_ORDERS["low"]
+    assert metadata["method"] == "exact G2A-aware TSP"
+    assert metadata["uses_g2a"] is True
     assert metadata["uses_a2g"] is False
+    assert metadata["uses_payloads"] is True
 
     args.data_level = "medium"
     order, metadata = build_order(args)
-    assert tuple(order) == FINAL_DISTANCE_TSP_ORDER
+    assert tuple(order) == FINAL_G2A_AWARE_TSP_ORDERS["medium"]
     assert metadata["level"] == "medium"
+
+    args.data_level = "high"
+    order, metadata = build_order(args)
+    assert tuple(order) == FINAL_G2A_AWARE_TSP_ORDERS["high"]
+    assert metadata["level"] == "high"
 
     args.data_level = "low"
     args.order = "1,2,3,4,5,6,7,8"
     with pytest.raises(
         ValueError,
-        match="requires the frozen low Distance-TSP order",
+        match="requires the frozen low G2A-aware TSP order",
     ):
         build_order(args)
 
@@ -317,7 +323,7 @@ def test_tiny_end_to_end_run_writes_complete_provenance_and_outputs(tmp_path):
     assert config["guide_min_prob"] == 0.0
     assert config["protocol_mode"] == "final"
     assert config["protocol_version"] == PROTOCOL.version
-    assert config["order"] == list(FINAL_DISTANCE_TSP_ORDER)
+    assert config["order"] == list(FINAL_G2A_AWARE_TSP_ORDERS["low"])
     assert config["preflight_success"] is True
     assert config["preflight_allowed_failure"] is False
     assert history["episode_rewards"].shape == (2,)

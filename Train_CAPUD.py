@@ -31,7 +31,7 @@ from capud_ppo import (
     communication_auxiliary_reward,
     compute_gae,
 )
-from final_sequences import distance_tsp_final
+from final_sequences import g2a_aware_tsp_final
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
     _build_world,
@@ -43,12 +43,19 @@ from mission_preflight import run_preflight
 from navigation_pretraining import make_target_bearing_dataset
 from simulation_protocol import PROTOCOL
 from training_config import build_output_paths
+from training_reward import (
+    apply_training_reward_shaping,
+    reward_config_from_args,
+)
 
 
 ROOT = Path(__file__).resolve().parent
-FINAL_DISTANCE_TSP_ORDER = tuple(distance_tsp_final("low")[0])
+FINAL_G2A_AWARE_TSP_ORDERS = {
+    level: tuple(g2a_aware_tsp_final(level)[0])
+    for level in ("low", "medium", "high")
+}
 METHOD = "capud_ppo"
-METHOD_DISPLAY_NAME = "Distance-TSP + CAPUD-inspired PPO (P3 adapted)"
+METHOD_DISPLAY_NAME = "G2A-aware TSP + CAPUD-inspired PPO (P3 adapted)"
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -81,7 +88,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--order",
         default=None,
-        help="Optional frozen Distance-TSP permutation; the default is the exact distance order.",
+        help="Optional frozen G2A-aware TSP permutation; the default is the exact G2A order.",
     )
     parser.add_argument(
         "--output_root",
@@ -110,6 +117,15 @@ def create_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--objective_w1", type=float, default=0.5)
     parser.add_argument("--objective_w2", type=float, default=0.5)
+    parser.add_argument("--progress_weight", type=float, default=4.0)
+    parser.add_argument("--outage_risk_weight", type=float, default=20.0)
+    parser.add_argument("--upload_delay_weight", type=float, default=10.0)
+    parser.add_argument("--upload_rate_weight", type=float, default=5.0)
+    parser.add_argument(
+        "--upload_rate_reference_mb_s",
+        type=float,
+        default=10.0,
+    )
     parser.add_argument(
         "--heading_representation",
         choices=("absolute", "target_bearing_residual"),
@@ -164,7 +180,7 @@ def create_parser() -> argparse.ArgumentParser:
 
 
 def build_order(args) -> tuple[list[int], dict[str, object]]:
-    expected = FINAL_DISTANCE_TSP_ORDER
+    expected = FINAL_G2A_AWARE_TSP_ORDERS[args.data_level]
     if args.order is None or not str(args.order).strip():
         values = list(expected)
     else:
@@ -178,16 +194,16 @@ def build_order(args) -> tuple[list[int], dict[str, object]]:
     if tuple(values) != expected:
         raise ValueError(
             f"final CAPUD runner requires the frozen {args.data_level} "
-            "Distance-TSP "
+            "G2A-aware TSP "
             f"order {list(expected)}, got {values}"
         )
     return values, {
-        "method": "exact Distance-TSP",
+        "method": "exact G2A-aware TSP",
         "source": "frozen final sequence",
         "level": args.data_level,
-        "uses_g2a": False,
+        "uses_g2a": True,
         "uses_a2g": False,
-        "uses_payloads": False,
+        "uses_payloads": True,
         "exact": True,
     }
 
@@ -266,7 +282,7 @@ def _final_map_hashes() -> dict[str, str]:
 
 
 def make_world(args, order, payloads) -> World:
-    return World(
+    world = World(
         length=PROTOCOL.world_length,
         width=PROTOCOL.world_length,
         uav_num=1,
@@ -297,6 +313,8 @@ def make_world(args, order, payloads) -> World:
         acceptance_radius_override_m=float(args.acceptance_radius_m),
         arrival_mode=args.arrival_mode,
     )
+    world.PROGRESS_WEIGHT = float(args.progress_weight)
+    return world
 
 
 def _fresh_evaluation_world(context):
@@ -395,8 +413,10 @@ def train_from_buffer(agent, transitions, args):
 
 def collect_episode(agent, world, args, transitions, writer, global_step):
     """Run one guide-free episode and retain latent-action PPO transitions."""
+    training_reward_config = reward_config_from_args(args)
     state, step = world.reset()
     episode_task_reward = 0.0
+    episode_map_reward = 0.0
     episode_auxiliary_reward = 0.0
     episode_reward = 0.0
     zone_steps = {"poor": 0, "fair": 0, "good": 0}
@@ -425,6 +445,11 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
                 state,
                 step,
             )
+        map_reward = apply_training_reward_shaping(
+            world,
+            training_reward_config,
+        )
+        task_reward = float(task_reward) + map_reward
 
         same_target = np.allclose(
             np.asarray(world.target_loc, dtype=float),
@@ -451,6 +476,7 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
         global_step += 1
         episode_length += 1
         episode_task_reward += float(task_reward)
+        episode_map_reward += map_reward
         episode_auxiliary_reward += float(auxiliary["total"])
         episode_reward += reward
         zone_steps[str(auxiliary["zone"])] += 1
@@ -508,6 +534,7 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
     return {
         "episode_reward": float(episode_reward),
         "episode_task_reward": float(episode_task_reward),
+        "episode_map_reward": float(episode_map_reward),
         "episode_auxiliary_reward": float(episode_auxiliary_reward),
         "episode_length": int(episode_length),
         "zone_poor_steps": int(zone_steps["poor"]),
@@ -530,6 +557,7 @@ def _public_best(eval_best):
 
 def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
     capud_config = CAPUDAdaptationConfig()
+    training_reward_config = reward_config_from_args(args)
     return {
         **vars(args),
         "algorithm": "ppo",
@@ -579,9 +607,22 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             "CAPUD communication-aware bounded perturbation outside PPO ratios"
         ),
         "reward_schema": (
-            "G2A-only World task reward plus CAPUD G2A SINR-zone, "
-            "progress, and outage-probability auxiliary terms; no A2G map"
+            "G2A-only World task reward plus dense G2A outage-risk/upload "
+            "waiting shaping and CAPUD G2A SINR-zone auxiliary terms; no A2G map"
         ),
+        "reward_parameters": {
+            "progress_weight": float(training_reward_config.progress_weight),
+            "outage_risk_weight": float(
+                training_reward_config.outage_risk_weight
+            ),
+            "upload_delay_weight": float(
+                training_reward_config.upload_delay_weight
+            ),
+            "upload_rate_weight": 0.0,
+            "upload_rate_reference_mb_s": float(
+                training_reward_config.upload_rate_reference_mb_s
+            ),
+        },
         "demonstration": "none",
         "guide_schedule": "none",
         "bc_schedule": "none",
@@ -718,6 +759,7 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
         transitions = []
         rewards = []
         task_rewards = []
+        map_rewards = []
         auxiliary_rewards = []
         lengths = []
         guided = []
@@ -818,6 +860,7 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
             global_step = int(stats["global_step"])
             rewards.append(stats["episode_reward"])
             task_rewards.append(stats["episode_task_reward"])
+            map_rewards.append(stats["episode_map_reward"])
             auxiliary_rewards.append(stats["episode_auxiliary_reward"])
             lengths.append(stats["episode_length"])
             guided.append(False)
@@ -853,6 +896,7 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
         history = {
             "episode_rewards": np.asarray(rewards, dtype=float),
             "episode_task_rewards": np.asarray(task_rewards, dtype=float),
+            "episode_map_rewards": np.asarray(map_rewards, dtype=float),
             "episode_auxiliary_rewards": np.asarray(
                 auxiliary_rewards, dtype=float
             ),

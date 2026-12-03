@@ -4,7 +4,7 @@
 
 协议：`paper-final-v3-b10-dense`
 
-启动 profile：`e5-official-v4-dense`
+启动 profile：`e5-official-v5-dense`
 
 权威任务分配：`E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`
 
@@ -21,37 +21,34 @@
 所有学习命令由 `final_launch_profiles.py` 生成并校验。不得手工修改 episode、
 horizon、seed、地图、动作输出或 evaluation interval。
 
-## 1.1 纯算法稳定性修复
+## 1.1 已冻结的训练协议
 
-本轮修复不加入推理期 MapGuide 接管、规则路径替换或共同安全恢复层。
-分别采用以下学习器修复：
-
-- CA-TD3：180° target-bearing residual、8000 次离线导航初始化、
-  anchor 10、远距离 5 m/s 速度下限、actor LR `1e-5`、低频 actor
-  update，以及评估退化时回滚到在线 best policy；
-- EEGA + TD3：G2A-only 7D，使用与 CA-TD3 相同的稳定性参数；
-- SA-D3QN：8000 次 G2A 风险监督初始化、anchor 20、LR `2e-5`、
-  远距离禁 hover、只允许目标方位 ±30° 动作，以及 best-state 回滚。
+只有 DRM-HO 使用 target-bearing 导航预训练和 anchor 5。其余五种方法均为
+随机初始化，不使用 G2A-safe teacher、navigation anchor、MapGuide/BC 或
+训练期规则接管。所有连续控制方法使用 `30°` target-bearing residual，
+CAPUD 使用 `20°` residual。验收半径统一为 `10 m`。
 
 训练、内部评估和独立复评的验收半径都直接使用 `10 m`，不能再除以 100。
 
-离线初始化只生成 actor 初始权重。正式评估和部署调用确定性 actor，
-不运行 MapGuide。预训练 ep0 只写入 provenance，不能成为 `eval_best`。
+正式评估和部署调用确定性、无教师 actor。预训练 ep0 只写入 provenance，
+不能成为 `eval_best`。训练奖励、地图行为指标和 checkpoint 选择规则见
+`DRL_TRAINING_PROTOCOL_V6.md`。
 
-`repair-gates-v4` 是历史 20 MHz 门禁，B10 协议必须重新运行门禁。
+`repair-gates-v4` 是历史 20 MHz 门禁，不能用于本轮。B10 六方法 ×
+Low/Medium/High 的 100-episode 门禁已经完成，统一审计为
+`formal_training_ready=true`。结果见：
 
-| Pipeline | 在线 best | 巡检/上传 | QoS | `T+tau` | 最长连续中断 |
-|---|---:|---|---|---:|---:|
-| Communication + CA-TD3 | ep25 | 8/8、450 MB | 可行 | 493.3 s | 1.236 s |
-| Distance + CA-TD3 | ep100 | 8/8、450 MB | 可行 | 472.8 s | 2.562 s |
-| EEGA + TD3 | ep45 | 8/8、450 MB | 可行 | 483.6 s | 2.111 s |
-| SA-D3QN | ep100 | 8/8、450 MB | 可行 | 384.1 s | 4.878 s |
+```text
+journal_results/e5-official-v5-dense/short-run-gate-summary.json
+journal_results/e5-official-v5-dense/short-run-gate-summary.csv
+```
 
-这些是稳定性门禁，不是最终三档 3000-episode 结果。
+短跑中的 QoS 失败和后期退化均保留，不属于执行故障，也不能在正式训练中
+通过教师或规则修复。
 
 ## 2. 启动前同步
 
-Mac 先冻结完整顺序：
+Mac 已冻结完整顺序。Windows 拉取后先用以下命令复核：
 
 ```bash
 python3 run_final_e5.py \
@@ -74,11 +71,19 @@ git config core.autocrlf input
 
 ## 3. Win1
 
+先复制冻结顺序：
+
+```bash
+python -c "from pathlib import Path; import shutil; p=Path('journal_results/e5-official-v5-dense/win1'); p.mkdir(parents=True, exist_ok=True); shutil.copy2('journal_results/e5-official-v5-dense/orders.json', p/'orders.json')"
+```
+
+然后启动 6 个学习任务：
+
 ```bash
 python run_final_e5.py \
   --output_root journal_results/e5-official-v5-dense/win1 \
   --pipeline drm_ho \
-  --pipeline capud_distance_tsp_ppo \
+  --pipeline capud_g2a_tsp_ppo \
   --levels low medium high \
   --parallel 3 \
   --device cuda
@@ -87,6 +92,14 @@ python run_final_e5.py \
 6 GB 显存最多运行 3 个训练进程。CUDA OOM 时只降低并发，不降低训练协议。
 
 ## 4. Win2
+
+Win2 的独立交接文件是 `win2-mac.md`。先复制冻结顺序：
+
+```bash
+python -c "from pathlib import Path; import shutil; p=Path('journal_results/e5-official-v5-dense/win2'); p.mkdir(parents=True, exist_ok=True); shutil.copy2('journal_results/e5-official-v5-dense/orders.json', p/'orders.json')"
+```
+
+然后启动 9 个任务：
 
 ```bash
 python run_final_e5.py \
@@ -117,8 +130,8 @@ training/final checkpoints
 ```
 
 用 `build_final_sync_bundle.py` 生成 actor bundle 和 SHA-256 manifest。Mac 按
-bundle 中的 `e5-official-v4-dense` profile、地图哈希、顺序、episode 数和 checkpoint
-哈希核验后，再做统一 CPU 复评。
+bundle 中的 `e5-official-v5-dense` profile、地图哈希、顺序、episode 数和
+checkpoint 哈希核验后，再做统一 CPU 复评。
 
 输出根统一为：
 

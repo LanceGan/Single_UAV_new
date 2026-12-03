@@ -28,7 +28,7 @@ E5_PIPELINE_IDS = {
     "communication_tsp_ca_td3",
     "mco_astar_eeap_pso",
     "eega_td3",
-    "capud_distance_tsp_ppo",
+    "capud_g2a_tsp_ppo",
     "sa_d3qn",
     "wu_astar_pso",
 }
@@ -52,6 +52,17 @@ CSV_COLUMNS = (
     "objective_s",
     "max_contiguous_outage_s",
     "cumulative_outage_integral_s",
+    "mean_g2a_outage_probability",
+    "high_outage_time_fraction",
+    "outage_region_distance_m",
+    "upload_active_time_s",
+    "mean_upload_rate_mb_s",
+    "median_upload_rate_mb_s",
+    "p10_upload_rate_mb_s",
+    "p90_upload_rate_mb_s",
+    "high_rate_upload_time_fraction",
+    "mean_upload_a2g_snr_db",
+    "mean_upload_g2a_outage_probability",
     "visited_inspection_points",
     "expected_inspection_points",
     "uploaded_mb",
@@ -357,6 +368,31 @@ def inspect_run(run_dir: Path) -> dict:
         "cumulative_outage_integral_s": best.get(
             "cumulative_probability_integral_s",
             best.get("total_outage_time_s"),
+        ),
+        "mean_g2a_outage_probability": best.get(
+            "mean_g2a_outage_probability"
+        ),
+        "high_outage_time_fraction": best.get(
+            "high_outage_time_fraction"
+        ),
+        "outage_region_distance_m": best.get(
+            "outage_region_distance_m"
+        ),
+        "upload_active_time_s": best.get("upload_active_time_s"),
+        "mean_upload_rate_mb_s": best.get("mean_upload_rate_mb_s"),
+        "median_upload_rate_mb_s": best.get(
+            "median_upload_rate_mb_s"
+        ),
+        "p10_upload_rate_mb_s": best.get("p10_upload_rate_mb_s"),
+        "p90_upload_rate_mb_s": best.get("p90_upload_rate_mb_s"),
+        "high_rate_upload_time_fraction": best.get(
+            "high_rate_upload_time_fraction"
+        ),
+        "mean_upload_a2g_snr_db": best.get(
+            "mean_upload_a2g_snr_db"
+        ),
+        "mean_upload_g2a_outage_probability": best.get(
+            "mean_upload_g2a_outage_probability"
         ),
         "visited_inspection_points": best.get("visited_inspection_points"),
         "expected_inspection_points": best.get(

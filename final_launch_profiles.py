@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v4-dense"
+PROFILE_VERSION = "e5-official-v5-dense"
 
 
 @dataclass(frozen=True)
@@ -50,6 +50,11 @@ class LaunchProfile:
     target_bearing_dagger_iterations: int | None = None
     mapguide_navigation_pretrain_trajectories: int | None = None
     mapguide_navigation_pretrain_updates: int | None = None
+    progress_weight: float = 4.0
+    outage_risk_weight: float = 20.0
+    upload_delay_weight: float = 10.0
+    upload_rate_weight: float = 5.0
+    upload_rate_reference_mb_s: float = 10.0
 
 
 CA_TD3_PROFILE = LaunchProfile(
@@ -62,14 +67,6 @@ CA_TD3_PROFILE = LaunchProfile(
     target_bearing_pretrain_updates=4_000,
     target_bearing_pretrain_samples=40_000,
     target_bearing_anchor_weight=5.0,
-    teacher="mapguide",
-    guide_prob=0.5,
-    guide_min_prob=0.5,
-    guided_warmup_episodes=400,
-    bc_weight=1.0,
-    bc_min_weight=0.25,
-    bc_decay_episodes=600,
-    demo_fraction=0.25,
 )
 
 EEGA_TD3_PROFILE = LaunchProfile(
@@ -79,12 +76,10 @@ EEGA_TD3_PROFILE = LaunchProfile(
     state_dim=7,
     heading_representation="target_bearing_residual",
     heading_residual_limit_deg=30.0,
-    target_bearing_pretrain_updates=4_000,
+    target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=40_000,
-    target_bearing_anchor_weight=5.0,
-    teacher="mapguide",
-    guided_warmup_episodes=400,
-    bc_decay_episodes=600,
+    target_bearing_anchor_weight=0.0,
+    teacher="none",
 )
 
 CAPUD_PPO_PROFILE = LaunchProfile(
@@ -94,9 +89,9 @@ CAPUD_PPO_PROFILE = LaunchProfile(
     state_dim=7,
     heading_representation="target_bearing_residual",
     heading_residual_limit_deg=20.0,
-    target_bearing_pretrain_updates=4_000,
+    target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=40_000,
-    target_bearing_anchor_weight=1.0,
+    target_bearing_anchor_weight=0.0,
 )
 
 SA_D3QN_PROFILE = LaunchProfile(
@@ -106,16 +101,16 @@ SA_D3QN_PROFILE = LaunchProfile(
     state_dim=7,
     heading_representation=None,
     heading_residual_limit_deg=None,
-    target_bearing_pretrain_updates=8_000,
+    target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=40_000,
-    target_bearing_anchor_weight=10.0,
+    target_bearing_anchor_weight=0.0,
     teacher="none",
     n_step=10,
     action_repeat=1,
     epsilon_start=1.0,
     epsilon_end=0.05,
     epsilon_decay_steps=300_000,
-    target_bearing_outage_weight=2.0,
+    target_bearing_outage_weight=0.0,
     target_bearing_dagger_iterations=0,
     mapguide_navigation_pretrain_trajectories=0,
     mapguide_navigation_pretrain_updates=0,
@@ -126,40 +121,40 @@ SA_D3QN_PROFILE = LaunchProfile(
 CA_TD3_REPAIR_PROFILE = replace(
     CA_TD3_PROFILE,
     name="ca_td3_repair",
-    heading_residual_limit_deg=180.0,
-    target_bearing_anchor_weight=10.0,
-    target_bearing_pretrain_updates=8_000,
+    heading_residual_limit_deg=30.0,
+    target_bearing_anchor_weight=0.0,
+    target_bearing_pretrain_updates=0,
     navigation_speed_floor_mps=5.0,
     navigation_goal_radius_m=10.0,
-    safe_navigation_pretraining=True,
-    actor_learning_rate=1e-5,
+    safe_navigation_pretraining=False,
+    actor_learning_rate=1e-4,
     critic_learning_rate=1e-3,
-    actor_update_frequency=2,
+    actor_update_frequency=1,
     rollback_on_regression=True,
 )
 
 EEGA_TD3_REPAIR_PROFILE = replace(
     EEGA_TD3_PROFILE,
     name="eega_td3_repair",
-    heading_residual_limit_deg=180.0,
-    target_bearing_anchor_weight=10.0,
-    target_bearing_pretrain_updates=8_000,
+    heading_residual_limit_deg=30.0,
+    target_bearing_anchor_weight=0.0,
+    target_bearing_pretrain_updates=0,
     navigation_speed_floor_mps=5.0,
     navigation_goal_radius_m=10.0,
-    safe_navigation_pretraining=True,
-    actor_learning_rate=1e-5,
+    safe_navigation_pretraining=False,
+    actor_learning_rate=1e-4,
     critic_learning_rate=1e-3,
-    actor_update_frequency=2,
+    actor_update_frequency=1,
     rollback_on_regression=True,
 )
 
 SA_D3QN_REPAIR_PROFILE = replace(
     SA_D3QN_PROFILE,
     name="sa_d3qn_repair",
-    target_bearing_anchor_weight=20.0,
+    target_bearing_anchor_weight=0.0,
     navigation_heading_limit_deg=30.0,
     rollback_on_regression=True,
-    learning_rate=2e-5,
+    learning_rate=1e-4,
 )
 
 PROFILES = {
@@ -279,6 +274,23 @@ def navigation_cli_args(profile: LaunchProfile | str) -> list[str]:
             ]
         )
     return args
+
+
+def reward_cli_args(profile: LaunchProfile | str) -> list[str]:
+    if isinstance(profile, str):
+        profile = get_profile(profile)
+    return [
+        "--progress_weight",
+        _number(profile.progress_weight),
+        "--outage_risk_weight",
+        _number(profile.outage_risk_weight),
+        "--upload_delay_weight",
+        _number(profile.upload_delay_weight),
+        "--upload_rate_weight",
+        _number(profile.upload_rate_weight),
+        "--upload_rate_reference_mb_s",
+        _number(profile.upload_rate_reference_mb_s),
+    ]
 
 
 def sinr_behavior_cli_args(profile: LaunchProfile | str) -> list[str]:
@@ -426,6 +438,15 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         profile.navigation_goal_radius_m,
     ):
         return False
+    for key in (
+        "progress_weight",
+        "outage_risk_weight",
+        "upload_delay_weight",
+        "upload_rate_weight",
+        "upload_rate_reference_mb_s",
+    ):
+        if not _close(config.get(key), getattr(profile, key)):
+            return False
 
     nested_name = (
         "navigation_pretraining"
@@ -433,15 +454,21 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         else "target_bearing_pretraining"
     )
     nested = config.get(nested_name)
-    if not isinstance(nested, dict):
-        return False
-    if int(nested.get("updates", -1)) != profile.target_bearing_pretrain_updates:
-        return False
-    nested_samples = int(nested.get("samples", -1))
-    if profile.safe_navigation_pretraining:
-        if nested_samples <= 0:
+    if profile.target_bearing_pretrain_updates > 0:
+        if not isinstance(nested, dict):
             return False
-    elif nested_samples != profile.target_bearing_pretrain_samples:
+        if (
+            int(nested.get("updates", -1))
+            != profile.target_bearing_pretrain_updates
+        ):
+            return False
+        nested_samples = int(nested.get("samples", -1))
+        if profile.safe_navigation_pretraining:
+            if nested_samples <= 0:
+                return False
+        elif nested_samples != profile.target_bearing_pretrain_samples:
+            return False
+    elif isinstance(nested, dict) and int(nested.get("updates", 0)) != 0:
         return False
 
     if profile.algorithm in ("td3", "td3_bc"):

@@ -19,7 +19,7 @@ def test_final_e5_has_final_eight_pipelines():
         "communication_tsp_ca_td3",
         "mco_astar_eeap_pso",
         "eega_td3",
-        "capud_distance_tsp_ppo",
+        "capud_g2a_tsp_ppo",
         "sa_d3qn",
         "wu_astar_pso",
     }
@@ -29,9 +29,9 @@ def test_final_e5_has_final_eight_pipelines():
     capud = next(
         pipeline
         for pipeline in matrix.PIPELINES
-        if pipeline.pipeline_id == "capud_distance_tsp_ppo"
+        if pipeline.pipeline_id == "capud_g2a_tsp_ppo"
     )
-    assert capud.order_method == "distance_tsp"
+    assert capud.order_method == "g2a_tsp"
     assert capud.a2g_blind is True
 
 
@@ -49,7 +49,7 @@ def test_all_learning_e5_run_dirs_are_local_to_the_e5_output_root(tmp_path):
     for pipeline_id in (
         "drm_ho",
         "distance_tsp_ca_td3",
-        "capud_distance_tsp_ppo",
+        "capud_g2a_tsp_ppo",
         "eega_td3",
         "sa_d3qn",
     ):
@@ -65,11 +65,11 @@ def test_all_learning_e5_run_dirs_are_local_to_the_e5_output_root(tmp_path):
 def test_capud_e5_run_dir_uses_ppo_output_contract(tmp_path):
     pipeline = next(
         item for item in matrix.PIPELINES
-        if item.pipeline_id == "capud_distance_tsp_ppo"
+        if item.pipeline_id == "capud_g2a_tsp_ppo"
     )
     assert matrix.run_dir(tmp_path, pipeline, "low") == (
         tmp_path
-        / "capud_distance_tsp_ppo"
+        / "capud_g2a_tsp_ppo"
         / "baseline"
         / "low"
         / "ppo"
@@ -159,6 +159,11 @@ def _learning_config(profile, pipeline, order, level="low"):
         "rollback_on_regression": profile.rollback_on_regression,
         "learning_rate": profile.learning_rate,
         "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
+        "progress_weight": profile.progress_weight,
+        "outage_risk_weight": profile.outage_risk_weight,
+        "upload_delay_weight": profile.upload_delay_weight,
+        "upload_rate_weight": profile.upload_rate_weight,
+        "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
         nested_name: {
             "updates": profile.target_bearing_pretrain_updates,
             "samples": profile.target_bearing_pretrain_samples,
@@ -263,13 +268,19 @@ def test_ca_td3_matrix_command_records_frozen_parameters(tmp_path):
     assert "--total_steps 10000" in text
     assert "--outage_max_s 5.0" in text
     assert "--episodes 3000" in text
-    assert "--guide_min_prob 0.5" in text
+    assert "--teacher none" in text
+    assert "--guide_min_prob 0" in text
+    assert "--bc_weight 0" in text
     assert "--order 1,2,3,4,5,6,7,8" in text
     assert "--heading_representation target_bearing_residual" in text
     assert "--heading_residual_limit_deg 30" in text
     assert "--target_bearing_pretrain_updates 4000" in text
     assert "--target_bearing_pretrain_samples 40000" in text
     assert "--target_bearing_anchor_weight 5" in text
+    assert "--progress_weight 4" in text
+    assert "--outage_risk_weight 20" in text
+    assert "--upload_delay_weight 10" in text
+    assert "--upload_rate_weight 5" in text
     assert "--acceptance_radius_m 10" in text
     assert "--arrival_mode endpoint" in text
 
@@ -302,7 +313,7 @@ def _learning_command(pipeline_id, tmp_path):
     )
 
 
-def test_eega_td3_is_g2a_only_and_uses_target_bearing_pretraining(tmp_path):
+def test_eega_td3_is_g2a_only_and_uses_no_teacher_pretraining(tmp_path):
     _, command = _learning_command("eega_td3", tmp_path)
     assert "--algorithm" in command
     assert command[command.index("--algorithm") + 1] == "td3"
@@ -310,19 +321,20 @@ def test_eega_td3_is_g2a_only_and_uses_target_bearing_pretraining(tmp_path):
     assert command[command.index("--guide_prob") + 1] == "0"
     assert command[command.index("--guide_min_prob") + 1] == "0"
     assert command[command.index("--bc_weight") + 1] == "0"
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "180"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "10"
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
-    assert "--safe_navigation_pretraining" in command
+    assert "--safe_navigation_pretraining" not in command
     assert "--rollback_on_regression" in command
 
 
 def test_capud_ppo_uses_seven_dimensional_navigation_pretraining(tmp_path):
-    _, command = _learning_command("capud_distance_tsp_ppo", tmp_path)
+    _, command = _learning_command("capud_g2a_tsp_ppo", tmp_path)
     assert command[1].endswith("Train_CAPUD.py")
     assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
-    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "4000"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "1"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert "--a2g_blind" not in command
 
 
@@ -332,9 +344,9 @@ def test_sa_d3qn_uses_standard_epsilon_and_no_mapguide_pretraining(tmp_path):
     assert command[command.index("--teacher") + 1] == "none"
     assert command[command.index("--pretrain_demo_episodes") + 1] == "0"
     assert command[command.index("--pretrain_updates") + 1] == "0"
-    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "8000"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "20"
-    assert command[command.index("--learning_rate") + 1] == "2e-05"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
+    assert command[command.index("--learning_rate") + 1] == "0.0001"
     assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
     assert command[command.index("--mapguide_navigation_pretrain_trajectories") + 1] == "0"
     assert command[command.index("--mapguide_navigation_pretrain_updates") + 1] == "0"
@@ -452,7 +464,7 @@ def test_e5_complete_rejects_wrong_step_distance(tmp_path):
 def test_capud_e5_completion_requires_capud_provenance(tmp_path):
     pipeline = next(
         item for item in matrix.PIPELINES
-        if item.pipeline_id == "capud_distance_tsp_ppo"
+        if item.pipeline_id == "capud_g2a_tsp_ppo"
     )
     order = [1, 2, 3, 4, 5, 6, 7, 8]
     run = tmp_path / "capud"
@@ -511,7 +523,7 @@ def test_e5_completion_rejects_old_d3qn_mapguide_pretraining(tmp_path):
 
 def test_e5_completion_rejects_capud_with_absolute_heading(tmp_path):
     pipeline = next(
-        item for item in matrix.PIPELINES if item.pipeline_id == "capud_distance_tsp_ppo"
+        item for item in matrix.PIPELINES if item.pipeline_id == "capud_g2a_tsp_ppo"
     )
     order = [1, 2, 3, 4, 5, 6, 7, 8]
     run = tmp_path / "old-capud"

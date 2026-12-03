@@ -1,13 +1,16 @@
 # E5 最终三机实验分配
 
-本文件冻结 `e5-official-v4-dense` 的正式 E5 执行协议。正式 E5 是八条
+本文件冻结 `e5-official-v5-dense` 的正式 E5 执行协议。正式 E5 是八条
 **自包含 pipeline**，不再从旧 E1/E3 目录借用 actor。所有学习任务必须
 由 `final_launch_profiles.py` 生成命令，并由同一 profile 校验完成状态。
 
-> **训练策略暂缓启动：** 当前已切换到 dense B10 地图
-> (`paper-final-v3-b10-dense`)，但六种 DRL 的预训练、教师和奖励策略仍在
-> 审核调整。下文的旧 profile 参数只记录此前 B20/B10 运行，不得在策略修订
-> 完成前直接启动新实验。
+当前协议使用 dense B10 地图 (`paper-final-v3-b10-dense`)。无局部地图
+前瞻；不设置组件消融；六种 DRL 都记录 G2A/A2G 地图行为指标。
+
+**正式训练已获准启动。** 六种 DRL × Low/Medium/High 的 B10
+100-episode 门禁已经完成，统一审计为
+`formal_training_ready=true`。必须先使用全新输出根，不得复用短跑
+checkpoint。
 
 Windows 机器拉取 `feat/final-mac` 时必须保留本地未提交改动，禁止
 `reset --hard`、`checkout --` 或批量覆盖。
@@ -21,8 +24,12 @@ Windows 机器拉取 `feat/final-mac` 时必须保留本地未提交改动，禁
 所有学习器的验收半径统一使用协议米制 `acceptance_radius_m=10`。训练、
 内部评估和独立复评不得再做 `/100` 归一化换算。
 
-`repair-gates-v4` 是历史 B20 门禁，不能作为 B10 正式结果。切换为
-10 MHz 后必须重新运行导航门禁。历史 B20 结果如下：
+每次评估额外记录：平均 G2A 中断概率、高中断区时间比例、高中断区飞行
+距离、上传活跃时长、上传阶段 A2G 速率均值/中位数/10–90 分位、高上行
+速率时间比例，以及上传阶段平均 A2G SNR 和 G2A 中断概率。
+
+`repair-gates-v4` 是历史 B20 门禁，不能作为 B10 正式结果。历史 B20
+结果如下：
 
 | Pipeline | 在线 eval-best | 巡检/上传 | QoS | `T` | `tau` | 最长连续中断 |
 |---|---:|---|---|---:|---:|---:|
@@ -33,17 +40,40 @@ Windows 机器拉取 `feat/final-mac` 时必须保留本地未提交改动，禁
 
 四条 gate 的部署评估均为确定性 actor，不运行 MapGuide，也不加探索噪声。
 预训练 `episode=0` 只作为 provenance 和初始化，不参与 `eval_best` 排名。
-上表是稳定性门禁结果，不等同于 Low/Medium/High 的 3000-episode 正式结果；
-B10 正式训练必须写入全新的
-`journal_results/e5-official-v5-dense` 输出根。
+上表仅是历史稳定性门禁，不等同于 Low/Medium/High 的正式结果。
+
+### B10 六方法三维短跑门禁
+
+B10 全部门禁已经完成：
+
+```text
+journal_results/e5-official-v5-dense/short-run-gate-summary.json
+journal_results/e5-official-v5-dense/short-run-gate-summary.csv
+```
+
+- 18/18 个任务正常退出并完成 100 episodes；
+- 18/18 个输出通过 protocol/profile 检查，并存在在线 `eval_best`
+  checkpoint；
+- 六种方法每一种至少在一个数据档完成 8/8 巡检和完整 payload 上传；
+- QoS 不可行和后期策略退化均保留为真实观察，不允许用教师修复；
+- 统一审计结果 `formal_training_ready=true`。
+
+短跑只验证执行和导航能力，不保证 3000 episodes 后 QoS 可行。完整指标、
+失败档位和训练协议见 `DRL_TRAINING_PROTOCOL_V6.md`。正式 E5 必须写入
+全新的机器输出根。
 
 ### 奖励口径
 
-正式三机 E5 统一使用 `current` reward profile。`progress4` 和
-`strong_progress` 仅用于单变量诊断，不得进入正式 E5 主表，也不得只在
-SA-D3QN 中单独启用。当前 `Train_D3QN.py` 不增加 reward profile 开关，
-保持默认的正式奖励逻辑；若以后需要 D3QN 奖励消融，由 Mac 侧统一实现并
-增加测试，不能由 Win2 单独实现。
+正式三机 E5 统一使用 v6 dense-map training reward：
+
+- signed progress weight `4.0`；
+- dense G2A outage-risk weight `20.0`；
+- upload waiting penalty `10.0`；
+- A2G-aware methods use upload-rate shaping weight `5.0`, reference
+  `10 MB/s`；
+- A2G-blind methods receive no A2G rate reward；
+- evaluation remains the original `T + tau` with the 5 s contiguous-outage
+  constraint.
 
 Windows 交接文件名：
 
@@ -59,7 +89,7 @@ Windows 交接文件名：
 | Communication-TSP | Communication-oriented TSP | CA-TD3 |
 | MCO-A* | MCO/EEAP-PSO 自身顺序 | MCO-A* + EEAP-PSO |
 | EEGA | EEGA | TD3 |
-| CAPUD | Distance-TSP | CAPUD-inspired PPO |
+| CAPUD | G2A-aware TSP | CAPUD-inspired PPO |
 | SA-D3QN | distance-only SA | D3QN |
 | Wu et al. | Wu A*+PSO 自身顺序 | Wu A* + PSO |
 
@@ -69,11 +99,14 @@ Windows 交接文件名：
 
 | Profile | 输入 | 关键设置 |
 |---|---|---|
-| `ca_td3` | 双地图 8D | 30° target-bearing residual，4000 updates，anchor 5，MapGuide/BC |
-| `ca_td3_repair` | 双地图 8D | 180° residual，8000 updates，anchor 10，远距离 5 m/s 下限，actor LR `1e-5`，每 2 次 critic update 更新 actor，best-state 回滚 |
-| `eega_td3_repair` | G2A-only 7D | 与 `ca_td3_repair` 相同的稳定性修复；无在线 MapGuide/BC |
-| `capud_ppo` | G2A-only 7D | 20° residual，4000 updates，anchor 1，CAPUD 通信分区奖励 |
-| `sa_d3qn_repair` | G2A-only 7D、33 动作 | 8000 updates，anchor 20，LR `2e-5`；远距离禁 hover，只允许目标方位 ±30° 动作；best-state 回滚 |
+| `ca_td3` | 双地图 8D | 只有 DRM-HO 使用；4000 target-bearing updates，anchor 5；无在线 MapGuide/BC |
+| `ca_td3_repair` | 双地图 8D | 无预训练、无 anchor、无 MapGuide/BC；30° residual，远距离 5 m/s 下限，actor LR `1e-4` |
+| `eega_td3_repair` | G2A-only 7D | 无预训练、无 anchor、无 MapGuide/BC；30° residual |
+| `capud_ppo` | G2A-only 7D | 无预训练/anchor；20° residual，CAPUD 通信分区奖励；G2A-aware TSP 顺序 |
+| `sa_d3qn_repair` | G2A-only 7D、33 动作 | 无预训练/anchor；LR `1e-4`；目标方位 ±30° 动作 mask；best-state 回滚 |
+
+除 DRM-HO 外，所有学习型基线均从随机初始化开始，不使用目标方向监督、
+G2A-safe teacher、navigation anchor 或 MapGuide/BC 演示。
 
 所有 profile 统一使用：
 
@@ -87,9 +120,8 @@ eval_interval = 25
 `target_bearing_residual` 只改变 actor 内部参数化；传给 `World` 的动作
 仍然是绝对 `[speed, heading]`。
 
-`safe_navigation_pretraining` 只在训练开始时采集一次完整 G2A-aware、
-A2G-blind 轨迹用于 actor 监督初始化。评估和部署只调用学习到的 actor，
-不存在运行期教师规划或规则路径接管。
+主实验不启用 `safe_navigation_pretraining`。评估和部署只调用学习到的
+actor，不存在运行期教师规划或规则路径接管。
 
 ## 3. 输出根和顺序冻结
 
@@ -99,7 +131,7 @@ A2G-blind 轨迹用于 actor 监督初始化。评估和部署只调用学习到
 journal_results/e5-official-v5-dense
 ```
 
-在任何机器启动前，先在 Mac 生成并冻结完整顺序：
+Mac 已生成并冻结完整顺序。复核命令：
 
 ```bash
 python3 run_final_e5.py \
@@ -134,13 +166,19 @@ journal_results/e5-official-v5-dense/matrix_manifest.json
 
 ### Win1
 
-先把 Mac 冻结的 `orders.json` 放到对应输出根，再执行：
+先把仓库内冻结的 `orders.json` 复制到 Win1 输出根：
+
+```bash
+python -c "from pathlib import Path; import shutil; p=Path('journal_results/e5-official-v5-dense/win1'); p.mkdir(parents=True, exist_ok=True); shutil.copy2('journal_results/e5-official-v5-dense/orders.json', p/'orders.json')"
+```
+
+然后执行：
 
 ```bash
 python run_final_e5.py \
   --output_root journal_results/e5-official-v5-dense/win1 \
   --pipeline drm_ho \
-  --pipeline capud_distance_tsp_ppo \
+  --pipeline capud_g2a_tsp_ppo \
   --levels low medium high \
   --parallel 3 \
   --device cuda
@@ -150,6 +188,10 @@ python run_final_e5.py \
 episode、horizon、网络宽度、seed 或 evaluation interval。
 
 ### Win2
+
+```bash
+python -c "from pathlib import Path; import shutil; p=Path('journal_results/e5-official-v5-dense/win2'); p.mkdir(parents=True, exist_ok=True); shutil.copy2('journal_results/e5-official-v5-dense/orders.json', p/'orders.json')"
+```
 
 ```bash
 python run_final_e5.py \
@@ -202,7 +244,7 @@ Wu 的巡检顺序由 Wu A*-PSO 自己搜索，不得用 PRIGA 顺序代替。
 1. 用 `build_final_sync_bundle.py` 导出 `eval_best` actor；
 2. 同时同步 `run_config.json`、`eval_history.json`、
    `training_history.npz`、日志和 SHA-256 manifest；
-3. Mac 校验 commit、`e5-official-v4-dense` profile、地图 SHA、episode 数和
+3. Mac 校验 commit、`e5-official-v5-dense` profile、地图 SHA、episode 数和
    checkpoint 文件；
 4. 用统一命令重评；
 5. 只有重评结果进入最终 JSON/CSV 和论文。
@@ -212,21 +254,19 @@ Wu 的巡检顺序由 Wu A*-PSO 自己搜索，不得用 PRIGA 顺序代替。
 必须全部通过后才能进入正式实验：
 
 ```bash
-python3 -m pytest -q \
-  tests/test_final_launch_profiles.py \
-  tests/test_final_e5_matrix.py \
-  tests/test_run_final_mac_queue.py \
-  tests/test_run_final_components.py \
-  tests/test_build_final_sync_bundle.py
+python3 -m pytest -q
 
 python3 run_final_e5.py \
   --output_root journal_results/e5-official-v5-dense \
   --levels low medium high \
   --plan_only
+
+python3 summarize_e5_short_run.py
 ```
 
 检查各机器 manifest 中 pipeline、顺序、profile、输出路径和
-`--a2g_blind` 均正确。B10 的 100-episode gate 需要重新运行；不得把历史
-B20 `repair-gates-v4` 结果当作 B10 结果。正式训练必须使用全新输出根，
-并在 250/500/1000 episode 等里程碑复核巡检完成率、上传量和
-longest contiguous outage。
+`--a2g_blind` 均正确。当前全量测试为 `477 passed, 14 skipped`，B10 三维
+短跑审计为 `formal_training_ready=true`。不得把历史 B20
+`repair-gates-v4` 或 B10 短跑 checkpoint 当作正式结果。正式训练必须在
+100/250/500/1000 episodes 等里程碑复核巡检完成率、上传量和 longest
+contiguous outage。

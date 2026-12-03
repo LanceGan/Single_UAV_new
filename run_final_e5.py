@@ -165,9 +165,9 @@ PIPELINES = (
         a2g_blind=True,
     ),
     Pipeline(
-        "capud_distance_tsp_ppo",
-        "Distance-TSP + CAPUD-inspired PPO (P3 adapted)",
-        "distance_tsp",
+        "capud_g2a_tsp_ppo",
+        "G2A-aware TSP + CAPUD-inspired PPO (P3 adapted)",
+        "g2a_tsp",
         "CAPUD-inspired PPO",
         "capud_ppo",
         a2g_blind=True,
@@ -202,7 +202,7 @@ def pipeline_profile(pipeline: Pipeline):
         return launch_profiles.CA_TD3_REPAIR_PROFILE
     if pipeline.pipeline_id == "eega_td3":
         return launch_profiles.EEGA_TD3_REPAIR_PROFILE
-    if pipeline.pipeline_id == "capud_distance_tsp_ppo":
+    if pipeline.pipeline_id == "capud_g2a_tsp_ppo":
         return launch_profiles.CAPUD_PPO_PROFILE
     if pipeline.pipeline_id == "sa_d3qn":
         return launch_profiles.SA_D3QN_REPAIR_PROFILE
@@ -227,6 +227,7 @@ def _final_sequence_solver(method: str) -> Callable:
     mapping = {
         "priga": seq.solve_final_priga,
         "distance_tsp": seq.distance_tsp_final,
+        "g2a_tsp": seq.g2a_aware_tsp_final,
         "communication_tsp": seq.communication_tsp_final,
         "eega": seq.eega_final,
         "sa_distance": seq.sa_distance_final,
@@ -538,6 +539,7 @@ def build_command(
             str(PROTOCOL.gamma),
             *launch_profiles.sinr_behavior_cli_args(profile),
             *launch_profiles.navigation_cli_args(profile),
+            *launch_profiles.reward_cli_args(profile),
             "--device",
             device,
         ]
@@ -553,6 +555,7 @@ def build_command(
             str(PROTOCOL.gamma),
             *launch_profiles.sinr_behavior_cli_args(profile),
             *launch_profiles.navigation_cli_args(profile),
+            *launch_profiles.reward_cli_args(profile),
             "--device",
             device,
         ]
@@ -572,6 +575,7 @@ def build_command(
             "sa_distance" if pipeline.order_method == "sa_distance" else "sa_service",
             *launch_profiles.d3qn_behavior_cli_args(profile),
             *launch_profiles.navigation_cli_args(profile),
+            *launch_profiles.reward_cli_args(profile),
             "--device",
             device,
         ]
@@ -589,6 +593,7 @@ def build_command(
             str(PROTOCOL.gamma),
             *launch_profiles.capud_behavior_cli_args(profile),
             *launch_profiles.navigation_cli_args(profile),
+            *launch_profiles.reward_cli_args(profile),
             "--device",
             device,
         ]

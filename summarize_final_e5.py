@@ -141,6 +141,31 @@ def _read_result(
         "cumulative_outage_integral_s": best.get(
             "cumulative_probability_integral_s", best.get("total_outage_time_s")
         ),
+        "mean_g2a_outage_probability": best.get(
+            "mean_g2a_outage_probability"
+        ),
+        "high_outage_time_fraction": best.get(
+            "high_outage_time_fraction"
+        ),
+        "outage_region_distance_m": best.get(
+            "outage_region_distance_m"
+        ),
+        "upload_active_time_s": best.get("upload_active_time_s"),
+        "mean_upload_rate_mb_s": best.get("mean_upload_rate_mb_s"),
+        "median_upload_rate_mb_s": best.get(
+            "median_upload_rate_mb_s"
+        ),
+        "p10_upload_rate_mb_s": best.get("p10_upload_rate_mb_s"),
+        "p90_upload_rate_mb_s": best.get("p90_upload_rate_mb_s"),
+        "high_rate_upload_time_fraction": best.get(
+            "high_rate_upload_time_fraction"
+        ),
+        "mean_upload_a2g_snr_db": best.get(
+            "mean_upload_a2g_snr_db"
+        ),
+        "mean_upload_g2a_outage_probability": best.get(
+            "mean_upload_g2a_outage_probability"
+        ),
         "uploaded_mb": best.get("uploaded_mb"),
         "expected_upload_mb": best.get("expected_upload_mb"),
         "visited_inspection_points": best.get("visited_inspection_points"),
@@ -222,6 +247,17 @@ def main() -> None:
         "transmission_delay_s",
         "objective_s",
         "max_continuous_outage_s",
+        "mean_g2a_outage_probability",
+        "high_outage_time_fraction",
+        "outage_region_distance_m",
+        "upload_active_time_s",
+        "mean_upload_rate_mb_s",
+        "median_upload_rate_mb_s",
+        "p10_upload_rate_mb_s",
+        "p90_upload_rate_mb_s",
+        "high_rate_upload_time_fraction",
+        "mean_upload_a2g_snr_db",
+        "mean_upload_g2a_outage_probability",
         "uploaded_mb",
         "training_episodes",
         "eval_best_episode",

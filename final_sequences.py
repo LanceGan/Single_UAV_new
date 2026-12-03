@@ -15,6 +15,8 @@ from sequence_optimizers import (
     distance_sa_order,
     eeap_pso_order,
     eega_order,
+    g2a_cost_matrix_s,
+    g2a_reciprocal_rate,
     sa_order,
     service_sa_order,
     yang_order,
@@ -232,6 +234,51 @@ def distance_tsp_final(level_or_payloads="low", *, seed=None, **_):
         "uses_g2a": False,
         "uses_a2g": False,
         "uses_payloads": False,
+        "exact": True,
+    }
+
+
+def g2a_aware_tsp_final(level_or_payloads="low", *, seed=None, **_):
+    level, payloads = _payloads(level_or_payloads)
+    nodes = final_nodes_km()
+    maps = FinalMapAdapterKm()
+    flight_and_outage = g2a_cost_matrix_s(
+        nodes,
+        maps=maps,
+        outage_probability_threshold=PROTOCOL.outage_probability_threshold,
+        speed_mps=PROTOCOL.speed_max_mps,
+    )
+    rate = np.ones_like(flight_and_outage)
+    for source in range(len(nodes)):
+        for target in range(len(nodes)):
+            if source != target:
+                rate[source, target] = g2a_reciprocal_rate(
+                    nodes[source],
+                    nodes[target],
+                    maps,
+                )
+    node_payloads = np.concatenate(([0.0], payloads, [0.0]))
+    cost = (
+        flight_and_outage
+        + node_payloads[:, None] / np.maximum(rate, 1e-12)
+    )
+    np.fill_diagonal(cost, 0.0)
+    inner = tuple(range(1, 9))
+    order = min(
+        itertools.permutations(inner),
+        key=lambda candidate: _path_cost(cost, candidate),
+    )
+    return list(order), {
+        "method": "exact G2A-aware TSP",
+        "level": level,
+        "uses_g2a": True,
+        "uses_a2g": False,
+        "uses_payloads": True,
+        "objective_s": _path_cost(cost, order),
+        "formula": (
+            "G2A flight + G2A outage exposure + "
+            "departure payload / G2A reciprocity rate"
+        ),
         "exact": True,
     }
 

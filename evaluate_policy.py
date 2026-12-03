@@ -738,6 +738,23 @@ def rollout(context, world, act, action_repeat=None):
         ),
         "actions": np.asarray(actions, dtype=float),
     }
+    position_array = np.asarray(positions, dtype=float)
+    g2a_probability_array = np.asarray(g2a_outage, dtype=float)
+    a2g_snr_array = np.asarray(a2g_snr, dtype=float)
+    rate_array = np.asarray(data_rates_mb_s, dtype=float)
+    pending_array = np.asarray(pending, dtype=float)
+    high_outage_mask = (
+        g2a_probability_array[1:]
+        >= context.outage_probability_threshold
+    )
+    step_distance_m = (
+        np.linalg.norm(np.diff(position_array, axis=0), axis=1) * 100.0
+    )
+    upload_mask = pending_array[:-1] > 1e-12
+    upload_rates = rate_array[1:][upload_mask]
+    upload_a2g_snr = a2g_snr_array[1:][upload_mask]
+    upload_g2a_probability = g2a_probability_array[1:][upload_mask]
+    high_rate_threshold_mb_s = 8.0
     report = {
         "checkpoint": None,
         "algorithm": context.algorithm,
@@ -788,6 +805,45 @@ def rollout(context, world, act, action_repeat=None):
         "mean_a2g_snr_db": float(np.mean(a2g_snr)),
         "min_a2g_snr_db": float(np.min(a2g_snr)),
         "mean_g2a_outage_probability": float(np.mean(g2a_outage)),
+        "high_outage_time_fraction": float(np.mean(high_outage_mask)),
+        "outage_region_distance_m": float(
+            np.sum(step_distance_m[high_outage_mask])
+        ),
+        "upload_active_time_s": float(
+            np.count_nonzero(upload_mask) * context.delta_t
+        ),
+        "mean_upload_rate_mb_s": (
+            float(np.mean(upload_rates)) if upload_rates.size else 0.0
+        ),
+        "median_upload_rate_mb_s": (
+            float(np.median(upload_rates)) if upload_rates.size else 0.0
+        ),
+        "p10_upload_rate_mb_s": (
+            float(np.quantile(upload_rates, 0.10))
+            if upload_rates.size
+            else 0.0
+        ),
+        "p90_upload_rate_mb_s": (
+            float(np.quantile(upload_rates, 0.90))
+            if upload_rates.size
+            else 0.0
+        ),
+        "high_rate_upload_time_fraction": float(
+            np.mean(upload_rates >= high_rate_threshold_mb_s)
+        )
+        if upload_rates.size
+        else 0.0,
+        "high_upload_rate_threshold_mb_s": high_rate_threshold_mb_s,
+        "mean_upload_a2g_snr_db": (
+            float(np.mean(upload_a2g_snr))
+            if upload_a2g_snr.size
+            else 0.0
+        ),
+        "mean_upload_g2a_outage_probability": (
+            float(np.mean(upload_g2a_probability))
+            if upload_g2a_probability.size
+            else 0.0
+        ),
         "total_return": total_reward,
         "reward_terms": reward_terms,
         "reward_accounting_error": float(abs(sum(reward_terms.values()) - total_reward)),

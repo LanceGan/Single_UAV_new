@@ -34,13 +34,15 @@ from simulation_protocol import PROTOCOL
 GATE_EPISODES = 100
 GATE_EVAL_INTERVAL = 5
 GATE_ROOT = (
-    ROOT / "journal_results" / "e5-official-v5-dense" / "repair-gates-v1"
+    ROOT / "journal_results" / "e5-official-v5-dense" / "full-mission-gates-v1"
 )
 ORDERS_PATH = ROOT / "journal_results" / "e5-official-v5-dense" / "orders.json"
 GATE_PIPELINES = (
+    "drm_ho",
     "communication_tsp_ca_td3",
     "distance_tsp_ca_td3",
     "eega_td3",
+    "capud_g2a_tsp_ppo",
     "sa_d3qn",
 )
 
@@ -96,44 +98,51 @@ def build_jobs(
     python: str = sys.executable,
     device: str = "cpu",
     pipelines=GATE_PIPELINES,
+    levels=("low",),
+    gate_root: Path | None = None,
     orders=None,
 ) -> list[GateJob]:
+    gate_root = Path(GATE_ROOT if gate_root is None else gate_root)
     orders = _load_orders() if orders is None else orders
     jobs = []
     for pipeline_id in pipelines:
         pipeline = _pipeline(pipeline_id)
         profile = pipeline_profile(pipeline)
-        order = [int(node) for node in orders[pipeline_id]["low"]["order"]]
-        output = run_dir(GATE_ROOT, pipeline, "low")
-        command = build_command(
-            pipeline=pipeline,
-            level="low",
-            order=order,
-            output=output,
-            base=GATE_ROOT / pipeline.pipeline_id,
-            python=python,
-            device=device,
-        )
-        command = _replace_option(
-            command,
-            "--episodes",
-            str(GATE_EPISODES),
-        )
-        command = _replace_option(
-            command,
-            "--eval_interval",
-            str(GATE_EVAL_INTERVAL),
-        )
-        jobs.append(
-            GateJob(
-                job_id=f"{pipeline_id}/low",
-                pipeline_id=pipeline_id,
-                level="low",
+        for level in levels:
+            order = [
+                int(node)
+                for node in orders[pipeline_id][level]["order"]
+            ]
+            output = run_dir(gate_root, pipeline, level)
+            command = build_command(
+                pipeline=pipeline,
+                level=level,
+                order=order,
                 output=output,
-                command=tuple(command),
-                launch_profile=profile.name,
+                base=gate_root / pipeline.pipeline_id,
+                python=python,
+                device=device,
             )
-        )
+            command = _replace_option(
+                command,
+                "--episodes",
+                str(GATE_EPISODES),
+            )
+            command = _replace_option(
+                command,
+                "--eval_interval",
+                str(GATE_EVAL_INTERVAL),
+            )
+            jobs.append(
+                GateJob(
+                    job_id=f"{pipeline_id}/{level}",
+                    pipeline_id=pipeline_id,
+                    level=level,
+                    output=output,
+                    command=tuple(command),
+                    launch_profile=profile.name,
+                )
+            )
     return jobs
 
 
@@ -157,9 +166,9 @@ def classify_gate(history: list[dict]) -> dict:
     ]
     max_visited = max(visited)
     latest_visited = visited[-1]
-    if max_visited >= 4 and latest_visited >= 2:
+    if max_visited >= 8 and latest_visited >= 8:
         gate_status = "pass"
-    elif max_visited >= 4:
+    elif max_visited >= 8:
         gate_status = "regressed"
     else:
         gate_status = "fail"
@@ -224,6 +233,24 @@ def inspect_result(job: GateJob, returncode: int, elapsed_s: float) -> dict:
                 "max_continuous_outage_s",
                 best.get("outage_time_s"),
             ),
+            "eval_best_mean_g2a_outage_probability": best.get(
+                "mean_g2a_outage_probability"
+            ),
+            "eval_best_high_outage_time_fraction": best.get(
+                "high_outage_time_fraction"
+            ),
+            "eval_best_outage_region_distance_m": best.get(
+                "outage_region_distance_m"
+            ),
+            "eval_best_mean_upload_rate_mb_s": best.get(
+                "mean_upload_rate_mb_s"
+            ),
+            "eval_best_high_rate_upload_time_fraction": best.get(
+                "high_rate_upload_time_fraction"
+            ),
+            "eval_best_mean_upload_a2g_snr_db": best.get(
+                "mean_upload_a2g_snr_db"
+            ),
             "eval_best_termination_reason": best.get("termination_reason"),
             "eval_best_checkpoint_present": _checkpoint_present(
                 config,
@@ -281,18 +308,24 @@ def execute(job: GateJob) -> dict:
     )
 
 
-def _write_summary(results: list[dict]) -> None:
-    GATE_ROOT.mkdir(parents=True, exist_ok=True)
+def _write_summary(
+    results: list[dict],
+    gate_root: Path,
+    levels: tuple[str, ...] = ("low",),
+) -> None:
+    gate_root.mkdir(parents=True, exist_ok=True)
     payload = {
         "schema": "e5-navigation-gate-v1",
         "protocol_version": PROTOCOL.version,
         "launch_profile_version": PROFILE_VERSION,
         "episodes": GATE_EPISODES,
         "evaluation_interval": GATE_EVAL_INTERVAL,
+        "levels": list(levels),
+        "gate_root": str(gate_root.resolve()),
         "order_source_fingerprint": order_source_fingerprint(),
         "results": results,
     }
-    (GATE_ROOT / "gate_summary.json").write_text(
+    (gate_root / "gate_summary.json").write_text(
         json.dumps(payload, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
@@ -311,11 +344,17 @@ def _write_summary(results: list[dict]) -> None:
         "eval_best_uploaded_mb",
         "eval_best_task_time_s",
         "eval_best_max_contiguous_outage_s",
+        "eval_best_mean_g2a_outage_probability",
+        "eval_best_high_outage_time_fraction",
+        "eval_best_outage_region_distance_m",
+        "eval_best_mean_upload_rate_mb_s",
+        "eval_best_high_rate_upload_time_fraction",
+        "eval_best_mean_upload_a2g_snr_db",
         "eval_best_termination_reason",
         "eval_best_checkpoint_present",
         "output",
     )
-    with (GATE_ROOT / "gate_summary.csv").open(
+    with (gate_root / "gate_summary.csv").open(
         "w",
         encoding="utf-8",
         newline="",
@@ -334,6 +373,17 @@ def main() -> None:
         choices=GATE_PIPELINES,
         help="run only selected gate pipelines; repeat to select several",
     )
+    parser.add_argument(
+        "--level",
+        action="append",
+        choices=("low", "medium", "high"),
+        help="run only selected load levels; repeat to select several",
+    )
+    parser.add_argument(
+        "--gate-root",
+        type=Path,
+        default=GATE_ROOT,
+    )
     parser.add_argument("--parallel", type=int, default=4)
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--device", choices=("cpu", "cuda", "mps"), default="cpu")
@@ -343,10 +393,14 @@ def main() -> None:
     if args.parallel <= 0:
         raise ValueError("parallel must be positive")
     selected = tuple(args.pipeline or GATE_PIPELINES)
+    selected_levels = tuple(args.level or ("low",))
+    gate_root = args.gate_root.resolve()
     jobs = build_jobs(
         python=args.python,
         device=args.device,
         pipelines=selected,
+        levels=selected_levels,
+        gate_root=gate_root,
     )
     manifest = {
         "schema": "e5-navigation-gate-manifest-v1",
@@ -356,6 +410,8 @@ def main() -> None:
         "evaluation_interval": GATE_EVAL_INTERVAL,
         "order_source_fingerprint": order_source_fingerprint(),
         "device": args.device,
+        "levels": list(selected_levels),
+        "gate_root": str(gate_root),
         "jobs": [
             {
                 **asdict(job),
@@ -368,8 +424,8 @@ def main() -> None:
             for job in jobs
         ],
     }
-    GATE_ROOT.mkdir(parents=True, exist_ok=True)
-    (GATE_ROOT / "gate_manifest.json").write_text(
+    gate_root.mkdir(parents=True, exist_ok=True)
+    (gate_root / "gate_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
@@ -395,7 +451,7 @@ def main() -> None:
         for future in concurrent.futures.as_completed(futures):
             result = future.result()
             results.append(result)
-            _write_summary(results)
+            _write_summary(results, gate_root, selected_levels)
             print(
                 json.dumps(
                     {
@@ -407,14 +463,10 @@ def main() -> None:
                 ),
                 flush=True,
             )
-    _write_summary(results)
+    _write_summary(results, gate_root, selected_levels)
     raise SystemExit(
         0
-        if all(
-            result.get("returncode") == 0
-            and result.get("gate_status") == "pass"
-            for result in results
-        )
+        if all(result.get("returncode") == 0 for result in results)
         else 1
     )
 

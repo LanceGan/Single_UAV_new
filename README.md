@@ -156,6 +156,12 @@ Upload rates are converted to MB/s using `B*log2(1+SINR)/8`. Summary files are
 under `journal_results/e5-official-v5-dense/`. The paths containing `b20` are
 retained as historical 20 MHz provenance only.
 
+The revised six-DRL training and reward contract is documented in
+`DRL_TRAINING_PROTOCOL_V6.md`. The completed six-method by three-load
+100-episode gate and formal-training readiness audit are summarized in
+`journal_results/e5-official-v5-dense/short-run-gate-summary.json` and
+`short-run-gate-summary.csv`.
+
 ## 🚀 Getting Started
 
 论文图的完整生成映射和命令见上文“论文图与绘图代码对应关系”。实验训练入口、评价入口和 V5 矩阵说明见仓库中的 `V5_EXPERIMENT_ASSIGNMENT.md`、`V5_IMPLEMENTATION_STATUS.md` 和 `V5_FINAL_MATRIX.md`。

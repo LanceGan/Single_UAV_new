@@ -16,7 +16,7 @@ def _orders():
     }
 
 
-def test_gate_builds_four_low_load_100_episode_jobs():
+def test_gate_builds_six_low_load_100_episode_jobs():
     jobs = gate.build_jobs(python="python3", orders=_orders())
 
     assert [job.pipeline_id for job in jobs] == list(gate.GATE_PIPELINES)
@@ -28,7 +28,7 @@ def test_gate_builds_four_low_load_100_episode_jobs():
         assert command[command.index("--total_steps") + 1] == str(
             PROTOCOL.horizon_steps
         )
-        assert "repair-gates-v1" in job.output.parts
+        assert "full-mission-gates-v1" in job.output.parts
         assert "e5-official-v5-dense" in job.output.parts
 
 
@@ -50,13 +50,13 @@ def test_gate_commands_preserve_blind_profiles():
 def test_gate_classification_ignores_pretraining_episode_zero():
     history = [
         {"episode": 0, "visited_inspection_points": 8},
-        {"episode": 5, "visited_inspection_points": 4},
-        {"episode": 10, "visited_inspection_points": 2},
+        {"episode": 5, "visited_inspection_points": 8},
+        {"episode": 10, "visited_inspection_points": 8},
     ]
     assert gate.classify_gate(history) == {
         "gate_status": "pass",
-        "max_visited": 4,
-        "latest_visited": 2,
+        "max_visited": 8,
+        "latest_visited": 8,
         "last_evaluated_episode": 10,
     }
 
@@ -70,7 +70,7 @@ def test_gate_classification_flags_failure_and_regression():
     )["gate_status"] == "fail"
     assert gate.classify_gate(
         [
-            {"episode": 5, "visited_inspection_points": 4},
+            {"episode": 5, "visited_inspection_points": 8},
             {"episode": 10, "visited_inspection_points": 1},
         ]
     )["gate_status"] == "regressed"

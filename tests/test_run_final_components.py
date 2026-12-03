@@ -67,8 +67,8 @@ def test_e1_capud_is_a_clean_final_baseline(monkeypatch, tmp_path):
         "target_bearing_residual"
     )
     assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
-    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "4000"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "1"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert job.actual_run_dir.name == "ppo"
 
 
@@ -104,9 +104,9 @@ def test_e1_d3qn_drops_old_mapguide_pretraining(monkeypatch, tmp_path):
     assert command[command.index("--teacher") + 1] == "none"
     assert command[command.index("--pretrain_demo_episodes") + 1] == "0"
     assert command[command.index("--pretrain_updates") + 1] == "0"
-    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "8000"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "20"
-    assert command[command.index("--learning_rate") + 1] == "2e-05"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
+    assert command[command.index("--learning_rate") + 1] == "0.0001"
     assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
     assert "--rollback_on_regression" in command
     assert command[command.index("--epsilon_start") + 1] == "1"
@@ -203,6 +203,11 @@ def _valid_config(job):
         "actor_update_frequency": profile.actor_update_frequency,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
+        "progress_weight": profile.progress_weight,
+        "outage_risk_weight": profile.outage_risk_weight,
+        "upload_delay_weight": profile.upload_delay_weight,
+        "upload_rate_weight": profile.upload_rate_weight,
+        "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
         "target_bearing_pretraining": {
             "updates": profile.target_bearing_pretrain_updates,
             "samples": profile.target_bearing_pretrain_samples,

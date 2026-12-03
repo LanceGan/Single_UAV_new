@@ -35,6 +35,10 @@ from navigation_pretraining import (
     make_discrete_navigation_dataset,
     make_target_bearing_dataset,
 )
+from training_reward import (
+    apply_training_reward_shaping,
+    reward_config_from_args,
+)
 from sequence_runner import solve_ga_order
 from sequence_optimizers import (
     distance_astar_order,
@@ -91,6 +95,15 @@ def create_parser():
         default="endpoint",
     )
     parser.add_argument("--gamma", type=float, default=0.995)
+    parser.add_argument("--progress_weight", type=float, default=4.0)
+    parser.add_argument("--outage_risk_weight", type=float, default=20.0)
+    parser.add_argument("--upload_delay_weight", type=float, default=10.0)
+    parser.add_argument("--upload_rate_weight", type=float, default=5.0)
+    parser.add_argument(
+        "--upload_rate_reference_mb_s",
+        type=float,
+        default=10.0,
+    )
     parser.add_argument("--buffer", type=int, default=200_000)
     parser.add_argument("--net_width", type=int, default=256)
     parser.add_argument("--learning_rate", type=float, default=1e-4)
@@ -631,6 +644,7 @@ def run_training(
         guidance = "astar-demonstration-margin"
     else:
         guidance = "none"
+    training_reward_config = reward_config_from_args(args)
     config = {
         **vars(args),
         "algorithm": "d3qn",
@@ -639,10 +653,28 @@ def run_training(
         "state_schema": state_schema,
         "a2g_blind": a2g_blind,
         "reward_schema": (
-            "G2A-only task reward; no A2G uplink-map shaping"
+            "G2A-only task reward with dense G2A outage risk and upload waiting; "
+            "no A2G uplink-map shaping"
             if a2g_blind
-            else "dual-map World task reward"
+            else "dual-map task reward plus dense G2A risk and A2G upload-rate shaping"
         ),
+        "reward_parameters": {
+            "progress_weight": float(training_reward_config.progress_weight),
+            "outage_risk_weight": float(
+                training_reward_config.outage_risk_weight
+            ),
+            "upload_delay_weight": float(
+                training_reward_config.upload_delay_weight
+            ),
+            "upload_rate_weight": (
+                0.0
+                if a2g_blind
+                else float(training_reward_config.upload_rate_weight)
+            ),
+            "upload_rate_reference_mb_s": float(
+                training_reward_config.upload_rate_reference_mb_s
+            ),
+        },
         "total_steps": int(getattr(args, "total_steps", PROTOCOL.horizon_steps if final else 1000)),
         "qos_enforcement": str(getattr(args, "qos_enforcement", "hard")),
         "qos_constraint": "max_contiguous_outage",
@@ -705,6 +737,9 @@ def run_training(
         "arrival_mode": str(getattr(args, "arrival_mode", "endpoint")),
     }
     training_world = world_factory(**world_arguments)
+    training_world.PROGRESS_WEIGHT = float(
+        training_reward_config.progress_weight
+    )
     if int(training_world.state_dim) != state_dim:
         raise ValueError(
             f"D3QN baseline requires a {state_dim}D observation, "
@@ -1059,6 +1094,10 @@ def run_training(
             for offset in range(action_repeat):
                 next_state, reward, done, step, _ = training_world.step_inside(
                     codec.decode(action_index), state, step
+                )
+                reward += apply_training_reward_shaping(
+                    training_world,
+                    training_reward_config,
                 )
                 block_reward += (float(args.gamma) ** offset) * float(reward)
                 episode_reward += float(reward)

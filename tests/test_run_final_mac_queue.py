@@ -95,13 +95,13 @@ def test_learning_jobs_use_the_frozen_profile(monkeypatch):
     assert ca_args[ca_args.index("--heading_representation") + 1] == (
         "target_bearing_residual"
     )
-    assert ca_args[ca_args.index("--heading_residual_limit_deg") + 1] == "180"
+    assert ca_args[ca_args.index("--heading_residual_limit_deg") + 1] == "30"
     assert ca_args[ca_args.index("--target_bearing_pretrain_updates") + 1] == (
-        "8000"
+        "0"
     )
-    assert ca_args[ca_args.index("--target_bearing_anchor_weight") + 1] == "10"
+    assert ca_args[ca_args.index("--target_bearing_anchor_weight") + 1] == "0"
     assert ca_args[ca_args.index("--navigation_speed_floor_mps") + 1] == "5"
-    assert "--safe_navigation_pretraining" in ca_args
+    assert "--safe_navigation_pretraining" not in ca_args
     assert "--rollback_on_regression" in ca_args
     assert ca_args[ca_args.index("--acceptance_radius_m") + 1] == "10"
     assert ca_args[ca_args.index("--arrival_mode") + 1] == "endpoint"
@@ -110,9 +110,10 @@ def test_learning_jobs_use_the_frozen_profile(monkeypatch):
     eega_args = list(eega.command)
     assert eega.launch_profile == "eega_td3_repair"
     assert eega_args[eega_args.index("--algorithm") + 1] == "td3"
-    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "180"
-    assert eega_args[eega_args.index("--target_bearing_anchor_weight") + 1] == "10"
-    assert "--safe_navigation_pretraining" in eega_args
+    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "30"
+    assert eega_args[eega_args.index("--target_bearing_pretrain_updates") + 1] == "0"
+    assert eega_args[eega_args.index("--target_bearing_anchor_weight") + 1] == "0"
+    assert "--safe_navigation_pretraining" not in eega_args
     assert "--rollback_on_regression" in eega_args
     assert eega_args[eega_args.index("--guide_prob") + 1] == "0"
     assert eega_args[eega_args.index("--bc_weight") + 1] == "0"
@@ -178,6 +179,11 @@ def _write_completed_run(job, root):
         "rollback_on_regression": profile.rollback_on_regression,
         "learning_rate": profile.learning_rate,
         "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
+        "progress_weight": profile.progress_weight,
+        "outage_risk_weight": profile.outage_risk_weight,
+        "upload_delay_weight": profile.upload_delay_weight,
+        "upload_rate_weight": profile.upload_rate_weight,
+        "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
         "target_bearing_pretraining": {
             "updates": profile.target_bearing_pretrain_updates,
             "samples": profile.target_bearing_pretrain_samples,
