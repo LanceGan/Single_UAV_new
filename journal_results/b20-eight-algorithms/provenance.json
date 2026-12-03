@@ -1,0 +1,38 @@
+{
+  "schema": "b20-eight-algorithm-provenance-v1",
+  "protocol_version": "paper-final-v1",
+  "bandwidth_mhz": 20.0,
+  "coordinate_conversion": "positions_m = positions_world * 100",
+  "evaluation_policy": "deterministic actor only; no MapGuide or noise",
+  "sources": {
+    "win1": {
+      "bundle": "e5-official-v2/win1 + win1_e5_official actors",
+      "methods": [
+        "DRM-HO",
+        "CAPUD-inspired PPO"
+      ]
+    },
+    "win2": {
+      "bundle": "e5-official-v2-repair/win2",
+      "methods": [
+        "Distance-TSP + CA-TD3",
+        "SA-D3QN",
+        "MCO-A* + EEAP-PSO"
+      ]
+    },
+    "mac": {
+      "bundle": "e5-official-v3-repair-formal/mac",
+      "methods": [
+        "Communication-TSP + CA-TD3",
+        "EEGA + TD3",
+        "Wu A* + PSO"
+      ]
+    }
+  },
+  "notes": [
+    "Mac and Win2 B20 artifacts were generated from the code line at or after commit 4818b72825918a583484dbd912f5546f8c3589ea.",
+    "Win2 INDEX.json declares commit 31c2790c95494621eed0a5dd7c670121a9278d21. Its JSON hashes were created with CRLF bytes; Git LF normalization explains the JSON manifest mismatch. Actor and trajectory binary hashes match.",
+    "Win1 artifacts branch from c3a40d3 and were generated before the later navigation-floor/goal-radius additions. Their historical evaluation defaults were used for replay; CPU replay differs from the saved Windows metrics by at most 0.2 s in task time.",
+    "Mac Wu A* results predate the later B10 switch and were not reinterpreted with current B10 code or maps."
+  ]
+}

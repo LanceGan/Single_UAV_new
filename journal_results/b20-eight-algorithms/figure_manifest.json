@@ -1,0 +1,216 @@
+{
+  "schema": "b20-eight-algorithm-trajectory-figures-v1",
+  "protocol_version": "paper-final-v1",
+  "bandwidth_mhz": 20.0,
+  "map_background": false,
+  "figures": [
+    {
+      "method": "DRM-HO",
+      "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_drm-ho.pdf",
+      "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_drm-ho.svg",
+      "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_drm-ho.png",
+      "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_drm-ho.tiff",
+      "trajectory_sources": {
+        "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/drm-ho_low.npz",
+        "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/drm-ho_medium.npz",
+        "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/drm-ho_high.npz"
+      },
+      "feasibility": {
+        "low": {
+          "mission_complete": true,
+          "qos_feasible": false
+        },
+        "medium": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "high": {
+          "mission_complete": true,
+          "qos_feasible": true
+        }
+      }
+    },
+    {
+      "method": "Communication-TSP + CA-TD3",
+      "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_communication-tsp-plusca-td3.pdf",
+      "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_communication-tsp-plusca-td3.svg",
+      "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_communication-tsp-plusca-td3.png",
+      "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_communication-tsp-plusca-td3.tiff",
+      "trajectory_sources": {
+        "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/communication-tsp-ca-td3_low.npz",
+        "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/communication-tsp-ca-td3_medium.npz",
+        "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/communication-tsp-ca-td3_high.npz"
+      },
+      "feasibility": {
+        "low": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "medium": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "high": {
+          "mission_complete": true,
+          "qos_feasible": true
+        }
+      }
+    },
+    {
+      "method": "Distance-TSP + CA-TD3",
+      "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_distance-tsp-plusca-td3.pdf",
+      "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_distance-tsp-plusca-td3.svg",
+      "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_distance-tsp-plusca-td3.png",
+      "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_distance-tsp-plusca-td3.tiff",
+      "trajectory_sources": {
+        "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/distance-tsp-ca-td3_low.npz",
+        "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/distance-tsp-ca-td3_medium.npz",
+        "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/distance-tsp-ca-td3_high.npz"
+      },
+      "feasibility": {
+        "low": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "medium": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "high": {
+          "mission_complete": true,
+          "qos_feasible": true
+        }
+      }
+    },
+    {
+      "method": "MCO-A* + EEAP-PSO",
+      "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_mco-a-astar-pluseeap-pso.pdf",
+      "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_mco-a-astar-pluseeap-pso.svg",
+      "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_mco-a-astar-pluseeap-pso.png",
+      "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_mco-a-astar-pluseeap-pso.tiff",
+      "trajectory_sources": {
+        "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/mco-astar-eeap-pso_low.npz",
+        "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/mco-astar-eeap-pso_medium.npz",
+        "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/mco-astar-eeap-pso_high.npz"
+      },
+      "feasibility": {
+        "low": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "medium": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "high": {
+          "mission_complete": true,
+          "qos_feasible": true
+        }
+      }
+    },
+    {
+      "method": "EEGA + TD3",
+      "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_eega-plustd3.pdf",
+      "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_eega-plustd3.svg",
+      "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_eega-plustd3.png",
+      "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_eega-plustd3.tiff",
+      "trajectory_sources": {
+        "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/eega-td3_low.npz",
+        "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/eega-td3_medium.npz",
+        "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/eega-td3_high.npz"
+      },
+      "feasibility": {
+        "low": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "medium": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "high": {
+          "mission_complete": true,
+          "qos_feasible": true
+        }
+      }
+    },
+    {
+      "method": "CAPUD-inspired PPO",
+      "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_capud-inspiredppo.pdf",
+      "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_capud-inspiredppo.svg",
+      "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_capud-inspiredppo.png",
+      "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_capud-inspiredppo.tiff",
+      "trajectory_sources": {
+        "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/capud-inspiredppo_low.npz",
+        "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/capud-inspiredppo_medium.npz",
+        "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/capud-inspiredppo_high.npz"
+      },
+      "feasibility": {
+        "low": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "medium": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "high": {
+          "mission_complete": true,
+          "qos_feasible": true
+        }
+      }
+    },
+    {
+      "method": "SA-D3QN",
+      "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_sa-d3qn.pdf",
+      "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_sa-d3qn.svg",
+      "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_sa-d3qn.png",
+      "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_sa-d3qn.tiff",
+      "trajectory_sources": {
+        "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/sa-d3qn_low.npz",
+        "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/sa-d3qn_medium.npz",
+        "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/sa-d3qn_high.npz"
+      },
+      "feasibility": {
+        "low": {
+          "mission_complete": true,
+          "qos_feasible": false
+        },
+        "medium": {
+          "mission_complete": true,
+          "qos_feasible": false
+        },
+        "high": {
+          "mission_complete": true,
+          "qos_feasible": false
+        }
+      }
+    },
+    {
+      "method": "Wu A* + PSO",
+      "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_wua-astar-pluspso.pdf",
+      "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_wua-astar-pluspso.svg",
+      "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_wua-astar-pluspso.png",
+      "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/figures/b20_trajectory_wua-astar-pluspso.tiff",
+      "trajectory_sources": {
+        "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/wuaastar-pso_low.npz",
+        "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/wuaastar-pso_medium.npz",
+        "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/b20-eight-algorithms/trajectories/wuaastar-pso_high.npz"
+      },
+      "feasibility": {
+        "low": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "medium": {
+          "mission_complete": true,
+          "qos_feasible": true
+        },
+        "high": {
+          "mission_complete": true,
+          "qos_feasible": true
+        }
+      }
+    }
+  ]
+}

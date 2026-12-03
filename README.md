@@ -55,6 +55,24 @@ pdflatex system_model.tex
 - Fig. 1 当前的 `system_model.pdf` 由 Microsoft PowerPoint 2021 导出，不是由 `system_model.tex` 生成；旧 TikZ 文件只能用于早期版式复现。
 - Fig. 2 当前论文资产与维护版生成器之间存在版式差异。若要用代码重新生成 Fig. 2，应先比较 `drm_ho_framework.*` 与 `DRM-HO.png`，确认新版内容后再替换论文资产。
 
+## B20 八种端到端算法结果
+
+B20 的统一结果、完整指标和八张独立轨迹图保存在
+`journal_results/b20-eight-algorithms/`，不会与 B10 结果混用。
+
+- 指标总表：`journal_results/b20-eight-algorithms/metrics.md`
+- 完整 CSV：`journal_results/b20-eight-algorithms/metrics.csv`
+- 完整 JSON：`journal_results/b20-eight-algorithms/metrics.json`
+- 八张轨迹图：`journal_results/b20-eight-algorithms/figures/`
+- 图与算法映射：`journal_results/b20-eight-algorithms/figure_manifest.json`
+- QA 记录：`journal_results/b20-eight-algorithms/qa/`
+- 复现导出：`export_b20_eight_algorithms.py`
+- 轨迹绘图：`plot_b20_eight_algorithm_trajectories.py`
+
+每张轨迹图单独输出 PDF、SVG、PNG 和 TIFF，并同时显示 Low、Medium、
+High 三档、起点、终点和 8 个巡检点。图例位于图内左上方，使用浅色半透明
+边框；QoS 违约的曲线在图例中标记 `unfeasible`。轨迹图不叠加电磁地图。
+
 ## 🎯 Key Features
 
 - **Dual Radio Map Integration**: Leverages both Ground-to-Air (G2A) and Air-to-Ground (A2G) radio maps for comprehensive communication awareness
