@@ -59,7 +59,7 @@ Windows 交接文件名：
 | Communication-TSP | Communication-oriented TSP | CA-TD3 |
 | MCO-A* | MCO/EEAP-PSO 自身顺序 | MCO-A* + EEAP-PSO |
 | EEGA | EEGA | TD3 |
-| CAPUD | PRIGA | CAPUD-inspired PPO |
+| CAPUD | Distance-TSP | CAPUD-inspired PPO |
 | SA-D3QN | distance-only SA | D3QN |
 | Wu et al. | Wu A*+PSO 自身顺序 | Wu A* + PSO |
 
@@ -140,7 +140,7 @@ journal_results/e5-official-v5-dense/matrix_manifest.json
 python run_final_e5.py \
   --output_root journal_results/e5-official-v5-dense/win1 \
   --pipeline drm_ho \
-  --pipeline capud_priga_ppo \
+  --pipeline capud_distance_tsp_ppo \
   --levels low medium high \
   --parallel 3 \
   --device cuda

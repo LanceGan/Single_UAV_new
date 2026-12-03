@@ -31,6 +31,7 @@ from capud_ppo import (
     communication_auxiliary_reward,
     compute_gae,
 )
+from final_sequences import distance_tsp_final
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
     _build_world,
@@ -45,14 +46,9 @@ from training_config import build_output_paths
 
 
 ROOT = Path(__file__).resolve().parent
-FINAL_PRIGA_ORDERS = {
-    "low": (1, 8, 6, 5, 2, 7, 3, 4),
-    "medium": (2, 7, 3, 4, 5, 6, 1, 8),
-    "high": (2, 7, 3, 4, 5, 6, 1, 8),
-}
-FINAL_PRIGA_ORDER = FINAL_PRIGA_ORDERS["low"]
+FINAL_DISTANCE_TSP_ORDER = tuple(distance_tsp_final("low")[0])
 METHOD = "capud_ppo"
-METHOD_DISPLAY_NAME = "CAPUD-inspired PPO (P3 adapted)"
+METHOD_DISPLAY_NAME = "Distance-TSP + CAPUD-inspired PPO (P3 adapted)"
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -85,7 +81,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--order",
         default=None,
-        help="Optional frozen PRIGA permutation; the level-specific order is the default.",
+        help="Optional frozen Distance-TSP permutation; the default is the exact distance order.",
     )
     parser.add_argument(
         "--output_root",
@@ -168,7 +164,7 @@ def create_parser() -> argparse.ArgumentParser:
 
 
 def build_order(args) -> tuple[list[int], dict[str, object]]:
-    expected = FINAL_PRIGA_ORDERS[args.data_level]
+    expected = FINAL_DISTANCE_TSP_ORDER
     if args.order is None or not str(args.order).strip():
         values = list(expected)
     else:
@@ -181,17 +177,18 @@ def build_order(args) -> tuple[list[int], dict[str, object]]:
         raise ValueError("final CAPUD order must be an 8-point permutation")
     if tuple(values) != expected:
         raise ValueError(
-            f"final CAPUD runner requires the frozen {args.data_level} PRIGA "
+            f"final CAPUD runner requires the frozen {args.data_level} "
+            "Distance-TSP "
             f"order {list(expected)}, got {values}"
         )
     return values, {
-        "method": "PRIGA",
+        "method": "exact Distance-TSP",
         "source": "frozen final sequence",
-        "seed": PROTOCOL.training_seed,
         "level": args.data_level,
-        "uses_g2a": True,
-        "uses_a2g": True,
-        "uses_payloads": True,
+        "uses_g2a": False,
+        "uses_a2g": False,
+        "uses_payloads": False,
+        "exact": True,
     }
 
 

@@ -373,7 +373,7 @@ def build_jobs(
                         python, base, level, tuple(priga[level]["order"]), device
                     ),
                     _e1_capud_job(
-                        python, base, level, tuple(priga[level]["order"]), device
+                        python, base, level, tuple(distance[level]["order"]), device
                     ),
                 ]
             )

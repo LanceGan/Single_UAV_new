@@ -78,7 +78,7 @@ git config core.autocrlf input
 python run_final_e5.py \
   --output_root journal_results/e5-official-v5-dense/win1 \
   --pipeline drm_ho \
-  --pipeline capud_priga_ppo \
+  --pipeline capud_distance_tsp_ppo \
   --levels low medium high \
   --parallel 3 \
   --device cuda

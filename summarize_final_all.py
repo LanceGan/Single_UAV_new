@@ -28,7 +28,7 @@ E5_PIPELINE_IDS = {
     "communication_tsp_ca_td3",
     "mco_astar_eeap_pso",
     "eega_td3",
-    "capud_priga_ppo",
+    "capud_distance_tsp_ppo",
     "sa_d3qn",
     "wu_astar_pso",
 }

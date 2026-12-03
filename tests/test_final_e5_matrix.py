@@ -19,13 +19,20 @@ def test_final_e5_has_final_eight_pipelines():
         "communication_tsp_ca_td3",
         "mco_astar_eeap_pso",
         "eega_td3",
-        "capud_priga_ppo",
+        "capud_distance_tsp_ppo",
         "sa_d3qn",
         "wu_astar_pso",
     }
     assert not any("transformer" in value.lower() for value in ids)
     assert "weighted_tsp_td3" not in ids
     assert "drl_sa" not in ids
+    capud = next(
+        pipeline
+        for pipeline in matrix.PIPELINES
+        if pipeline.pipeline_id == "capud_distance_tsp_ppo"
+    )
+    assert capud.order_method == "distance_tsp"
+    assert capud.a2g_blind is True
 
 
 def test_default_e5_selection_contains_all_eight_self_contained_pipelines():
@@ -42,7 +49,7 @@ def test_all_learning_e5_run_dirs_are_local_to_the_e5_output_root(tmp_path):
     for pipeline_id in (
         "drm_ho",
         "distance_tsp_ca_td3",
-        "capud_priga_ppo",
+        "capud_distance_tsp_ppo",
         "eega_td3",
         "sa_d3qn",
     ):
@@ -58,11 +65,11 @@ def test_all_learning_e5_run_dirs_are_local_to_the_e5_output_root(tmp_path):
 def test_capud_e5_run_dir_uses_ppo_output_contract(tmp_path):
     pipeline = next(
         item for item in matrix.PIPELINES
-        if item.pipeline_id == "capud_priga_ppo"
+        if item.pipeline_id == "capud_distance_tsp_ppo"
     )
     assert matrix.run_dir(tmp_path, pipeline, "low") == (
         tmp_path
-        / "capud_priga_ppo"
+        / "capud_distance_tsp_ppo"
         / "baseline"
         / "low"
         / "ppo"
@@ -311,7 +318,7 @@ def test_eega_td3_is_g2a_only_and_uses_target_bearing_pretraining(tmp_path):
 
 
 def test_capud_ppo_uses_seven_dimensional_navigation_pretraining(tmp_path):
-    _, command = _learning_command("capud_priga_ppo", tmp_path)
+    _, command = _learning_command("capud_distance_tsp_ppo", tmp_path)
     assert command[1].endswith("Train_CAPUD.py")
     assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "4000"
@@ -445,7 +452,7 @@ def test_e5_complete_rejects_wrong_step_distance(tmp_path):
 def test_capud_e5_completion_requires_capud_provenance(tmp_path):
     pipeline = next(
         item for item in matrix.PIPELINES
-        if item.pipeline_id == "capud_priga_ppo"
+        if item.pipeline_id == "capud_distance_tsp_ppo"
     )
     order = [1, 2, 3, 4, 5, 6, 7, 8]
     run = tmp_path / "capud"
@@ -504,7 +511,7 @@ def test_e5_completion_rejects_old_d3qn_mapguide_pretraining(tmp_path):
 
 def test_e5_completion_rejects_capud_with_absolute_heading(tmp_path):
     pipeline = next(
-        item for item in matrix.PIPELINES if item.pipeline_id == "capud_priga_ppo"
+        item for item in matrix.PIPELINES if item.pipeline_id == "capud_distance_tsp_ppo"
     )
     order = [1, 2, 3, 4, 5, 6, 7, 8]
     run = tmp_path / "old-capud"
