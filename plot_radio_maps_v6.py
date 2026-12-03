@@ -12,7 +12,6 @@ import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.patches import Rectangle
 
 from journal.radio_map_v6 import Config
 
@@ -38,12 +37,12 @@ def _style() -> None:
             ],
             "svg.fonttype": "none",
             "pdf.fonttype": 42,
-            "font.size": 7.0,
-            "axes.labelsize": 7.0,
-            "axes.titlesize": 8.0,
-            "xtick.labelsize": 6.5,
-            "ytick.labelsize": 6.5,
-            "axes.linewidth": 0.7,
+            "font.size": 8.0,
+            "axes.labelsize": 8.0,
+            "axes.titlesize": 9.0,
+            "xtick.labelsize": 7.5,
+            "ytick.labelsize": 7.5,
+            "axes.linewidth": 1.2,
         }
     )
 
@@ -63,7 +62,6 @@ def _plot_map(
         x = np.asarray(payload["x_m"], dtype=float)
         y = np.asarray(payload["y_m"], dtype=float)
         values = np.asarray(payload[value_key], dtype=float)
-        boxes = np.asarray(payload["building_boxes_m"], dtype=float)
         bs = np.asarray(payload["bs_xyz_m"], dtype=float)
         metadata = json.loads(str(payload["metadata_json"]))
     config = Config(**metadata["config"])
@@ -74,28 +72,17 @@ def _plot_map(
         figsize=(3.5, 3.25),
         constrained_layout=True,
     )
-    mesh = axis.pcolormesh(
+    mesh = axis.contourf(
         x,
         y,
-        np.ma.masked_invalid(values),
-        shading="nearest",
+        values,
+        levels=28,
         cmap="viridis",
         vmin=vmin,
         vmax=vmax,
-        rasterized=True,
+        antialiased=False,
     )
-    for x0, y0, x1, y1, _height in boxes:
-        axis.add_patch(
-            Rectangle(
-                (x0, y0),
-                x1 - x0,
-                y1 - y0,
-                fill=False,
-                edgecolor="white",
-                linewidth=0.25,
-                alpha=0.55,
-            )
-        )
+    mesh.set_edgecolor("none")
     axis.scatter(
         bs[:, 0],
         bs[:, 1],
@@ -109,12 +96,20 @@ def _plot_map(
     )
     axis.set_xlim(0, config.area_m)
     axis.set_ylim(0, config.area_m)
-    axis.set_xticks([0, 500, 1000, 1500, 2000])
-    axis.set_yticks([0, 500, 1000, 1500, 2000])
+    axis.set_xticks([0, 1000, 2000])
+    axis.set_yticks([0, 1000, 2000])
     axis.set_xlabel("X (m)")
     axis.set_ylabel("Y (m)")
     axis.set_aspect("equal")
-    axis.set_title(title, loc="left", pad=3)
+    axis.set_title(title, loc="left", pad=4, fontweight="bold")
+    for spine in axis.spines.values():
+        spine.set_linewidth(1.2)
+    axis.tick_params(
+        axis="both",
+        direction="out",
+        width=1.2,
+        length=5.0,
+    )
     colorbar = figure.colorbar(
         mesh,
         ax=axis,

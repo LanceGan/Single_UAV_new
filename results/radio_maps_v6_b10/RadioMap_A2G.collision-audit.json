@@ -5,9 +5,9 @@
   "page_count": 1,
   "visible_text_box_count": 19,
   "text_trace_count": 19,
-  "stroke_path_count": 225,
-  "filled_region_count": 23,
-  "image_region_count": 2,
+  "stroke_path_count": 25,
+  "filled_region_count": 83,
+  "image_region_count": 0,
   "summary": {
     "fail": 0,
     "warn": 0,

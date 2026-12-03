@@ -47,6 +47,10 @@ figure displays coverage probability so that bright regions correspond to
 reliable coverage; all planning, QoS, and outage calculations continue to use
 the stored outage probability.
 
+The standalone map rendering follows the established V5 map style: 28-level
+contour fills, major ticks at `0/1000/2000 m`, a heavy square frame, and no
+building-outline clutter. GBS locations remain marked for orientation.
+
 ## Validate and query
 
 ```bash
