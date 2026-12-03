@@ -153,7 +153,7 @@ The proposed DRL-IGA demonstrates significant improvements:
 The current refined protocol uses `delta_t = 0.1 s` for both integration and
 actor decisions, the same physical mission horizon, and 10 MHz bandwidth.
 Upload rates are converted to MB/s using `B*log2(1+SINR)/8`. Summary files are
-under `journal_results/e5-official-v4-b10/`. The paths containing `b20` are
+under `journal_results/e5-official-v5-dense/`. The paths containing `b20` are
 retained as historical 20 MHz provenance only.
 
 ## 🚀 Getting Started

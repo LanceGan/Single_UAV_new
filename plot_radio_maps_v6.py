@@ -22,7 +22,7 @@ except ImportError:  # pragma: no cover - supplied through the figure skill
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b10"
+DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b10_dense"
 
 
 def _style() -> None:

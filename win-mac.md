@@ -2,9 +2,9 @@
 
 分支：`feat/final-mac`
 
-协议：`paper-final-v2-b10`
+协议：`paper-final-v3-b10-dense`
 
-启动 profile：`e5-official-v3-b10`
+启动 profile：`e5-official-v4-dense`
 
 权威任务分配：`E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`
 
@@ -55,13 +55,13 @@ Mac 先冻结完整顺序：
 
 ```bash
 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v4-b10 \
+  --output_root journal_results/e5-official-v5-dense \
   --levels low medium high \
   --plan_only
 ```
 
 Windows 每台机器都必须使用与 Mac 完全相同的
-`journal_results/e5-official-v4-b10/orders.json`。各机器把它放到自己的
+`journal_results/e5-official-v5-dense/orders.json`。各机器把它放到自己的
 `run_final_e5.py --output_root` 根目录下。
 
 Windows checkout 必须保持 LF 行尾。建议仓库本地配置：
@@ -76,7 +76,7 @@ git config core.autocrlf input
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v4-b10/win1 \
+  --output_root journal_results/e5-official-v5-dense/win1 \
   --pipeline drm_ho \
   --pipeline capud_priga_ppo \
   --levels low medium high \
@@ -90,7 +90,7 @@ python run_final_e5.py \
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v4-b10/win2 \
+  --output_root journal_results/e5-official-v5-dense/win2 \
   --pipeline distance_tsp_ca_td3 \
   --pipeline sa_d3qn \
   --pipeline mco_astar_eeap_pso \
@@ -117,13 +117,13 @@ training/final checkpoints
 ```
 
 用 `build_final_sync_bundle.py` 生成 actor bundle 和 SHA-256 manifest。Mac 按
-bundle 中的 `e5-official-v3-b10` profile、地图哈希、顺序、episode 数和 checkpoint
+bundle 中的 `e5-official-v4-dense` profile、地图哈希、顺序、episode 数和 checkpoint
 哈希核验后，再做统一 CPU 复评。
 
 输出根统一为：
 
 ```text
-journal_results/e5-official-v4-b10/
+journal_results/e5-official-v5-dense/
 ```
 
 `repair-gates-v2*` 属于失败的旧门禁，`repair-gates-v3` 未包含 D3QN

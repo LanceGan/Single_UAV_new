@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 DATA_DIR = (
     ROOT
     / "journal_results"
-    / "e5-official-v4-b10"
+    / "e5-official-v5-dense"
     / "mac"
     / "analysis"
     / "eval_best_trajectories"

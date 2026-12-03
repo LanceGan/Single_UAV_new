@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v3-b10"
+PROFILE_VERSION = "e5-official-v4-dense"
 
 
 @dataclass(frozen=True)

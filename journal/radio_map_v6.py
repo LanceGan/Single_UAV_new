@@ -21,7 +21,7 @@ BORESIGHT = np.array([-120.,0.,120.])
 DEFAULT_CONFIG_PATH = (
     Path(__file__).resolve().parents[1]
     / 'configs'
-    / 'radio_map_v6_b10.json'
+    / 'radio_map_v6_b10_dense.json'
 )
 
 @dataclass(frozen=True)

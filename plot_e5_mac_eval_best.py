@@ -39,7 +39,7 @@ except ImportError:  # pragma: no cover - rendered through the figure skill
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_RUN_ROOT = (
-    ROOT / "journal_results" / "e5-official-v4-b10" / "mac"
+    ROOT / "journal_results" / "e5-official-v5-dense" / "mac"
 )
 DEFAULT_OUTPUT = DEFAULT_RUN_ROOT / "analysis" / "eval_best_trajectories"
 

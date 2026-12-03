@@ -61,10 +61,10 @@ def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
 def test_mac_queue_uses_the_official_e5_output_and_order_root():
     assert queue.OUTPUT_ROOT.parts[-3:] == (
         "journal_results",
-        "e5-official-v4-b10",
+        "e5-official-v5-dense",
         "mac",
     )
-    assert queue.ORDERS_PATH.parent.name == "e5-official-v4-b10"
+    assert queue.ORDERS_PATH.parent.name == "e5-official-v5-dense"
 
 
 def test_wu_jobs_delegate_order_search_to_wu_runner(monkeypatch):

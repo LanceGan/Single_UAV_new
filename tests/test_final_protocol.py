@@ -59,7 +59,7 @@ def test_radio_map_config_cannot_drift_from_canonical_protocol():
     config_path = (
         Path(__file__).resolve().parents[1]
         / "configs"
-        / "radio_map_v6_b10.json"
+        / "radio_map_v6_b10_dense.json"
     )
     config = json.loads(config_path.read_text(encoding="utf-8"))
     assert config["area_m"] == PROTOCOL.area_m
@@ -75,6 +75,10 @@ def test_radio_map_config_cannot_drift_from_canonical_protocol():
     assert config["rician_k_db"] == PROTOCOL.rician_k_db
     assert config["samples"] == PROTOCOL.map_pilot_samples
     assert config["building_seed"] == PROTOCOL.building_seed
+    assert config["building_fraction"] == 0.25
+    assert config["building_density_km2"] == 150
+    assert config["building_min_m"] == 10.0
+    assert config["building_max_m"] == 70.0
 
 
 def test_final_action_is_speed_then_absolute_heading_and_moves_two_metres():
