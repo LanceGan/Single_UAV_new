@@ -608,6 +608,9 @@ def rollout(context, world, act, action_repeat=None):
     visited = [int(world.Traverse_order)]
     a2g_snr = [float(world.current_a2g_snr)]
     g2a_outage = [float(world.current_g2a_outage_probability)]
+    data_rates_mb_s = [0.0]
+    instantaneous_snr_linear = [float("nan")]
+    selected_uplink_sectors = [-1]
     actions = [[0.0, 0.0]]
     visits = []
     total_reward = 0.0
@@ -670,6 +673,17 @@ def rollout(context, world, act, action_repeat=None):
         visited.append(int(world.Traverse_order))
         a2g_snr.append(float(world.current_a2g_snr))
         g2a_outage.append(float(world.current_g2a_outage_probability))
+        data_rates_mb_s.append(float(world.data_rate))
+        instantaneous_snr_linear.append(
+            float("nan")
+            if world.last_instantaneous_snr_linear is None
+            else float(world.last_instantaneous_snr_linear)
+        )
+        selected_uplink_sectors.append(
+            -1
+            if world.last_upload_selected_sector is None
+            else int(world.last_upload_selected_sector)
+        )
         actions.append(action.tolist())
         if world.Traverse_order != previous_visit or terminal:
             node = context.order[previous_visit] if previous_visit < len(context.order) else "end"
@@ -713,6 +727,15 @@ def rollout(context, world, act, action_repeat=None):
         "visited_points": np.asarray(visited, dtype=int),
         "a2g_snr_db": np.asarray(a2g_snr, dtype=float),
         "g2a_outage_probability": np.asarray(g2a_outage, dtype=float),
+        "data_rate_mb_s": np.asarray(data_rates_mb_s, dtype=float),
+        "instantaneous_snr_linear": np.asarray(
+            instantaneous_snr_linear,
+            dtype=float,
+        ),
+        "selected_uplink_sector": np.asarray(
+            selected_uplink_sectors,
+            dtype=int,
+        ),
         "actions": np.asarray(actions, dtype=float),
     }
     report = {
