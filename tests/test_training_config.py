@@ -1,3 +1,7 @@
+import subprocess
+import sys
+from pathlib import Path
+
 import numpy as np
 
 from training_config import build_output_paths, load_fixed_payloads
@@ -58,3 +62,32 @@ def test_bc_guide_probability_decays_to_persistent_floor():
     schedule = [linear_decay(profile["guide_prob"], episode - 1, 400, floor=profile["guide_min_prob"])
                 for episode in (1, 201, 401, 3000)]
     assert schedule == [0.5, 0.35, 0.2, 0.2]
+
+
+def test_train_sinr_rejects_invalid_navigation_speed_floor():
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(root / "Train_SINR.py"),
+            "--protocol_mode",
+            "final",
+            "--data_level",
+            "low",
+            "--episodes",
+            "1",
+            "--total_steps",
+            "10",
+            "--navigation_speed_floor_mps",
+            "100",
+        ],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+
+    assert result.returncode != 0
+    assert "--navigation_speed_floor_mps" in (
+        result.stdout + result.stderr
+    )

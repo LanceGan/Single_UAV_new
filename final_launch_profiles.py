@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v1"
+PROFILE_VERSION = "e5-official-v2-repair"
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,15 @@ class LaunchProfile:
     target_bearing_anchor_weight: float
     acceptance_radius_m: float = 10.0
     arrival_mode: str = "endpoint"
+    navigation_speed_floor_mps: float = 0.0
+    navigation_goal_radius_m: float = 10.0
+    safe_navigation_pretraining: bool = False
+    actor_learning_rate: float = 1e-4
+    critic_learning_rate: float = 1e-3
+    actor_update_frequency: int = 1
+    rollback_on_regression: bool = False
+    learning_rate: float | None = None
+    navigation_heading_limit_deg: float | None = None
     teacher: str = "none"
     guide_prob: float = 0.0
     guide_min_prob: float = 0.0
@@ -110,6 +119,47 @@ SA_D3QN_PROFILE = LaunchProfile(
     target_bearing_dagger_iterations=0,
     mapguide_navigation_pretrain_trajectories=0,
     mapguide_navigation_pretrain_updates=0,
+    learning_rate=1e-4,
+    navigation_heading_limit_deg=180.0,
+)
+
+CA_TD3_REPAIR_PROFILE = replace(
+    CA_TD3_PROFILE,
+    name="ca_td3_repair",
+    heading_residual_limit_deg=180.0,
+    target_bearing_anchor_weight=10.0,
+    target_bearing_pretrain_updates=8_000,
+    navigation_speed_floor_mps=5.0,
+    navigation_goal_radius_m=10.0,
+    safe_navigation_pretraining=True,
+    actor_learning_rate=1e-5,
+    critic_learning_rate=1e-3,
+    actor_update_frequency=2,
+    rollback_on_regression=True,
+)
+
+EEGA_TD3_REPAIR_PROFILE = replace(
+    EEGA_TD3_PROFILE,
+    name="eega_td3_repair",
+    heading_residual_limit_deg=180.0,
+    target_bearing_anchor_weight=10.0,
+    target_bearing_pretrain_updates=8_000,
+    navigation_speed_floor_mps=5.0,
+    navigation_goal_radius_m=10.0,
+    safe_navigation_pretraining=True,
+    actor_learning_rate=1e-5,
+    critic_learning_rate=1e-3,
+    actor_update_frequency=2,
+    rollback_on_regression=True,
+)
+
+SA_D3QN_REPAIR_PROFILE = replace(
+    SA_D3QN_PROFILE,
+    name="sa_d3qn_repair",
+    target_bearing_anchor_weight=20.0,
+    navigation_heading_limit_deg=30.0,
+    rollback_on_regression=True,
+    learning_rate=2e-5,
 )
 
 PROFILES = {
@@ -119,11 +169,19 @@ PROFILES = {
         EEGA_TD3_PROFILE,
         CAPUD_PPO_PROFILE,
         SA_D3QN_PROFILE,
+        CA_TD3_REPAIR_PROFILE,
+        EEGA_TD3_REPAIR_PROFILE,
+        SA_D3QN_REPAIR_PROFILE,
     )
 }
 PROFILE_BY_ALGORITHM = {
     profile.algorithm: profile
-    for profile in PROFILES.values()
+    for profile in (
+        CA_TD3_PROFILE,
+        EEGA_TD3_PROFILE,
+        CAPUD_PPO_PROFILE,
+        SA_D3QN_PROFILE,
+    )
 }
 
 
@@ -157,6 +215,21 @@ def get_profile_for_algorithm(algorithm: str) -> LaunchProfile:
         raise ValueError(
             f"algorithm {algorithm!r} has no final E5 launch profile"
         ) from exc
+
+
+def get_profile_for_run_config(config: dict) -> LaunchProfile:
+    matches = [
+        profile
+        for profile in PROFILES.values()
+        if profile.algorithm == config.get("algorithm")
+        and run_config_matches_profile(config, profile)
+    ]
+    if len(matches) != 1:
+        raise ValueError(
+            "run_config must match exactly one frozen launch profile; "
+            f"matched {[profile.name for profile in matches]}"
+        )
+    return matches[0]
 
 
 def profile_metadata(profile: LaunchProfile | str) -> dict:
@@ -196,6 +269,15 @@ def navigation_cli_args(profile: LaunchProfile | str) -> list[str]:
             profile.arrival_mode,
         ]
     )
+    if profile.navigation_speed_floor_mps > 0.0:
+        args.extend(
+            [
+                "--navigation_speed_floor_mps",
+                _number(profile.navigation_speed_floor_mps),
+                "--navigation_goal_radius_m",
+                _number(profile.navigation_goal_radius_m),
+            ]
+        )
     return args
 
 
@@ -205,7 +287,7 @@ def sinr_behavior_cli_args(profile: LaunchProfile | str) -> list[str]:
         profile = get_profile(profile)
     if profile.algorithm not in ("td3", "td3_bc"):
         raise ValueError(f"{profile.name} is not a Train_SINR profile")
-    return [
+    args = [
         "--algorithm",
         profile.algorithm,
         "--teacher",
@@ -224,7 +306,18 @@ def sinr_behavior_cli_args(profile: LaunchProfile | str) -> list[str]:
         str(profile.bc_decay_episodes),
         "--demo_fraction",
         _number(profile.demo_fraction),
+        "--actor_learning_rate",
+        _number(profile.actor_learning_rate),
+        "--critic_learning_rate",
+        _number(profile.critic_learning_rate),
+        "--actor_update_frequency",
+        str(profile.actor_update_frequency),
     ]
+    if profile.safe_navigation_pretraining:
+        args.append("--safe_navigation_pretraining")
+    if profile.rollback_on_regression:
+        args.append("--rollback_on_regression")
+    return args
 
 
 def d3qn_behavior_cli_args(profile: LaunchProfile | str = SA_D3QN_PROFILE) -> list[str]:
@@ -232,7 +325,7 @@ def d3qn_behavior_cli_args(profile: LaunchProfile | str = SA_D3QN_PROFILE) -> li
         profile = get_profile(profile)
     if profile.algorithm != "d3qn":
         raise ValueError(f"{profile.name} is not a D3QN profile")
-    return [
+    args = [
         "--teacher",
         profile.teacher,
         "--pretrain_demo_episodes",
@@ -259,7 +352,14 @@ def d3qn_behavior_cli_args(profile: LaunchProfile | str = SA_D3QN_PROFILE) -> li
         str(profile.mapguide_navigation_pretrain_trajectories),
         "--mapguide_navigation_pretrain_updates",
         str(profile.mapguide_navigation_pretrain_updates),
+        "--learning_rate",
+        _number(profile.learning_rate),
+        "--navigation_heading_limit_deg",
+        _number(profile.navigation_heading_limit_deg or 180.0),
     ]
+    if profile.rollback_on_regression:
+        args.append("--rollback_on_regression")
+    return args
 
 
 def capud_behavior_cli_args(profile: LaunchProfile | str = CAPUD_PPO_PROFILE) -> list[str]:
@@ -316,6 +416,16 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         profile.target_bearing_anchor_weight,
     ):
         return False
+    if not _close(
+        config.get("navigation_speed_floor_mps", 0.0),
+        profile.navigation_speed_floor_mps,
+    ):
+        return False
+    if not _close(
+        config.get("navigation_goal_radius_m", profile.acceptance_radius_m),
+        profile.navigation_goal_radius_m,
+    ):
+        return False
 
     nested_name = (
         "navigation_pretraining"
@@ -327,7 +437,11 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         return False
     if int(nested.get("updates", -1)) != profile.target_bearing_pretrain_updates:
         return False
-    if int(nested.get("samples", -1)) != profile.target_bearing_pretrain_samples:
+    nested_samples = int(nested.get("samples", -1))
+    if profile.safe_navigation_pretraining:
+        if nested_samples <= 0:
+            return False
+    elif nested_samples != profile.target_bearing_pretrain_samples:
         return False
 
     if profile.algorithm in ("td3", "td3_bc"):
@@ -345,6 +459,32 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         for key in ("guided_warmup_episodes", "bc_decay_episodes"):
             if int(config.get(key, -1)) != getattr(profile, key):
                 return False
+        if bool(config.get("safe_navigation_pretraining", False)) != (
+            profile.safe_navigation_pretraining
+        ):
+            return False
+        if bool(config.get("rollback_on_regression", False)) != (
+            profile.rollback_on_regression
+        ):
+            return False
+        for key in (
+            "actor_learning_rate",
+            "critic_learning_rate",
+        ):
+            if not _close(
+                config.get(key, getattr(profile, key)),
+                getattr(profile, key),
+            ):
+                return False
+        if int(
+            config.get(
+                "actor_update_frequency",
+                profile.actor_update_frequency,
+            )
+        ) != (
+            profile.actor_update_frequency
+        ):
+            return False
     elif profile.algorithm == "d3qn":
         if config.get("teacher") != "none":
             return False
@@ -371,6 +511,20 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         ):
             if int(config.get(key, -1)) != getattr(profile, key):
                 return False
+        if not _close(config.get("learning_rate"), profile.learning_rate):
+            return False
+        if not _close(
+            config.get(
+                "navigation_heading_limit_deg",
+                profile.navigation_heading_limit_deg,
+            ),
+            profile.navigation_heading_limit_deg,
+        ):
+            return False
+        if bool(config.get("rollback_on_regression", False)) != (
+            profile.rollback_on_regression
+        ):
+            return False
     elif profile.algorithm == "ppo":
         if config.get("method") != "capud_ppo":
             return False

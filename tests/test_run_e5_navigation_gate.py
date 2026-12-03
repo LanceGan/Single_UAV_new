@@ -1,3 +1,5 @@
+import json
+
 import run_e5_navigation_gate as gate
 from simulation_protocol import PROTOCOL
 
@@ -26,7 +28,7 @@ def test_gate_builds_four_low_load_100_episode_jobs():
         assert command[command.index("--total_steps") + 1] == str(
             PROTOCOL.horizon_steps
         )
-        assert "navigation-gates" in job.output.parts
+        assert "repair-gates-v4" in job.output.parts
 
 
 def test_gate_commands_preserve_blind_profiles():
@@ -35,7 +37,10 @@ def test_gate_commands_preserve_blind_profiles():
         for job in gate.build_jobs(python="python3", orders=_orders())
     }
 
-    assert "--a2g_blind" not in jobs["drm_ho"].command
+    assert (
+        "--a2g_blind"
+        not in jobs["communication_tsp_ca_td3"].command
+    )
     assert "--a2g_blind" not in jobs["distance_tsp_ca_td3"].command
     assert "--a2g_blind" in jobs["eega_td3"].command
     assert "--a2g_blind" in jobs["sa_d3qn"].command
@@ -68,3 +73,44 @@ def test_gate_classification_flags_failure_and_regression():
             {"episode": 10, "visited_inspection_points": 1},
         ]
     )["gate_status"] == "regressed"
+
+
+def test_gate_rejects_pretraining_episode_as_eval_best(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(gate, "GATE_ROOT", tmp_path / "gates")
+    job = gate.build_jobs(python="python3", orders=_orders())[0]
+    job.output.mkdir(parents=True)
+    map_hashes = {"test": "hash"}
+    monkeypatch.setattr(gate, "_protocol_map_hashes", lambda: map_hashes)
+    monkeypatch.setattr(
+        gate,
+        "run_config_matches_profile",
+        lambda config, profile: True,
+    )
+    (job.output / "run_config.json").write_text(
+        json.dumps(
+            {
+                "protocol_version": PROTOCOL.version,
+                "map_hashes": map_hashes,
+                "episodes": gate.GATE_EPISODES,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (job.output / "eval_history.json").write_text(
+        json.dumps(
+            {
+                "eval_best": {
+                    "episode": 0,
+                    "visited_inspection_points": 8,
+                },
+                "history": [{"episode": 0}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = gate.inspect_result(job, returncode=0, elapsed_s=1.0)
+
+    assert result["gate_status"] == "invalid_online_selection"

@@ -16,7 +16,7 @@ def _args(groups, levels=("low", "medium", "high")):
 
 
 def test_v5_matrix_cell_counts_and_dependencies():
-    assert len(build_jobs(_args(("E1",)))) == 15
+    assert len(build_jobs(_args(("E1",)))) == 12
     assert len(build_jobs(_args(("E2",)))) == 21
     assert len(build_jobs(_args(("E3",)))) == 4
     assert len(build_jobs(_args(("E4",)))) == 21
@@ -37,11 +37,10 @@ def test_minimal_e1_schedules_only_missing_runs():
     args.reuse_existing_e1 = True
     jobs = build_jobs(args)
 
-    assert len(jobs) == 11
+    assert len(jobs) == 8
     methods = sorted(job.job_id.split("/")[1] for job in jobs)
     assert methods.count("d3qn") == 2
     assert methods.count("ppo") == 3
-    assert methods.count("ddpg") == 3
     assert methods.count("sac") == 3
     assert "ca_td3" not in methods
 
@@ -54,7 +53,7 @@ def test_every_job_invokes_a_training_entrypoint():
         "Train_PPO.py",
         "Train_SAC.py",
     }
-    assert len(jobs) == 70
+    assert len(jobs) == 67
     assert all(job.command[1] in scripts for job in jobs)
     assert all("--qos_enforcement" in job.command for job in jobs)
     assert all("--total_steps" in job.command for job in jobs)

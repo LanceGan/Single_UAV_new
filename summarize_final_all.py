@@ -252,16 +252,14 @@ def inspect_run(run_dir: Path) -> dict:
         and algorithm not in (None, "mco_deterministic", "wu_astar_pso")
     ):
         try:
-            profile = launch_profiles.get_profile_for_algorithm(algorithm)
+            profile = launch_profiles.get_profile_for_run_config(config)
         except ValueError:
             valid = False
-            status_reason = "E5 algorithm has no frozen launch profile"
+            status_reason = "E5 run does not match a frozen launch profile"
         else:
-            if not launch_profiles.run_config_matches_profile(config, profile):
-                valid = False
-                status_reason = (
-                    f"E5 run differs from launch profile {profile.name!r}"
-                )
+            status_reason = (
+                f"E5 run matches launch profile {profile.name!r}"
+            )
     best = {}
     history = []
     if eval_path.is_file():

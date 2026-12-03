@@ -1,5 +1,6 @@
 """Dueling Double-DQN network, replay buffer, and agent."""
 
+import copy
 from pathlib import Path
 
 import numpy as np
@@ -269,6 +270,20 @@ class D3QNAgent:
             np.asarray(actions, dtype=np.int64),
             device=self.device,
         ).reshape(-1)
+
+    def snapshot_policy(self):
+        return {
+            "online": copy.deepcopy(self.online_network.state_dict()),
+            "target": copy.deepcopy(self.target_network.state_dict()),
+            "optimizer": copy.deepcopy(self.optimizer.state_dict()),
+            "update_count": int(self.update_count),
+        }
+
+    def restore_policy(self, snapshot):
+        self.online_network.load_state_dict(snapshot["online"])
+        self.target_network.load_state_dict(snapshot["target"])
+        self.optimizer.load_state_dict(snapshot["optimizer"])
+        self.update_count = int(snapshot["update_count"])
 
     def pretrain_navigation(self, states, actions, updates, batch_size=256):
         updates = int(updates)

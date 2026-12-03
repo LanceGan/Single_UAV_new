@@ -192,21 +192,23 @@ PIPELINES = (
 # borrowed from E1/E3 anymore.
 SHARED_PIPELINE_IDS = frozenset()
 
-TRAINER_PROFILES = {
-    "ca_td3": launch_profiles.CA_TD3_PROFILE,
-    "td3": launch_profiles.EEGA_TD3_PROFILE,
-    "capud_ppo": launch_profiles.CAPUD_PPO_PROFILE,
-    "d3qn": launch_profiles.SA_D3QN_PROFILE,
-}
-
-
 def pipeline_profile(pipeline: Pipeline):
-    try:
-        return TRAINER_PROFILES[pipeline.trainer]
-    except KeyError as exc:
-        raise ValueError(
-            f"pipeline {pipeline.pipeline_id!r} has no learning profile"
-        ) from exc
+    if pipeline.pipeline_id == "drm_ho":
+        return launch_profiles.CA_TD3_PROFILE
+    if pipeline.pipeline_id in (
+        "distance_tsp_ca_td3",
+        "communication_tsp_ca_td3",
+    ):
+        return launch_profiles.CA_TD3_REPAIR_PROFILE
+    if pipeline.pipeline_id == "eega_td3":
+        return launch_profiles.EEGA_TD3_REPAIR_PROFILE
+    if pipeline.pipeline_id == "capud_priga_ppo":
+        return launch_profiles.CAPUD_PPO_PROFILE
+    if pipeline.pipeline_id == "sa_d3qn":
+        return launch_profiles.SA_D3QN_REPAIR_PROFILE
+    raise ValueError(
+        f"pipeline {pipeline.pipeline_id!r} has no learning profile"
+    )
 
 
 def select_pipelines(requested=(), *, include_shared=False):
@@ -452,11 +454,18 @@ def _is_complete(
             return False
         rewards = np.asarray(history["episode_rewards"])
         guided = np.asarray(history["episode_guided"])
+        best = (
+            eval_payload.get("eval_best")
+            or eval_payload.get("best")
+            or {}
+        )
+        best_episode = best.get("episode") if isinstance(best, dict) else None
         training_ok = (
             rewards.shape == (PROTOCOL.training_episodes,)
             and guided.shape == (PROTOCOL.training_episodes,)
             and list(eval_payload.get("history", []))
-            and bool(eval_payload.get("eval_best") or eval_payload.get("best"))
+            and best_episode is not None
+            and int(best_episode) > 0
             and _float_close(config.get("gamma"), PROTOCOL.gamma)
             and _float_close(config.get("objective_w1"), 0.5)
             and _float_close(config.get("objective_w2"), 0.5)
@@ -518,7 +527,7 @@ def build_command(
         str(base),
     ]
     if pipeline.trainer == "ca_td3":
-        profile = launch_profiles.CA_TD3_PROFILE
+        profile = pipeline_profile(pipeline)
         return [
             python,
             str(ROOT / "Train_SINR.py"),
@@ -533,7 +542,7 @@ def build_command(
             device,
         ]
     if pipeline.trainer == "td3":
-        profile = launch_profiles.EEGA_TD3_PROFILE
+        profile = pipeline_profile(pipeline)
         command = [
             python,
             str(ROOT / "Train_SINR.py"),
@@ -550,7 +559,7 @@ def build_command(
         command.append("--a2g_blind")
         return command
     if pipeline.trainer == "d3qn":
-        profile = launch_profiles.SA_D3QN_PROFILE
+        profile = pipeline_profile(pipeline)
         command = [
             python,
             str(ROOT / "Train_D3QN.py"),
@@ -569,7 +578,7 @@ def build_command(
         command.append("--a2g_blind")
         return command
     if pipeline.trainer == "capud_ppo":
-        profile = launch_profiles.CAPUD_PPO_PROFILE
+        profile = pipeline_profile(pipeline)
         return [
             python,
             str(ROOT / "Train_CAPUD.py"),
@@ -772,7 +781,13 @@ def main():
         "launch_profile_version": launch_profiles.PROFILE_VERSION,
         "launch_profiles": {
             profile.name: launch_profiles.profile_metadata(profile)
-            for profile in TRAINER_PROFILES.values()
+            for profile in (
+                launch_profiles.CA_TD3_PROFILE,
+                launch_profiles.CA_TD3_REPAIR_PROFILE,
+                launch_profiles.EEGA_TD3_REPAIR_PROFILE,
+                launch_profiles.CAPUD_PPO_PROFILE,
+                launch_profiles.SA_D3QN_REPAIR_PROFILE,
+            )
         },
         "protocol": PROTOCOL.as_dict(),
         "order_cache_schema": ORDER_CACHE_SCHEMA,

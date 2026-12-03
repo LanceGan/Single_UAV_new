@@ -59,8 +59,12 @@ def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
 
 
 def test_mac_queue_uses_the_official_e5_output_and_order_root():
-    assert queue.OUTPUT_ROOT.parts[-3:] == ("journal_results", "e5-official-v2", "mac")
-    assert queue.ORDERS_PATH.parent.name == "e5-official-v2"
+    assert queue.OUTPUT_ROOT.parts[-3:] == (
+        "journal_results",
+        "e5-official-v3-repair-formal",
+        "mac",
+    )
+    assert queue.ORDERS_PATH.parent.name == "e5-official-v3-repair-formal"
 
 
 def test_wu_jobs_delegate_order_search_to_wu_runner(monkeypatch):
@@ -86,25 +90,30 @@ def test_learning_jobs_use_the_frozen_profile(monkeypatch):
     )
 
     ca_args = list(ca.command)
-    assert ca.launch_profile == "ca_td3"
+    assert ca.launch_profile == "ca_td3_repair"
     assert ca_args[ca_args.index("--algorithm") + 1] == "td3_bc"
     assert ca_args[ca_args.index("--heading_representation") + 1] == (
         "target_bearing_residual"
     )
-    assert ca_args[ca_args.index("--heading_residual_limit_deg") + 1] == "30"
+    assert ca_args[ca_args.index("--heading_residual_limit_deg") + 1] == "180"
     assert ca_args[ca_args.index("--target_bearing_pretrain_updates") + 1] == (
-        "4000"
+        "8000"
     )
-    assert ca_args[ca_args.index("--target_bearing_anchor_weight") + 1] == "5"
+    assert ca_args[ca_args.index("--target_bearing_anchor_weight") + 1] == "10"
+    assert ca_args[ca_args.index("--navigation_speed_floor_mps") + 1] == "5"
+    assert "--safe_navigation_pretraining" in ca_args
+    assert "--rollback_on_regression" in ca_args
     assert ca_args[ca_args.index("--acceptance_radius_m") + 1] == "10"
     assert ca_args[ca_args.index("--arrival_mode") + 1] == "endpoint"
     assert "--a2g_blind" not in ca_args
 
     eega_args = list(eega.command)
-    assert eega.launch_profile == "eega_td3"
+    assert eega.launch_profile == "eega_td3_repair"
     assert eega_args[eega_args.index("--algorithm") + 1] == "td3"
-    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "30"
-    assert eega_args[eega_args.index("--target_bearing_anchor_weight") + 1] == "5"
+    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "180"
+    assert eega_args[eega_args.index("--target_bearing_anchor_weight") + 1] == "10"
+    assert "--safe_navigation_pretraining" in eega_args
+    assert "--rollback_on_regression" in eega_args
     assert eega_args[eega_args.index("--guide_prob") + 1] == "0"
     assert eega_args[eega_args.index("--bc_weight") + 1] == "0"
     assert "--a2g_blind" in eega_args
@@ -160,6 +169,15 @@ def _write_completed_run(job, root):
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
+        "navigation_speed_floor_mps": profile.navigation_speed_floor_mps,
+        "navigation_goal_radius_m": profile.navigation_goal_radius_m,
+        "safe_navigation_pretraining": profile.safe_navigation_pretraining,
+        "actor_learning_rate": profile.actor_learning_rate,
+        "critic_learning_rate": profile.critic_learning_rate,
+        "actor_update_frequency": profile.actor_update_frequency,
+        "rollback_on_regression": profile.rollback_on_regression,
+        "learning_rate": profile.learning_rate,
+        "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
         "target_bearing_pretraining": {
             "updates": profile.target_bearing_pretrain_updates,
             "samples": profile.target_bearing_pretrain_samples,
@@ -199,6 +217,17 @@ def test_complete_requires_exact_final_config(monkeypatch, tmp_path):
     run, config = _write_completed_run(job, tmp_path / "run")
 
     assert queue.complete(run)
+    payload = json.loads(
+        (run.actual_run_dir / "eval_history.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    payload["eval_best"]["episode"] = 0
+    (run.actual_run_dir / "eval_history.json").write_text(
+        json.dumps(payload),
+        encoding="utf-8",
+    )
+    assert not queue.complete(run)
 
     config["dist_max"] = 0.002
     (run.actual_run_dir / "run_config.json").write_text(
@@ -208,7 +237,11 @@ def test_complete_requires_exact_final_config(monkeypatch, tmp_path):
 
 
 def test_complete_rejects_old_navigation_profile(monkeypatch, tmp_path):
-    job = next(item for item in _jobs(monkeypatch) if item.launch_profile == "eega_td3")
+    job = next(
+        item
+        for item in _jobs(monkeypatch)
+        if item.launch_profile == "eega_td3_repair"
+    )
     run, config = _write_completed_run(job, tmp_path / "run")
 
     assert queue.complete(run)

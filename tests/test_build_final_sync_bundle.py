@@ -10,7 +10,7 @@ from evaluate_policy import STATE_SCHEMA, _map_hashes
 from final_launch_profiles import (
     CA_TD3_PROFILE,
     PROFILE_VERSION,
-    SA_D3QN_PROFILE,
+    SA_D3QN_REPAIR_PROFILE,
 )
 from simulation_protocol import PROTOCOL
 
@@ -54,7 +54,11 @@ def _run_dir(tmp_path, *, algorithm="td3_bc", dist_max=None):
         "objective_w1": 0.5,
         "objective_w2": 0.5,
     }
-    profile = SA_D3QN_PROFILE if algorithm == "d3qn" else CA_TD3_PROFILE
+    profile = (
+        SA_D3QN_REPAIR_PROFILE
+        if algorithm == "d3qn"
+        else CA_TD3_PROFILE
+    )
     config.update(
         {
             "a2g_blind": profile.a2g_blind,
@@ -109,6 +113,11 @@ def _run_dir(tmp_path, *, algorithm="td3_bc", dist_max=None):
                 "mapguide_navigation_pretrain_updates": (
                     profile.mapguide_navigation_pretrain_updates
                 ),
+                "learning_rate": profile.learning_rate,
+                "navigation_heading_limit_deg": (
+                    profile.navigation_heading_limit_deg
+                ),
+                "rollback_on_regression": profile.rollback_on_regression,
             }
         )
     (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
@@ -186,6 +195,21 @@ def test_inspect_d3qn_uses_final_checkpoint_contract(tmp_path):
 
     assert record["actor"].name == "d3qn_eval_best.pt"
     assert record["actor_sha256"] == sha256_file(record["actor"])
+
+
+def test_inspect_run_rejects_pretraining_episode_as_eval_best(tmp_path):
+    run = _run_dir(tmp_path)
+    payload = json.loads(
+        (run / "eval_history.json").read_text(encoding="utf-8")
+    )
+    payload["eval_best"]["episode"] = 0
+    (run / "eval_history.json").write_text(
+        json.dumps(payload),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="online training episode"):
+        inspect_run(run, "mac")
 
 
 def test_cli_builds_bundle_and_rejects_conflicting_overwrite(tmp_path, capsys, monkeypatch):

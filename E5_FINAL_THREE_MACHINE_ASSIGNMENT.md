@@ -1,26 +1,34 @@
 # E5 最终三机实验分配
 
-本文件冻结 `e5-official-v1` 的正式 E5 执行协议。正式 E5 是八条
+本文件冻结 `e5-official-v2-repair` 的正式 E5 执行协议。正式 E5 是八条
 **自包含 pipeline**，不再从旧 E1/E3 目录借用 actor。所有学习任务必须
 由 `final_launch_profiles.py` 生成命令，并由同一 profile 校验完成状态。
 
 Windows 机器拉取 `feat/final-mac` 时必须保留本地未提交改动，禁止
 `reset --hard`、`checkout --` 或批量覆盖。
 
-## 0. 正式训练决定与门禁结果
+## 0. 纯算法稳定性修复与门禁结果
 
-100-episode navigation gate 已完成：
+四个失败实验已完成纯算法稳定性修复，没有加入推理期 MapGuide 接管、
+路径替换或“共同安全恢复层”。修复只作用于 actor 参数化、动作掩码、
+监督初始化、优化器和训练稳定性。
 
-| Pipeline | Gate 结果 | 正式训练决定 |
-|---|---|---|
-| DRM-HO | pass | 进入 3000 episodes |
-| EEGA | pass | 进入 3000 episodes |
-| Distance-TSP | regressed | 按用户决定直接进入 3000 episodes，观察长训练恢复 |
-| SA-D3QN | regressed | 按用户决定直接进入 3000 episodes，观察长训练恢复 |
+所有学习器的验收半径统一使用协议米制 `acceptance_radius_m=10`。训练、
+内部评估和独立复评不得再做 `/100` 归一化换算。
 
-Communication-TSP、CAPUD 和两个确定性基线此前已具备运行条件。正式训练
-期间保留每 25 episodes 的评估、全部在线 checkpoint 和 best-effort
-`eval_best`；若基线最终仍不可行，必须保留失败状态。
+`repair-gates-v4` 的 100-episode low-load gate 已全部通过：
+
+| Pipeline | 在线 eval-best | 巡检/上传 | QoS | `T` | `tau` | 最长连续中断 |
+|---|---:|---|---|---:|---:|---:|
+| Communication-TSP + CA-TD3 | ep25 | 8/8、450 MB | 可行 | 467.5 s | 25.8 s | 1.236 s |
+| Distance-TSP + CA-TD3 | ep100 | 8/8、450 MB | 可行 | 446.9 s | 25.9 s | 2.562 s |
+| EEGA + TD3 | ep45 | 8/8、450 MB | 可行 | 457.7 s | 25.9 s | 2.111 s |
+| SA-D3QN | ep100 | 8/8、450 MB | 可行 | 358.0 s | 26.1 s | 4.878 s |
+
+四条 gate 的部署评估均为确定性 actor，不运行 MapGuide，也不加探索噪声。
+预训练 `episode=0` 只作为 provenance 和初始化，不参与 `eval_best` 排名。
+上表是稳定性门禁结果，不等同于 Low/Medium/High 的 3000-episode 正式结果；
+正式训练仍必须写入全新的 `e5-official-v3-repair-formal` 输出根。
 
 ### 奖励口径
 
@@ -55,9 +63,10 @@ Windows 交接文件名：
 | Profile | 输入 | 关键设置 |
 |---|---|---|
 | `ca_td3` | 双地图 8D | 30° target-bearing residual，4000 updates，anchor 5，MapGuide/BC |
-| `eega_td3` | G2A-only 7D | 30° residual，4000 updates，anchor 5，无 MapGuide 示范 |
+| `ca_td3_repair` | 双地图 8D | 180° residual，8000 updates，anchor 10，远距离 5 m/s 下限，actor LR `1e-5`，每 2 次 critic update 更新 actor，best-state 回滚 |
+| `eega_td3_repair` | G2A-only 7D | 与 `ca_td3_repair` 相同的稳定性修复；无在线 MapGuide/BC |
 | `capud_ppo` | G2A-only 7D | 20° residual，4000 updates，anchor 1，CAPUD 通信分区奖励 |
-| `sa_d3qn` | G2A-only 7D、33 动作 | 8000 updates，anchor 10，outage weight 2，ε 从 1 衰减至 0.05 |
+| `sa_d3qn_repair` | G2A-only 7D、33 动作 | 8000 updates，anchor 20，LR `2e-5`；远距离禁 hover，只允许目标方位 ±30° 动作；best-state 回滚 |
 
 所有 profile 统一使用：
 
@@ -71,19 +80,23 @@ eval_interval = 25
 `target_bearing_residual` 只改变 actor 内部参数化；传给 `World` 的动作
 仍然是绝对 `[speed, heading]`。
 
+`safe_navigation_pretraining` 只在训练开始时采集一次完整 G2A-aware、
+A2G-blind 轨迹用于 actor 监督初始化。评估和部署只调用学习到的 actor，
+不存在运行期教师规划或规则路径接管。
+
 ## 3. 输出根和顺序冻结
 
 正式输出根统一为：
 
 ```text
-journal_results/e5-official-v2
+journal_results/e5-official-v3-repair-formal
 ```
 
 在任何机器启动前，先在 Mac 生成并冻结完整顺序：
 
 ```bash
 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v2 \
+  --output_root journal_results/e5-official-v3-repair-formal \
   --levels low medium high \
   --plan_only
 ```
@@ -91,8 +104,8 @@ python3 run_final_e5.py \
 该命令生成：
 
 ```text
-journal_results/e5-official-v2/orders.json
-journal_results/e5-official-v2/matrix_manifest.json
+journal_results/e5-official-v3-repair-formal/orders.json
+journal_results/e5-official-v3-repair-formal/matrix_manifest.json
 ```
 
 `orders.json` 的 source fingerprint 包含 `run_final_e5.py`、
@@ -118,7 +131,7 @@ journal_results/e5-official-v2/matrix_manifest.json
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v2/win1 \
+  --output_root journal_results/e5-official-v3-repair-formal/win1 \
   --pipeline drm_ho \
   --pipeline capud_priga_ppo \
   --levels low medium high \
@@ -133,7 +146,7 @@ episode、horizon、网络宽度、seed 或 evaluation interval。
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v2/win2 \
+  --output_root journal_results/e5-official-v3-repair-formal/win2 \
   --pipeline distance_tsp_ca_td3 \
   --pipeline sa_d3qn \
   --pipeline mco_astar_eeap_pso \
@@ -173,6 +186,8 @@ Wu 的巡检顺序由 Wu A*-PSO 自己搜索，不得用 PRIGA 顺序代替。
 6. 最后比较 `T + tau`。
 
 旧配置、预训练 checkpoint 或 diagnostic checkpoint 不能冒充正式结果。
+正式 `eval_best` 必须来自 `episode > 0` 的在线训练 checkpoint；预训练
+`episode=0` 仅可记录为初始化参考。同步工具和完成校验会拒绝 ep0 best。
 任务最终不可行时保留真实状态，不能填目标值。
 
 每台机器完成后按以下顺序同步：
@@ -180,7 +195,7 @@ Wu 的巡检顺序由 Wu A*-PSO 自己搜索，不得用 PRIGA 顺序代替。
 1. 用 `build_final_sync_bundle.py` 导出 `eval_best` actor；
 2. 同时同步 `run_config.json`、`eval_history.json`、
    `training_history.npz`、日志和 SHA-256 manifest；
-3. Mac 校验 commit、`e5-official-v1` profile、地图 SHA、episode 数和
+3. Mac 校验 commit、`e5-official-v2-repair` profile、地图 SHA、episode 数和
    checkpoint 文件；
 4. 用统一命令重评；
 5. 只有重评结果进入最终 JSON/CSV 和论文。
@@ -198,12 +213,12 @@ python3 -m pytest -q \
   tests/test_build_final_sync_bundle.py
 
 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v2 \
+  --output_root journal_results/e5-official-v3-repair-formal \
   --levels low medium high \
   --plan_only
 ```
 
 检查各机器 manifest 中 pipeline、顺序、profile、输出路径和
-`--a2g_blind` 均正确。100-episode gate 已完成；Distance-TSP 和
-SA-D3QN 的 regressed 状态按用户决定接受，不阻塞本次 3000-episode
-正式训练，但必须在 250/500/1000 episode 等里程碑重点复核。
+`--a2g_blind` 均正确。`repair-gates-v4` 的四条 100-episode gate 已全部
+通过；正式训练仍必须使用全新的 v3 输出根，并在 250/500/1000 episode
+等里程碑复核巡检完成率、上传量和 longest contiguous outage。

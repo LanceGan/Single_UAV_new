@@ -6,6 +6,7 @@ import numpy as np
 import run_final_e5 as matrix
 from run_final_mco import FinalGridGraph
 import final_sequences
+from final_launch_profiles import PROFILE_VERSION
 from simulation_protocol import PROTOCOL
 
 
@@ -142,6 +143,15 @@ def _learning_config(profile, pipeline, order, level="low"):
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
+        "navigation_speed_floor_mps": profile.navigation_speed_floor_mps,
+        "navigation_goal_radius_m": profile.navigation_goal_radius_m,
+        "safe_navigation_pretraining": profile.safe_navigation_pretraining,
+        "actor_learning_rate": profile.actor_learning_rate,
+        "critic_learning_rate": profile.critic_learning_rate,
+        "actor_update_frequency": profile.actor_update_frequency,
+        "rollback_on_regression": profile.rollback_on_regression,
+        "learning_rate": profile.learning_rate,
+        "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
         nested_name: {
             "updates": profile.target_bearing_pretrain_updates,
             "samples": profile.target_bearing_pretrain_samples,
@@ -177,8 +187,12 @@ def _learning_config(profile, pipeline, order, level="low"):
                 "target_bearing_dagger_iterations": (
                     profile.target_bearing_dagger_iterations
                 ),
-                "mapguide_navigation_pretrain_trajectories": 0,
-                "mapguide_navigation_pretrain_updates": 0,
+                "mapguide_navigation_pretrain_trajectories": (
+                    profile.mapguide_navigation_pretrain_trajectories
+                ),
+                "mapguide_navigation_pretrain_updates": (
+                    profile.mapguide_navigation_pretrain_updates
+                ),
             }
         )
     elif profile.algorithm == "ppo":
@@ -289,8 +303,11 @@ def test_eega_td3_is_g2a_only_and_uses_target_bearing_pretraining(tmp_path):
     assert command[command.index("--guide_prob") + 1] == "0"
     assert command[command.index("--guide_min_prob") + 1] == "0"
     assert command[command.index("--bc_weight") + 1] == "0"
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "5"
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "180"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "10"
+    assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
+    assert "--safe_navigation_pretraining" in command
+    assert "--rollback_on_regression" in command
 
 
 def test_capud_ppo_uses_seven_dimensional_navigation_pretraining(tmp_path):
@@ -309,7 +326,12 @@ def test_sa_d3qn_uses_standard_epsilon_and_no_mapguide_pretraining(tmp_path):
     assert command[command.index("--pretrain_demo_episodes") + 1] == "0"
     assert command[command.index("--pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "8000"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "10"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "20"
+    assert command[command.index("--learning_rate") + 1] == "2e-05"
+    assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
+    assert command[command.index("--mapguide_navigation_pretrain_trajectories") + 1] == "0"
+    assert command[command.index("--mapguide_navigation_pretrain_updates") + 1] == "0"
+    assert "--rollback_on_regression" in command
     assert command[command.index("--epsilon_start") + 1] == "1"
     assert command[command.index("--epsilon_end") + 1] == "0.05"
     assert command[command.index("--epsilon_decay_steps") + 1] == "300000"
@@ -339,8 +361,8 @@ def test_jobs_manifest_records_profile_and_never_skips_learning_commands(tmp_pat
     for job in jobs:
         if job["launch_profile"] is None:
             continue
-        assert job["launch_profile_version"] == "e5-official-v1"
-        assert job["launch_profile"]["version"] == "e5-official-v1"
+        assert job["launch_profile_version"] == PROFILE_VERSION
+        assert job["launch_profile"]["version"] == PROFILE_VERSION
 
 
 def test_final_yang_order_uses_final_20_mps_speed():
@@ -380,7 +402,7 @@ def test_orders_cache_requires_matching_source_fingerprint(tmp_path, monkeypatch
 
     payload = json.loads((tmp_path / "orders.json").read_text(encoding="utf-8"))
     assert payload["source_fingerprint"] == "current"
-    assert payload["launch_profile_version"] == "e5-official-v1"
+    assert payload["launch_profile_version"] == PROFILE_VERSION
     assert payload["cache_schema"] == matrix.ORDER_CACHE_SCHEMA
     assert orders[pipeline.pipeline_id]["low"]["order"] == [1, 2, 3, 4, 5, 6, 7, 8]
 
@@ -445,6 +467,25 @@ def test_e5_completion_accepts_best_effort_incomplete_infeasible_checkpoint(tmp_
     assert payload["eval_best"]["mission_complete"] is False
     assert payload["eval_best"]["qos_feasible"] is False
     assert matrix._is_complete(run, pipeline, "low", order)
+
+
+def test_e5_completion_rejects_pretraining_episode_as_eval_best(tmp_path):
+    pipeline = next(
+        item for item in matrix.PIPELINES if item.pipeline_id == "eega_td3"
+    )
+    order = [1, 2, 3, 4, 5, 6, 7, 8]
+    run = tmp_path / "eega-pretrain-best"
+    _write_learning_run(run, pipeline, order)
+    payload = json.loads(
+        (run / "eval_history.json").read_text(encoding="utf-8")
+    )
+    payload["eval_best"]["episode"] = 0
+    (run / "eval_history.json").write_text(
+        json.dumps(payload),
+        encoding="utf-8",
+    )
+
+    assert not matrix._is_complete(run, pipeline, "low", order)
 
 
 def test_e5_completion_rejects_old_d3qn_mapguide_pretraining(tmp_path):

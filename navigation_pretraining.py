@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import math
 
 import numpy as np
 import torch
 
 from demonstration import behavior_cloning_loss
+from map_guidance import MapGuide
 from simulation_protocol import PROTOCOL
 
 
@@ -61,6 +64,62 @@ def make_target_bearing_dataset(world, samples, seed):
         ]
     world.reset()
     return states, actions
+
+
+def make_g2a_safe_navigation_dataset(world):
+    """Collect one complete G2A-aware, A2G-blind MapGuide trajectory.
+
+    The resulting states/actions are used only as a navigation initializer.
+    Evaluation executes the learned actor without a runtime guide.
+    """
+    if world.protocol_mode != "final":
+        raise ValueError("safe navigation pretraining requires final protocol")
+    before = np.random.get_state()
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            state, step = world.reset()
+        guide = MapGuide(world, use_a2g=False)
+        states = []
+        actions = []
+        done = False
+        terminal = False
+        while not done and step < world.T:
+            action = np.asarray(guide.action(), dtype=np.float32)
+            states.append(np.asarray(state, dtype=np.float32).copy())
+            actions.append(action.copy())
+            with contextlib.redirect_stdout(io.StringIO()):
+                state, _, done, step, terminal = world.step_inside(
+                    action,
+                    state,
+                    step,
+                )
+        if (
+            not terminal
+            or world.Traverse_order < len(world.Traverse)
+            or world.uploaded_data_mb
+            < float(np.sum(world.data_sizes)) - 1e-7
+        ):
+            raise RuntimeError(
+                "G2A-safe navigation teacher did not complete the mission"
+            )
+        return (
+            np.asarray(states, dtype=np.float32),
+            np.asarray(actions, dtype=np.float32),
+            {
+                "time_s": float(step * world.delta_T),
+                "transmission_delay_s": float(
+                    world.trans_delay * world.delta_T
+                ),
+                "max_contiguous_outage_s": float(
+                    world.max_contiguous_outage_s
+                ),
+                "uploaded_mb": float(world.uploaded_data_mb),
+                "visited_points": int(world.Traverse_order),
+            },
+        )
+    finally:
+        np.random.set_state(before)
+        world.reset()
 
 
 def make_discrete_navigation_dataset(
@@ -224,9 +283,22 @@ def pretrain_target_bearing_actor(
     if len(states) == 0:
         raise ValueError("cannot pretrain without samples")
     rng = np.random.default_rng(int(seed))
-    states_tensor = torch.as_tensor(states, dtype=torch.float32)
-    actions_tensor = torch.as_tensor(actions, dtype=torch.float32)
-    mask = torch.ones((min(batch_size, len(states_tensor)), 1), dtype=torch.float32)
+    device = next(actor.parameters()).device
+    states_tensor = torch.as_tensor(
+        np.asarray(states, dtype=np.float32),
+        dtype=torch.float32,
+        device=device,
+    )
+    actions_tensor = torch.as_tensor(
+        np.asarray(actions, dtype=np.float32),
+        dtype=torch.float32,
+        device=device,
+    )
+    mask = torch.ones(
+        (min(batch_size, len(states_tensor)), 1),
+        dtype=torch.float32,
+        device=device,
+    )
     optimizer = torch.optim.Adam(actor.parameters(), lr=float(learning_rate))
     actor.train()
     loss_value = 0.0

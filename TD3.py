@@ -86,6 +86,9 @@ class TD3(object):
 		action_order="legacy",
 		heading_representation="absolute",
 		heading_residual_limit_rad=math.pi,
+			navigation_speed_floor_mps=0.0,
+			navigation_goal_radius_m=10.0,
+			actor_update_frequency=1,
 	):
 		if action_order not in ("legacy", "final"):
 			raise ValueError("action_order must be 'legacy' or 'final'")
@@ -112,6 +115,8 @@ class TD3(object):
 				net_width,
 				max_action,
 				heading_residual_limit_rad=heading_residual_limit_rad,
+					navigation_speed_floor_mps=navigation_speed_floor_mps,
+					navigation_goal_radius_m=navigation_goal_radius_m,
 			).to(self.device)
 		else:
 			actor_class = FinalActor if action_order == "final" else Actor
@@ -142,7 +147,9 @@ class TD3(object):
 		self.tau = 0.005
 		self.Q_batchsize = Q_batchsize
 		self.delay_counter = -1
-		self.delay_freq = 1
+		self.delay_freq = int(actor_update_frequency)
+		if self.delay_freq <= 0:
+			raise ValueError("actor_update_frequency must be positive")
 		self.q_iteration = 0
 		self.a_iteration = 0
 		self.bc_weight = 0.0  # set by the training loop; 0 disables imitation
@@ -162,6 +169,18 @@ class TD3(object):
 		self.navigation_anchor_actions = torch.as_tensor(
 			actions, dtype=torch.float32, device=self.device
 		)
+
+	def snapshot_policy(self):
+		return {
+			"actor": copy.deepcopy(self.actor.state_dict()),
+			"actor_target": copy.deepcopy(self.actor_target.state_dict()),
+			"optimizer": copy.deepcopy(self.actor_optimizer.state_dict()),
+		}
+
+	def restore_policy(self, snapshot):
+		self.actor.load_state_dict(snapshot["actor"])
+		self.actor_target.load_state_dict(snapshot["actor_target"])
+		self.actor_optimizer.load_state_dict(snapshot["optimizer"])
 
 	def select_action(self, state):#only used when interact with the env
 		with torch.no_grad():

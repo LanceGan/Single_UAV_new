@@ -27,6 +27,15 @@ def _config(profile):
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
+        "navigation_speed_floor_mps": profile.navigation_speed_floor_mps,
+        "navigation_goal_radius_m": profile.navigation_goal_radius_m,
+        "safe_navigation_pretraining": profile.safe_navigation_pretraining,
+        "actor_learning_rate": profile.actor_learning_rate,
+        "critic_learning_rate": profile.critic_learning_rate,
+        "actor_update_frequency": profile.actor_update_frequency,
+        "rollback_on_regression": profile.rollback_on_regression,
+        "learning_rate": profile.learning_rate,
+        "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
         nested_name: {
             "updates": profile.target_bearing_pretrain_updates,
             "samples": profile.target_bearing_pretrain_samples,
@@ -62,8 +71,12 @@ def _config(profile):
                 "target_bearing_dagger_iterations": (
                     profile.target_bearing_dagger_iterations
                 ),
-                "mapguide_navigation_pretrain_trajectories": 0,
-                "mapguide_navigation_pretrain_updates": 0,
+                "mapguide_navigation_pretrain_trajectories": (
+                    profile.mapguide_navigation_pretrain_trajectories
+                ),
+                "mapguide_navigation_pretrain_updates": (
+                    profile.mapguide_navigation_pretrain_updates
+                ),
             }
         )
     else:

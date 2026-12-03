@@ -60,7 +60,7 @@ def _continuity_flags(blind=False):
     return values
 
 
-def _td3_ddpg_job(
+def _td3_job(
     *,
     python,
     device,
@@ -68,15 +68,13 @@ def _td3_ddpg_job(
     group,
     label,
     level,
-    algorithm,
     sequence,
     blind=False,
     workers="3000",
 ):
-    name = "ca_td3" if algorithm == "td3_bc" else "ddpg"
     if group == "E1":
-        output = base / "E1" / name
-        job_id = f"E1/{name}/{level}"
+        output = base / "E1" / "ca_td3"
+        job_id = f"E1/ca_td3/{level}"
     else:
         output = base / group / label
         job_id = f"{group}/{label}/{level}"
@@ -85,7 +83,7 @@ def _td3_ddpg_job(
         "--episodes",
         str(workers),
         "--algorithm",
-        algorithm,
+        "td3_bc",
         "--sequence_method",
         sequence,
         "--output_root",
@@ -190,29 +188,18 @@ def build_jobs(args):
         for level in args.levels:
             if not args.reuse_existing_e1:
                 jobs.append(
-                    _td3_ddpg_job(
+                    _td3_job(
                         python=args.python,
                         device=args.device,
                         base=base,
                         group="E1",
                         label="ca_td3",
                         level=level,
-                        algorithm="td3_bc",
                         sequence="priga",
                     )
                 )
             jobs.extend(
                 [
-                    _td3_ddpg_job(
-                        python=args.python,
-                        device=args.device,
-                        base=base,
-                        group="E1",
-                        label="ddpg",
-                        level=level,
-                        algorithm="ddpg_bc",
-                        sequence="priga",
-                    ),
                     _ppo_job(
                         python=args.python,
                         device=args.device,
@@ -243,14 +230,13 @@ def build_jobs(args):
         for level in args.levels:
             for sequence in ("ga", "pso", "sa_distance", "astar", "eega", "yang"):
                 jobs.append(
-                    _td3_ddpg_job(
+                    _td3_job(
                         python=args.python,
                         device=args.device,
                         base=base,
                         group="E2",
                         label=sequence,
                         level=level,
-                        algorithm="td3_bc",
                         sequence=sequence,
                     )
                 )
@@ -259,26 +245,24 @@ def build_jobs(args):
             if level == "low":
                 continue
             jobs.append(
-                _td3_ddpg_job(
+                _td3_job(
                     python=args.python,
                     device=args.device,
                     base=base,
                     group="E3",
                     label="distance_tsp_visible",
                     level=level,
-                    algorithm="td3_bc",
                     sequence="distance_tsp",
                 )
             )
             jobs.append(
-                _td3_ddpg_job(
+                _td3_job(
                     python=args.python,
                     device=args.device,
                     base=base,
                     group="E3",
                     label="distance_tsp_blind",
                     level=level,
-                    algorithm="td3_bc",
                     sequence="distance_tsp",
                     blind=True,
                 )
@@ -293,14 +277,13 @@ def build_jobs(args):
                     if budget == 6 and weight_name == "w50-50":
                         continue
                     label = f"qos{budget}/{weight_name}"
-                    job = _td3_ddpg_job(
+                    job = _td3_job(
                         python=args.python,
                         device=args.device,
                         base=base,
                         group="E4",
                         label=label,
                         level=level,
-                        algorithm="td3_bc",
                         sequence="priga",
                     )
                     command = list(job.command)
@@ -324,14 +307,13 @@ def build_jobs(args):
                 ("yang", "yang_td3"),
             ):
                 jobs.append(
-                    _td3_ddpg_job(
+                    _td3_job(
                         python=args.python,
                         device=args.device,
                         base=base,
                         group="E5",
                         label=label,
                         level=level,
-                        algorithm="td3_bc",
                         sequence=sequence,
                         blind=True,
                     )
@@ -364,14 +346,13 @@ def build_jobs(args):
             job_id = f"E1/ca_td3/{level}"
             if job_id not in existing:
                 jobs.append(
-                    _td3_ddpg_job(
+                    _td3_job(
                         python=args.python,
                         device=args.device,
                         base=base,
                         group="E1",
                         label="ca_td3",
                         level=level,
-                        algorithm="td3_bc",
                         sequence="priga",
                     )
                 )

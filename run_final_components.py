@@ -188,10 +188,10 @@ def _e1_d3qn_job(
         "--output_root",
         str(output_root),
         *launch_profiles.d3qn_behavior_cli_args(
-            launch_profiles.SA_D3QN_PROFILE
+            launch_profiles.SA_D3QN_REPAIR_PROFILE
         ),
         *launch_profiles.navigation_cli_args(
-            launch_profiles.SA_D3QN_PROFILE
+            launch_profiles.SA_D3QN_REPAIR_PROFILE
         ),
         "--a2g_blind",
         "--device",
@@ -207,7 +207,7 @@ def _e1_d3qn_job(
         output_root / level / "d3qn",
         tuple(command),
         a2g_blind=True,
-        launch_profile=launch_profiles.SA_D3QN_PROFILE.name,
+        launch_profile=launch_profiles.SA_D3QN_REPAIR_PROFILE.name,
     )
 
 
@@ -510,7 +510,10 @@ def validate_completed_job(job: Job, config: dict, eval_payload: dict, history) 
         return False
     if config.get("preflight_allowed_failure") is not False:
         return False
-    if not eval_payload.get("eval_best") and not eval_payload.get("best"):
+    best = eval_payload.get("eval_best") or eval_payload.get("best")
+    if not isinstance(best, dict) or not best:
+        return False
+    if best.get("episode") is None or int(best["episode"]) <= 0:
         return False
     if not eval_payload.get("history"):
         return False

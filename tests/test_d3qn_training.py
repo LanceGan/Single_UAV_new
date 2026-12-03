@@ -1,22 +1,26 @@
 import hashlib
 import json
+import math
 from argparse import Namespace
 from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 
 from D3QN import D3QNAgent
 from Train_D3QN import (
     D3QN_G2A_STATE_SCHEMA,
     D3QN_STATE_SCHEMA,
     checkpoint_paths,
+    configured_acceptance_radius_m,
     create_parser,
     epsilon_at_step,
     evaluation_action,
+    navigation_action_mask,
     run_training,
 )
-from discrete_actions import DiscreteActionCodec
+from discrete_actions import DiscreteActionCodec, FinalDiscreteActionCodec
 from evaluate_d3qn import load_d3qn_checkpoint, load_d3qn_run_context
 from simulation_protocol import PROTOCOL
 
@@ -27,6 +31,52 @@ def _map_hashes():
         name: hashlib.sha256((data_dir / name).read_bytes()).hexdigest()
         for name in ("Radio_datas.npz", "Radio_datas_A2G.npz")
     }
+
+
+def test_navigation_action_mask_forbids_hover_and_wrong_headings_far_away():
+    state = np.asarray([0.2, 0.2, 0.2, 0.0, 0.0, 0.0, 0.1], dtype=np.float32)
+    codec = FinalDiscreteActionCodec()
+    valid = navigation_action_mask(state, codec, 30.0)
+
+    assert 0 not in valid
+    assert valid.size > 0
+    for index in valid:
+        _speed, heading = codec.decode(index)
+        assert abs(math.atan2(math.sin(heading), math.cos(heading))) <= math.radians(30.0) + 1e-9
+
+
+def test_configured_acceptance_radius_stays_in_protocol_meters():
+    args = Namespace(acceptance_radius_m=10.0)
+
+    assert configured_acceptance_radius_m(args) == pytest.approx(10.0)
+
+
+def test_d3qn_policy_snapshot_restores_online_and_target_network():
+    agent = D3QNAgent(
+        state_dim=7,
+        action_dim=33,
+        hidden_dim=16,
+        learning_rate=1e-4,
+        batch_size=2,
+        seed=1,
+        device="cpu",
+    )
+    snapshot = agent.snapshot_policy()
+    before = {
+        key: value.detach().clone()
+        for key, value in agent.online_network.state_dict().items()
+    }
+    with torch.no_grad():
+        for parameter in agent.online_network.parameters():
+            parameter.add_(1.0)
+        for parameter in agent.target_network.parameters():
+            parameter.add_(2.0)
+    agent.restore_policy(snapshot)
+
+    for key, value in agent.online_network.state_dict().items():
+        assert torch.equal(value, before[key])
+    for key, value in agent.target_network.state_dict().items():
+        assert torch.equal(value, snapshot["target"][key])
 
 
 def _config(**overrides):

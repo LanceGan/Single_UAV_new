@@ -33,10 +33,12 @@ from simulation_protocol import PROTOCOL
 
 GATE_EPISODES = 100
 GATE_EVAL_INTERVAL = 5
-GATE_ROOT = ROOT / "journal_results" / "e5-official-v2" / "navigation-gates"
+GATE_ROOT = (
+    ROOT / "journal_results" / "e5-official-v2" / "repair-gates-v4"
+)
 ORDERS_PATH = ROOT / "journal_results" / "e5-official-v2" / "orders.json"
 GATE_PIPELINES = (
-    "drm_ho",
+    "communication_tsp_ca_td3",
     "distance_tsp_ca_td3",
     "eega_td3",
     "sa_d3qn",
@@ -202,10 +204,14 @@ def inspect_result(job: GateJob, returncode: int, elapsed_s: float) -> dict:
         return result
     history = payload.get("history", [])
     best = payload.get("eval_best") or payload.get("best") or {}
+    best_episode = best.get("episode")
+    if best_episode is None or int(best_episode) <= 0:
+        result["gate_status"] = "invalid_online_selection"
+        return result
     result.update(classify_gate(history))
     result.update(
         {
-            "eval_best_episode": best.get("episode"),
+            "eval_best_episode": best_episode,
             "eval_best_mission_complete": best.get("mission_complete"),
             "eval_best_qos_feasible": best.get("qos_feasible"),
             "eval_best_visited": best.get("visited_inspection_points"),

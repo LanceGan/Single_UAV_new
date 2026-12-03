@@ -21,9 +21,8 @@ from evaluate_policy import (
 )
 from final_launch_profiles import (
     PROFILE_VERSION,
-    get_profile_for_algorithm,
+    get_profile_for_run_config,
     profile_metadata,
-    run_config_matches_profile,
 )
 from simulation_protocol import PROTOCOL
 from training_config import ALGORITHMS
@@ -133,6 +132,11 @@ def _eval_best(run_dir: Path) -> dict:
     best = payload.get("eval_best") or payload.get("best")
     if not isinstance(best, dict) or not best:
         raise ValueError("eval_history.json does not contain eval_best")
+    episode = best.get("episode")
+    if episode is None or int(episode) <= 0:
+        raise ValueError(
+            "eval_best must come from an online training episode > 0"
+        )
     return best
 
 
@@ -156,11 +160,7 @@ def inspect_run(run_dir: Path, machine: str):
         raise ValueError(f"run does not have a successful full-mission preflight: {run_dir}")
     if bool(config.get("preflight_allowed_failure", False)):
         raise ValueError(f"run explicitly allowed an infeasible preflight: {run_dir}")
-    profile = get_profile_for_algorithm(config.get("algorithm"))
-    if not run_config_matches_profile(config, profile):
-        raise ValueError(
-            f"run does not match frozen launch profile {profile.name!r}: {run_dir}"
-        )
+    profile = get_profile_for_run_config(config)
     if config.get("algorithm") == "d3qn":
         load_d3qn_run_context(run_dir)
     else:

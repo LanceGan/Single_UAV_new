@@ -24,6 +24,7 @@ from astar_teacher import AStarTeacher, load_or_plan_teacher_path
 from demonstration import linear_decay
 from reward_curriculum import build_curriculum
 from navigation_pretraining import (
+    make_g2a_safe_navigation_dataset,
     make_target_bearing_dataset,
     pretrain_target_bearing_actor,
 )
@@ -154,10 +155,35 @@ def create_parser():
         help="maximum absolute target-relative heading residual for the residual actor",
     )
     parser.add_argument(
+        "--navigation_speed_floor_mps",
+        type=float,
+        default=0.0,
+        help="minimum speed while the current target is outside the goal radius",
+    )
+    parser.add_argument(
+        "--navigation_goal_radius_m",
+        type=float,
+        default=10.0,
+        help="distance below which the navigation speed floor is disabled",
+    )
+    parser.add_argument("--actor_learning_rate", type=float, default=1e-4)
+    parser.add_argument("--critic_learning_rate", type=float, default=1e-3)
+    parser.add_argument("--actor_update_frequency", type=int, default=1)
+    parser.add_argument(
         "--target_bearing_pretrain_updates",
         type=int,
         default=0,
         help="supervised target-bearing updates before TD3 training",
+    )
+    parser.add_argument(
+        "--safe_navigation_pretraining",
+        action="store_true",
+        help="initialise from one complete G2A-aware, A2G-blind MapGuide route",
+    )
+    parser.add_argument(
+        "--rollback_on_regression",
+        action="store_true",
+        help="restore the best evaluated actor after a worse evaluation",
     )
     parser.add_argument(
         "--target_bearing_pretrain_samples",
@@ -375,8 +401,27 @@ if args.target_bearing_pretrain_updates > 0:
         )
     if args.target_bearing_anchor_weight < 0.0:
         parser.error("--target_bearing_anchor_weight must be non-negative")
+    if args.safe_navigation_pretraining:
+        if not FINAL_PROTOCOL:
+            parser.error("safe navigation pretraining requires final protocol")
+        if args.heading_representation != "target_bearing_residual":
+            parser.error(
+                "safe navigation pretraining requires target-bearing residual"
+            )
+        if args.target_bearing_pretrain_updates <= 0:
+            parser.error(
+                "safe navigation pretraining requires target-bearing updates"
+            )
 if not 0.0 < args.heading_residual_limit_deg <= 180.0:
     parser.error("--heading_residual_limit_deg must be in (0, 180]")
+if not 0.0 <= args.navigation_speed_floor_mps <= PROTOCOL.speed_max_mps:
+    parser.error("--navigation_speed_floor_mps is outside the legal speed range")
+if args.navigation_goal_radius_m <= 0.0:
+    parser.error("--navigation_goal_radius_m must be positive")
+if args.actor_learning_rate <= 0.0 or args.critic_learning_rate <= 0.0:
+    parser.error("actor and critic learning rates must be positive")
+if args.actor_update_frequency <= 0:
+    parser.error("--actor_update_frequency must be positive")
 curriculum = build_curriculum(
     args.curriculum,
     args.episodes,
@@ -567,6 +612,11 @@ if args.preflight_only:
     "progress_schema": World.PROGRESS_SCHEMA,
     "heading_representation": args.heading_representation,
     "heading_residual_limit_deg": args.heading_residual_limit_deg,
+    "navigation_speed_floor_mps": args.navigation_speed_floor_mps,
+    "navigation_goal_radius_m": args.navigation_goal_radius_m,
+    "actor_learning_rate": args.actor_learning_rate,
+    "critic_learning_rate": args.critic_learning_rate,
+    "actor_update_frequency": args.actor_update_frequency,
     "reward_profile": args.reward_profile,
     "curriculum": (
         curriculum.schedule() if curriculum is not None
@@ -608,6 +658,8 @@ if args.preflight_only:
 # Build a fresh fixed-seed evaluation world for each checkpoint comparison.
 eval_context = load_run_context(output_paths["root"])
 eval_best_report = None
+best_policy_snapshot = None
+rollback_events = []
 eval_history = []
 
 # Legacy terrain constructors seed NumPy internally; restore the run seed.
@@ -633,8 +685,8 @@ kwargs = {
     "train_path": train_path,
     "gamma": gamma,
     "net_width": net_width,
-    "a_lr": 1e-4,
-    "c_lr": 1e-3,
+        "a_lr": args.actor_learning_rate,
+        "c_lr": args.critic_learning_rate,
     "Q_batchsize": 256,
     "device": args.device,
     "action_order": "final" if FINAL_PROTOCOL else "legacy",
@@ -642,6 +694,9 @@ kwargs = {
     "heading_residual_limit_rad": math.radians(
         args.heading_residual_limit_deg
     ),
+        "navigation_speed_floor_mps": args.navigation_speed_floor_mps,
+        "navigation_goal_radius_m": args.navigation_goal_radius_m,
+        "actor_update_frequency": args.actor_update_frequency,
 }
 model = TD3(**kwargs)
 model_path = str(output_paths["model_prefix"])
@@ -649,11 +704,17 @@ mkdir(str(output_paths["model_prefix"].parent))
 
 pretrain_result = None
 if args.target_bearing_pretrain_updates > 0:
-    pretrain_states, pretrain_actions = make_target_bearing_dataset(
-        world,
-        samples=args.target_bearing_pretrain_samples,
-        seed=args.seed,
-    )
+    safe_teacher = None
+    if args.safe_navigation_pretraining:
+        pretrain_states, pretrain_actions, safe_teacher = (
+            make_g2a_safe_navigation_dataset(world)
+        )
+    else:
+        pretrain_states, pretrain_actions = make_target_bearing_dataset(
+            world,
+            samples=args.target_bearing_pretrain_samples,
+            seed=args.seed,
+        )
     pretrain_result = pretrain_target_bearing_actor(
         model.actor,
         pretrain_states,
@@ -661,6 +722,7 @@ if args.target_bearing_pretrain_updates > 0:
         updates=args.target_bearing_pretrain_updates,
         seed=args.seed,
     )
+    pretrain_result["safe_navigation_teacher"] = safe_teacher
     model.set_navigation_anchor(
         pretrain_states,
         pretrain_actions,
@@ -679,6 +741,8 @@ if args.target_bearing_pretrain_updates > 0:
         for key, value in pretrain_report.items()
         if key not in ("visits", "reward_terms", "map_hashes")
     }
+    # Pretraining is initialization/reference only. Formal eval_best selection
+    # starts at the first online evaluation (episode > 0).
     (output_paths["root"] / "pretrained_navigation_eval.json").write_text(
         json.dumps(
             {
@@ -961,19 +1025,41 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         writer.add_scalar('eval/outage_time', report["outage_time_s"], episode)
         writer.add_scalar('eval/boundary_collisions', report["boundary_violations"], episode)
         writer.add_scalar('eval/max_stall_run', report["max_stall_run"], episode)
-        if stage_number == 3 and (
+        current_selection_key = selection_key(
+            report,
+            args.objective_w1,
+            args.objective_w2,
+        )
+        new_best = stage_number == 3 and (
             eval_best_report is None
-            or (
-                selection_key(report, args.objective_w1, args.objective_w2)
-                < selection_key(
-                    eval_best_report,
-                    args.objective_w1,
-                    args.objective_w2,
-                )
+            or current_selection_key
+            < selection_key(
+                eval_best_report,
+                args.objective_w1,
+                args.objective_w2,
             )
-        ):
+        )
+        if new_best:
             eval_best_report = {**report, "episode": episode}
             model.save("eval_best", model_path)
+            best_policy_snapshot = model.snapshot_policy()
+        elif (
+            args.rollback_on_regression
+            and best_policy_snapshot is not None
+            and current_selection_key
+            > selection_key(
+                eval_best_report,
+                args.objective_w1,
+                args.objective_w2,
+            )
+        ):
+            model.restore_policy(best_policy_snapshot)
+            rollback_events.append(
+                {
+                    "episode": episode,
+                    "restored_best_episode": eval_best_report["episode"],
+                }
+            )
         (output_paths["root"] / "eval_history.json").write_text(json.dumps(
             {
                 "eval_best": (
@@ -1092,6 +1178,14 @@ if len(ep_rewards) > 200:
         curriculum_boundary_event_penalty_s=np.asarray(
             episode_boundary_penalties
         ),
+        rollback_event_episode=np.asarray(
+            [item["episode"] for item in rollback_events],
+            dtype=int,
+        ),
+        rollback_restored_episode=np.asarray(
+            [item["restored_best_episode"] for item in rollback_events],
+            dtype=int,
+        ),
     )
 else:
     np.savez(output_paths["root"] / 'UAV_TD3_improved', ep_rewards=ep_rewards, ep_guided=ep_guided, 
@@ -1107,6 +1201,14 @@ else:
         curriculum_stall_penalty_s=np.asarray(episode_stall_penalties),
         curriculum_boundary_event_penalty_s=np.asarray(
             episode_boundary_penalties
+        ),
+        rollback_event_episode=np.asarray(
+            [item["episode"] for item in rollback_events],
+            dtype=int,
+        ),
+        rollback_restored_episode=np.asarray(
+            [item["restored_best_episode"] for item in rollback_events],
+            dtype=int,
         ),
     )
 

@@ -34,8 +34,11 @@ from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v2" / "mac"
-ORDERS_PATH = ROOT / "journal_results" / "e5-official-v2" / "orders.json"
+FORMAL_ROOT = (
+    ROOT / "journal_results" / "e5-official-v3-repair-formal"
+)
+OUTPUT_ROOT = FORMAL_ROOT / "mac"
+ORDERS_PATH = FORMAL_ROOT / "orders.json"
 LEVELS = ("low", "medium", "high")
 
 
@@ -104,8 +107,8 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
     jobs: list[Job] = []
 
     e5_groups = (
-        ("communication_tsp_ca_td3", "ca_td3"),
-        ("eega_td3", "eega_td3"),
+        ("communication_tsp_ca_td3", "ca_td3_repair"),
+        ("eega_td3", "eega_td3_repair"),
     )
     for group, profile_name in e5_groups:
         profile = get_profile(profile_name)
@@ -286,9 +289,16 @@ def complete(job: Job) -> bool:
     profile = get_profile(job.launch_profile)
     if not run_config_matches_profile(config, profile):
         return False
+    best = eval_payload.get("eval_best") or eval_payload.get("best")
+    if (
+        not isinstance(best, dict)
+        or not best
+        or best.get("episode") is None
+        or int(best["episode"]) <= 0
+    ):
+        return False
     if not (
-        eval_payload.get("eval_best")
-        and eval_payload.get("history")
+        eval_payload.get("history")
         and "episode_rewards" in history.files
         and "episode_guided" in history.files
     ):

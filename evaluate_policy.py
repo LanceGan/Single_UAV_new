@@ -136,6 +136,8 @@ class RunContext:
     arrival_mode: str = "segment"
     heading_representation: str = "absolute"
     heading_residual_limit_rad: float = math.pi
+    navigation_speed_floor_mps: float = 0.0
+    navigation_goal_radius_m: float = 10.0
     protocol: object = PROTOCOL
 
     @property
@@ -291,6 +293,21 @@ def load_run_context(
     heading_residual_limit_rad = math.radians(
         heading_residual_limit_deg
     )
+    navigation_speed_floor_mps = float(
+        config.get("navigation_speed_floor_mps", 0.0)
+    )
+    if not 0.0 <= navigation_speed_floor_mps <= PROTOCOL.speed_max_mps:
+        raise ValueError(
+            "run_config.json navigation_speed_floor_mps is outside "
+            "the legal speed range"
+        )
+    navigation_goal_radius_m = float(
+        config.get("navigation_goal_radius_m", acceptance_radius_m)
+    )
+    if navigation_goal_radius_m <= 0.0:
+        raise ValueError(
+            "run_config.json navigation_goal_radius_m must be positive"
+        )
     if a2g_blind and config["variant"] == "AB":
         raise ValueError("a2g_blind runs cannot use the AB map-neighborhood variant")
     expected_dim = (World.BASE_STATE_DIM - (1 if a2g_blind else 0)
@@ -340,6 +357,8 @@ def load_run_context(
         arrival_mode=arrival_mode,
         heading_representation=heading_representation,
         heading_residual_limit_rad=heading_residual_limit_rad,
+        navigation_speed_floor_mps=navigation_speed_floor_mps,
+        navigation_goal_radius_m=navigation_goal_radius_m,
     )
 
 
@@ -399,6 +418,8 @@ def load_actor(
     final_action_order=False,
     heading_representation="absolute",
     heading_residual_limit_rad=math.pi,
+    navigation_speed_floor_mps=0.0,
+    navigation_goal_radius_m=10.0,
 ):
     checkpoint = Path(checkpoint)
     if not checkpoint.is_file():
@@ -429,6 +450,8 @@ def load_actor(
                 net_width,
                 max_action,
                 heading_residual_limit_rad=heading_residual_limit_rad,
+                navigation_speed_floor_mps=navigation_speed_floor_mps,
+                navigation_goal_radius_m=navigation_goal_radius_m,
             ).cpu()
         else:
             actor_class = FinalActor if final_action_order else Actor
@@ -545,6 +568,8 @@ def evaluate_checkpoint(context, checkpoint):
         final_action_order=context.protocol_mode == "final",
         heading_representation=context.heading_representation,
         heading_residual_limit_rad=context.heading_residual_limit_rad,
+        navigation_speed_floor_mps=context.navigation_speed_floor_mps,
+        navigation_goal_radius_m=context.navigation_goal_radius_m,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)

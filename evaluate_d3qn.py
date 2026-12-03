@@ -72,6 +72,7 @@ class D3QNRunContext:
     max_speed_mps: float = 0.25
     acceptance_radius_m: float = 5.0
     arrival_mode: str = "segment"
+    navigation_heading_limit_deg: float = 180.0
 
     @property
     def action_repeat(self):
@@ -199,6 +200,13 @@ def load_d3qn_run_context(
     arrival_mode = str(config.get("arrival_mode", "segment"))
     if arrival_mode not in World.ARRIVAL_MODES:
         raise ValueError(f"unsupported arrival_mode {arrival_mode!r}")
+    navigation_heading_limit_deg = float(
+        config.get("navigation_heading_limit_deg", 180.0)
+    )
+    if not 0.0 < navigation_heading_limit_deg <= 180.0:
+        raise ValueError(
+            "navigation_heading_limit_deg must be in (0, 180]"
+        )
     return D3QNRunContext(
         run_dir=run_dir,
         config=config,
@@ -226,6 +234,7 @@ def load_d3qn_run_context(
         ),
         acceptance_radius_m=acceptance_radius_m,
         arrival_mode=arrival_mode,
+        navigation_heading_limit_deg=navigation_heading_limit_deg,
     )
 
 
@@ -336,7 +345,33 @@ def evaluate_checkpoint(context, checkpoint):
     def act(state):
         with torch.no_grad():
             tensor = torch.as_tensor(state, dtype=torch.float32).unsqueeze(0)
-            action_index = int(network(tensor).argmax(dim=1).item())
+            q_values = network(tensor)[0].cpu().numpy()
+        action_index = int(np.argmax(q_values))
+        target_distance_m = math.hypot(
+            float(state[2]),
+            float(state[3]),
+        ) * 2000.0
+        limit = math.radians(context.navigation_heading_limit_deg)
+        if (
+            target_distance_m > context.acceptance_radius_m
+            and limit < math.pi
+        ):
+            target_bearing = math.atan2(
+                float(state[3]),
+                float(state[2]),
+            )
+            valid = []
+            for index in range(1, len(codec)):
+                _speed, heading = codec.decode(index)
+                error = abs(
+                    math.atan2(
+                        math.sin(float(heading) - target_bearing),
+                        math.cos(float(heading) - target_bearing),
+                    )
+                )
+                if error <= limit:
+                    valid.append(index)
+            action_index = int(valid[np.argmax(q_values[valid])])
         action = np.asarray(codec.decode(action_index), dtype=float)
         if context.protocol_mode != "final":
             action[1] *= distance_scale
@@ -345,7 +380,10 @@ def evaluate_checkpoint(context, checkpoint):
     report, trace = rollout(context, _build_world(context), act)
     report["checkpoint"] = str(Path(checkpoint).resolve())
     report["checkpoint_metadata"] = metadata
-    report["policy_mode"] = "deterministic D3QN argmax (epsilon=0, no MapGuide)"
+    report["policy_mode"] = (
+        "deterministic D3QN argmax with frozen navigation safety mask "
+        "(epsilon=0, no runtime MapGuide)"
+    )
     return report, trace
 
 

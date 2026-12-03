@@ -58,6 +58,27 @@ def test_residual_heading_limit_bounds_deviation_from_target_bearing():
     assert torch.all(deviation <= math.radians(45.0) + 1e-6)
 
 
+def test_navigation_speed_floor_applies_only_outside_goal_radius():
+    actor = TargetBearingResidualActor(
+        8,
+        32,
+        torch.tensor([20.0, math.pi]),
+        navigation_speed_floor_mps=5.0,
+        navigation_goal_radius_m=10.0,
+    )
+    with torch.no_grad():
+        actor.speed_head.bias.fill_(-20.0)
+    far = torch.zeros((1, 8), dtype=torch.float32)
+    far[0, 2] = 0.2
+    far[0, 3] = 0.2
+    near = far.clone()
+    near[0, 2] = 0.003
+    near[0, 3] = 0.003
+
+    assert actor(far)[0, 0] == 5.0
+    assert actor(near)[0, 0] < 5.0
+
+
 def test_td3_can_use_target_bearing_residual_actor(tmp_path):
     agent = TD3(
         env_with_Dead=True,
@@ -72,6 +93,39 @@ def test_td3_can_use_target_bearing_residual_actor(tmp_path):
     try:
         assert isinstance(agent.actor, TargetBearingResidualActor)
         assert isinstance(agent.actor_target, TargetBearingResidualActor)
+    finally:
+        agent.writer.close()
+
+
+def test_td3_policy_snapshot_restores_actor_and_target(tmp_path):
+    agent = TD3(
+        env_with_Dead=True,
+        state_dim=8,
+        action_dim=2,
+        max_action=np.array([20.0, math.pi]),
+        train_path=str(tmp_path),
+        net_width=16,
+        action_order="final",
+        heading_representation="target_bearing_residual",
+    )
+    try:
+        snapshot = agent.snapshot_policy()
+        before = {
+            key: value.detach().clone()
+            for key, value in agent.actor.state_dict().items()
+        }
+        with torch.no_grad():
+            for parameter in agent.actor.parameters():
+                parameter.add_(1.0)
+            for parameter in agent.actor_target.parameters():
+                parameter.add_(2.0)
+        agent.restore_policy(snapshot)
+        for key, value in agent.actor.state_dict().items():
+            assert torch.equal(value, before[key])
+        assert all(
+            torch.equal(value, snapshot["actor_target"][key])
+            for key, value in agent.actor_target.state_dict().items()
+        )
     finally:
         agent.writer.close()
 

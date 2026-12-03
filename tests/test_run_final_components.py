@@ -105,7 +105,10 @@ def test_e1_d3qn_drops_old_mapguide_pretraining(monkeypatch, tmp_path):
     assert command[command.index("--pretrain_demo_episodes") + 1] == "0"
     assert command[command.index("--pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "8000"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "10"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "20"
+    assert command[command.index("--learning_rate") + 1] == "2e-05"
+    assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
+    assert "--rollback_on_regression" in command
     assert command[command.index("--epsilon_start") + 1] == "1"
     assert command[command.index("--epsilon_end") + 1] == "0.05"
     assert "--a2g_blind" in command
@@ -187,6 +190,17 @@ def _valid_config(job):
         "target_bearing_pretrain_updates": profile.target_bearing_pretrain_updates,
         "target_bearing_pretrain_samples": profile.target_bearing_pretrain_samples,
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+        "navigation_speed_floor_mps": (
+            profile.navigation_speed_floor_mps
+        ),
+        "navigation_goal_radius_m": profile.navigation_goal_radius_m,
+        "safe_navigation_pretraining": (
+            profile.safe_navigation_pretraining
+        ),
+        "rollback_on_regression": profile.rollback_on_regression,
+        "actor_learning_rate": profile.actor_learning_rate,
+        "critic_learning_rate": profile.critic_learning_rate,
+        "actor_update_frequency": profile.actor_update_frequency,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
         "target_bearing_pretraining": {
@@ -220,6 +234,10 @@ def _valid_config(job):
                 ),
                 "mapguide_navigation_pretrain_trajectories": 0,
                 "mapguide_navigation_pretrain_updates": 0,
+                "learning_rate": profile.learning_rate,
+                "navigation_heading_limit_deg": (
+                    profile.navigation_heading_limit_deg
+                ),
             }
         )
     elif profile.algorithm == "ppo":
@@ -273,6 +291,11 @@ def test_completed_job_validation_rejects_stale_profile(monkeypatch, tmp_path):
     assert components.validate_completed_job(
         job, config, eval_payload, _History()
     )
+    eval_payload["eval_best"]["episode"] = 0
+    assert not components.validate_completed_job(
+        job, config, eval_payload, _History()
+    )
+    eval_payload["eval_best"]["episode"] = 25
 
     config["teacher"] = "mapguide"
     config["pretrain_demo_episodes"] = 40

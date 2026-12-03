@@ -59,6 +59,8 @@ class TargetBearingResidualActor(nn.Module):
         net_width,
         maxaction,
         heading_residual_limit_rad=math.pi,
+        navigation_speed_floor_mps=0.0,
+        navigation_goal_radius_m=10.0,
     ):
         super().__init__()
         self.l1 = nn.Linear(state_dim, net_width)
@@ -68,10 +70,18 @@ class TargetBearingResidualActor(nn.Module):
         self.heading_residual_head = nn.Linear(net_width, 1)
         self.maxaction = maxaction
         self.heading_residual_limit_rad = float(heading_residual_limit_rad)
+        self.navigation_speed_floor_mps = float(navigation_speed_floor_mps)
+        self.navigation_goal_radius_m = float(navigation_goal_radius_m)
         if not 0.0 < self.heading_residual_limit_rad <= math.pi:
             raise ValueError(
                 "heading_residual_limit_rad must be in (0, pi]"
             )
+        if not 0.0 <= self.navigation_speed_floor_mps <= float(maxaction[0]):
+            raise ValueError(
+                "navigation_speed_floor_mps must be in [0, max speed]"
+            )
+        if self.navigation_goal_radius_m <= 0.0:
+            raise ValueError("navigation_goal_radius_m must be positive")
         nn.init.zeros_(self.heading_residual_head.weight)
         nn.init.zeros_(self.heading_residual_head.bias)
 
@@ -88,4 +98,22 @@ class TargetBearingResidualActor(nn.Module):
             + heading_raw * self.heading_residual_limit_rad
         )
         heading = torch.atan2(torch.sin(heading), torch.cos(heading))
+        if self.navigation_speed_floor_mps > 0.0:
+            # The final World stores target offsets normalized by its 20-unit
+            # square, so each state unit represents 2000 m / 20 = 100 m.
+            target_distance_m = torch.sqrt(
+                state[:, 2].square() + state[:, 3].square()
+            ).unsqueeze(1) * 2000.0
+            speed = torch.where(
+                target_distance_m > self.navigation_goal_radius_m,
+                torch.maximum(
+                    speed,
+                    torch.as_tensor(
+                        self.navigation_speed_floor_mps,
+                        dtype=speed.dtype,
+                        device=speed.device,
+                    ),
+                ),
+                speed,
+            )
         return torch.cat([speed, heading.unsqueeze(1)], dim=1)

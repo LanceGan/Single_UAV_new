@@ -203,6 +203,17 @@ def create_parser():
         type=int,
         default=0,
     )
+    parser.add_argument(
+        "--navigation_heading_limit_deg",
+        type=float,
+        default=180.0,
+        help="mask non-hover actions whose heading is too far from the target bearing",
+    )
+    parser.add_argument(
+        "--rollback_on_regression",
+        action="store_true",
+        help="restore the best evaluated Q-network after a worse evaluation",
+    )
     return parser
 
 
@@ -222,10 +233,84 @@ def checkpoint_paths(run_dir):
     }
 
 
+def navigation_action_mask(state, codec, heading_limit_deg):
+    limit = math.radians(float(heading_limit_deg))
+    if limit >= math.pi:
+        return np.arange(len(codec), dtype=int)
+    target_bearing = math.atan2(float(state[3]), float(state[2]))
+    valid = []
+    for index in range(1, len(codec)):
+        _speed, heading = codec.decode(index)
+        error = abs(
+            math.atan2(
+                math.sin(float(heading) - target_bearing),
+                math.cos(float(heading) - target_bearing),
+            )
+        )
+        if error <= limit:
+            valid.append(index)
+    return np.asarray(valid, dtype=int)
+
+
+def select_navigation_action(
+    agent,
+    codec,
+    state,
+    *,
+    epsilon,
+    heading_limit_deg,
+    acceptance_radius_m,
+):
+    target_distance_m = (
+        math.hypot(float(state[2]), float(state[3])) * 2000.0
+    )
+    if target_distance_m <= acceptance_radius_m:
+        return int(agent.select_action(state, epsilon=epsilon))
+    valid = navigation_action_mask(state, codec, heading_limit_deg)
+    if agent.rng.random() < float(epsilon):
+        return int(agent.rng.choice(valid))
+    with torch.no_grad():
+        q_values = agent.online_network(
+            torch.as_tensor(
+                state,
+                dtype=torch.float32,
+                device=agent.device,
+            ).unsqueeze(0)
+        )[0].cpu().numpy()
+    return int(valid[np.argmax(q_values[valid])])
+
+
+def configured_acceptance_radius_m(args) -> float:
+    """Return the protocol-space acceptance radius without unit conversion."""
+    return float(
+        getattr(
+            args,
+            "acceptance_radius_m",
+            PROTOCOL.acceptance_radius_m,
+        )
+    )
+
+
 def evaluation_action(agent, codec):
     """Adapt epsilon-free discrete argmax to World's Variant-A action vector."""
     def act(state):
-        return codec.decode(agent.select_action(state, epsilon=0.0))
+        action_index = select_navigation_action(
+            agent,
+            codec,
+            state,
+            epsilon=0.0,
+            heading_limit_deg=getattr(
+                agent,
+                "navigation_heading_limit_deg",
+                180.0,
+            ),
+            acceptance_radius_m=getattr(
+                agent,
+                "navigation_acceptance_radius_m",
+                PROTOCOL.acceptance_radius_m,
+            ),
+        )
+        return codec.decode(action_index)
     return act
 
 
@@ -361,7 +446,7 @@ def make_mapguide_discrete_dataset(
     """Collect safe single-leg discrete labels from randomized MapGuide starts."""
     rng = np.random.default_rng(int(seed))
     world.reset()
-    guide = MapGuide(world, use_a2g=True)
+    guide = MapGuide(world, use_a2g=not world.a2g_blind)
     targets = np.asarray(
         [[user.x, user.y] for user in world.Users],
         dtype=float,
@@ -689,6 +774,10 @@ def run_training(
     )
     agent.demo_weight = float(getattr(args, "demo_weight", 1.0))
     agent.demo_margin = float(getattr(args, "demo_margin", 0.8))
+    agent.navigation_heading_limit_deg = float(
+        getattr(args, "navigation_heading_limit_deg", 180.0)
+    )
+    agent.navigation_acceptance_radius_m = configured_acceptance_radius_m(args)
     replay = DiscreteReplayBuffer(
         state_dim, args.buffer, args.seed,
         demo_capacity=args.buffer, demo_fraction=demo_fraction,
@@ -857,6 +946,8 @@ def run_training(
     episode_guided = []
     eval_history = []
     eval_best = None
+    best_policy_snapshot = None
+    rollback_events = []
     best_reward = -float("inf")
     global_step = 0
 
@@ -871,6 +962,8 @@ def run_training(
         pretrain_report = evaluator(agent, codec, context, evaluation_world)
         pretrain_eval = {"episode": 0, **pretrain_report}
         eval_history.append(pretrain_eval)
+        # Keep the pretraining evaluation as provenance, but never let it
+        # occupy eval_best or the best-policy snapshot used for rollback.
         metadata = {
             "episode": 0,
             "global_step": 0,
@@ -947,8 +1040,20 @@ def run_training(
             epsilon = epsilon_at_step(
                 global_step, args.epsilon_start, args.epsilon_end, args.epsilon_decay_steps
             )
-            action_index = (guided_action_index(episode) if guided_run
-                            else agent.select_action(state, epsilon))
+            action_index = (
+                guided_action_index(episode)
+                if guided_run
+                else select_navigation_action(
+                    agent,
+                    codec,
+                    state,
+                    epsilon=epsilon,
+                    heading_limit_deg=float(
+                        getattr(args, "navigation_heading_limit_deg", 180.0)
+                    ),
+                    acceptance_radius_m=configured_acceptance_radius_m(args),
+                )
+            )
             decision_state = state
             block_reward = 0.0
             for offset in range(action_repeat):
@@ -1056,9 +1161,27 @@ def run_training(
             report = evaluator(agent, codec, context, evaluation_world)
             item = {"episode": episode, **report}
             eval_history.append(item)
-            if eval_best is None or selection_key(report) < selection_key(eval_best):
+            current_selection_key = selection_key(report)
+            new_best = (
+                eval_best is None
+                or current_selection_key < selection_key(eval_best)
+            )
+            if new_best:
                 eval_best = item
                 agent.save(paths["eval_best"], metadata)
+                best_policy_snapshot = agent.snapshot_policy()
+            elif (
+                bool(getattr(args, "rollback_on_regression", False))
+                and best_policy_snapshot is not None
+                and current_selection_key > selection_key(eval_best)
+            ):
+                agent.restore_policy(best_policy_snapshot)
+                rollback_events.append(
+                    {
+                        "episode": episode,
+                        "restored_best_episode": eval_best["episode"],
+                    }
+                )
             (run_dir / "eval_history.json").write_text(
                 json.dumps({"selection": config["model_selection"], "best": eval_best,
                             "history": eval_history}, indent=2, ensure_ascii=False),
@@ -1081,6 +1204,14 @@ def run_training(
         eval_episodes=eval_episodes,
         eval_success=eval_success,
         eval_objective_s=eval_objective,
+        rollback_event_episode=np.asarray(
+            [item["episode"] for item in rollback_events],
+            dtype=int,
+        ),
+        rollback_restored_episode=np.asarray(
+            [item["restored_best_episode"] for item in rollback_events],
+            dtype=int,
+        ),
     )
     _write_training_plot(run_dir, rewards, episode_losses, epsilons)
     return run_dir

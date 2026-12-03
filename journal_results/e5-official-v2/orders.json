@@ -1,8 +1,8 @@
 {
   "protocol_version": "paper-final-v1",
-  "launch_profile_version": "e5-official-v1",
+  "launch_profile_version": "e5-official-v2-repair",
   "cache_schema": "final-orders-v2",
-  "source_fingerprint": "87427b06a16b5bad1c3124878a4764b735daa60196e4f8c01acd533f94e74e78",
+  "source_fingerprint": "ffdb5db303afb840a6bd353cbee79afe79a4b2f50e3d0ad09fba36be24aa0b32",
   "orders": {
     "drm_ho": {
       "low": {
