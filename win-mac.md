@@ -2,9 +2,9 @@
 
 分支：`feat/final-mac`
 
-协议：`paper-final-v1`
+协议：`paper-final-v2-b10`
 
-启动 profile：`e5-official-v2-repair`
+启动 profile：`e5-official-v3-b10`
 
 权威任务分配：`E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`
 
@@ -38,7 +38,7 @@ horizon、seed、地图、动作输出或 evaluation interval。
 离线初始化只生成 actor 初始权重。正式评估和部署调用确定性 actor，
 不运行 MapGuide。预训练 ep0 只写入 provenance，不能成为 `eval_best`。
 
-`repair-gates-v4` 的四条 100-episode low-load gate 已全部通过：
+`repair-gates-v4` 是历史 20 MHz 门禁，B10 协议必须重新运行门禁。
 
 | Pipeline | 在线 best | 巡检/上传 | QoS | `T+tau` | 最长连续中断 |
 |---|---:|---|---|---:|---:|
@@ -55,13 +55,13 @@ Mac 先冻结完整顺序：
 
 ```bash
 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v3-repair-formal \
+  --output_root journal_results/e5-official-v4-b10 \
   --levels low medium high \
   --plan_only
 ```
 
 Windows 每台机器都必须使用与 Mac 完全相同的
-`journal_results/e5-official-v3-repair-formal/orders.json`。各机器把它放到自己的
+`journal_results/e5-official-v4-b10/orders.json`。各机器把它放到自己的
 `run_final_e5.py --output_root` 根目录下。
 
 Windows checkout 必须保持 LF 行尾。建议仓库本地配置：
@@ -76,7 +76,7 @@ git config core.autocrlf input
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v3-repair-formal/win1 \
+  --output_root journal_results/e5-official-v4-b10/win1 \
   --pipeline drm_ho \
   --pipeline capud_priga_ppo \
   --levels low medium high \
@@ -90,7 +90,7 @@ python run_final_e5.py \
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v3-repair-formal/win2 \
+  --output_root journal_results/e5-official-v4-b10/win2 \
   --pipeline distance_tsp_ca_td3 \
   --pipeline sa_d3qn \
   --pipeline mco_astar_eeap_pso \
@@ -117,13 +117,13 @@ training/final checkpoints
 ```
 
 用 `build_final_sync_bundle.py` 生成 actor bundle 和 SHA-256 manifest。Mac 按
-bundle 中的 `e5-official-v2-repair` profile、地图哈希、顺序、episode 数和 checkpoint
+bundle 中的 `e5-official-v3-b10` profile、地图哈希、顺序、episode 数和 checkpoint
 哈希核验后，再做统一 CPU 复评。
 
 输出根统一为：
 
 ```text
-journal_results/e5-official-v3-repair-formal/
+journal_results/e5-official-v4-b10/
 ```
 
 `repair-gates-v2*` 属于失败的旧门禁，`repair-gates-v3` 未包含 D3QN

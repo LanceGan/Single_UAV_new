@@ -715,7 +715,7 @@ def main():
     parser.add_argument(
         "--output_root",
         type=Path,
-        default=ROOT / "journal_results" / "e5-official-v2",
+        default=ROOT / "journal_results" / "e5-official-v4-b10",
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
     parser.add_argument(

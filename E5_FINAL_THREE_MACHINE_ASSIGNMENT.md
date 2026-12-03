@@ -1,6 +1,6 @@
 # E5 最终三机实验分配
 
-本文件冻结 `e5-official-v2-repair` 的正式 E5 执行协议。正式 E5 是八条
+本文件冻结 `e5-official-v3-b10` 的正式 E5 执行协议。正式 E5 是八条
 **自包含 pipeline**，不再从旧 E1/E3 目录借用 actor。所有学习任务必须
 由 `final_launch_profiles.py` 生成命令，并由同一 profile 校验完成状态。
 
@@ -16,7 +16,8 @@ Windows 机器拉取 `feat/final-mac` 时必须保留本地未提交改动，禁
 所有学习器的验收半径统一使用协议米制 `acceptance_radius_m=10`。训练、
 内部评估和独立复评不得再做 `/100` 归一化换算。
 
-`repair-gates-v4` 的 100-episode low-load gate 已全部通过：
+`repair-gates-v4` 是历史 B20 门禁，不能作为 B10 正式结果。切换为
+10 MHz 后必须重新运行导航门禁。历史 B20 结果如下：
 
 | Pipeline | 在线 eval-best | 巡检/上传 | QoS | `T` | `tau` | 最长连续中断 |
 |---|---:|---|---|---:|---:|---:|
@@ -28,7 +29,8 @@ Windows 机器拉取 `feat/final-mac` 时必须保留本地未提交改动，禁
 四条 gate 的部署评估均为确定性 actor，不运行 MapGuide，也不加探索噪声。
 预训练 `episode=0` 只作为 provenance 和初始化，不参与 `eval_best` 排名。
 上表是稳定性门禁结果，不等同于 Low/Medium/High 的 3000-episode 正式结果；
-正式训练仍必须写入全新的 `e5-official-v3-repair-formal` 输出根。
+B10 正式训练必须写入全新的
+`journal_results/e5-official-v4-b10` 输出根。
 
 ### 奖励口径
 
@@ -89,14 +91,14 @@ A2G-blind 轨迹用于 actor 监督初始化。评估和部署只调用学习到
 正式输出根统一为：
 
 ```text
-journal_results/e5-official-v3-repair-formal
+journal_results/e5-official-v4-b10
 ```
 
 在任何机器启动前，先在 Mac 生成并冻结完整顺序：
 
 ```bash
 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v3-repair-formal \
+  --output_root journal_results/e5-official-v4-b10 \
   --levels low medium high \
   --plan_only
 ```
@@ -104,8 +106,8 @@ python3 run_final_e5.py \
 该命令生成：
 
 ```text
-journal_results/e5-official-v3-repair-formal/orders.json
-journal_results/e5-official-v3-repair-formal/matrix_manifest.json
+journal_results/e5-official-v4-b10/orders.json
+journal_results/e5-official-v4-b10/matrix_manifest.json
 ```
 
 `orders.json` 的 source fingerprint 包含 `run_final_e5.py`、
@@ -131,7 +133,7 @@ journal_results/e5-official-v3-repair-formal/matrix_manifest.json
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v3-repair-formal/win1 \
+  --output_root journal_results/e5-official-v4-b10/win1 \
   --pipeline drm_ho \
   --pipeline capud_priga_ppo \
   --levels low medium high \
@@ -146,7 +148,7 @@ episode、horizon、网络宽度、seed 或 evaluation interval。
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v3-repair-formal/win2 \
+  --output_root journal_results/e5-official-v4-b10/win2 \
   --pipeline distance_tsp_ca_td3 \
   --pipeline sa_d3qn \
   --pipeline mco_astar_eeap_pso \
@@ -195,7 +197,7 @@ Wu 的巡检顺序由 Wu A*-PSO 自己搜索，不得用 PRIGA 顺序代替。
 1. 用 `build_final_sync_bundle.py` 导出 `eval_best` actor；
 2. 同时同步 `run_config.json`、`eval_history.json`、
    `training_history.npz`、日志和 SHA-256 manifest；
-3. Mac 校验 commit、`e5-official-v2-repair` profile、地图 SHA、episode 数和
+3. Mac 校验 commit、`e5-official-v3-b10` profile、地图 SHA、episode 数和
    checkpoint 文件；
 4. 用统一命令重评；
 5. 只有重评结果进入最终 JSON/CSV 和论文。
@@ -213,12 +215,13 @@ python3 -m pytest -q \
   tests/test_build_final_sync_bundle.py
 
 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v3-repair-formal \
+  --output_root journal_results/e5-official-v4-b10 \
   --levels low medium high \
   --plan_only
 ```
 
 检查各机器 manifest 中 pipeline、顺序、profile、输出路径和
-`--a2g_blind` 均正确。`repair-gates-v4` 的四条 100-episode gate 已全部
-通过；正式训练仍必须使用全新的 v3 输出根，并在 250/500/1000 episode
-等里程碑复核巡检完成率、上传量和 longest contiguous outage。
+`--a2g_blind` 均正确。B10 的 100-episode gate 需要重新运行；不得把历史
+B20 `repair-gates-v4` 结果当作 B10 结果。正式训练必须使用全新输出根，
+并在 250/500/1000 episode 等里程碑复核巡检完成率、上传量和
+longest contiguous outage。

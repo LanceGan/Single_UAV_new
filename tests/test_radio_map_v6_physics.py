@@ -12,8 +12,16 @@ class Tests(unittest.TestCase):
     def setUp(self): self.c=Config()
     def test_link_budget(self):
         self.assertAlmostEqual(float(dbm_to_w(46)),39.8107170553,8)
-        self.assertAlmostEqual(10*np.log10(noise_w(20e6,9)*1000),-91.9897000434,8)
-        self.assertAlmostEqual(10*np.log10(noise_w(20e6,5)*1000),-95.9897000434,8)
+        self.assertAlmostEqual(
+            10*np.log10(noise_w(self.c.bandwidth_ul_hz,9)*1000),
+            -95.0,
+            8,
+        )
+        self.assertAlmostEqual(
+            10*np.log10(noise_w(self.c.bandwidth_ul_hz,5)*1000),
+            -99.0,
+            8,
+        )
     def test_geometry(self):
         b,box=build_environment(self.c); b2,box2=build_environment(self.c)
         np.testing.assert_array_equal(b,b2); np.testing.assert_array_equal(box,box2)
@@ -69,7 +77,10 @@ class Tests(unittest.TestCase):
         np.testing.assert_array_equal(dl['outage_probability'],dl['sector_outage_evaluation'][np.arange(2),dl['selected_sector']])
         np.testing.assert_allclose(ul['mean_snr_linear'],ul['sector_mean_snr_linear'].max(axis=1))
         np.testing.assert_allclose(ul['mean_snr_db'],10*np.log10(ul['mean_snr_linear']))
-        np.testing.assert_allclose(ul['shannon_rate_from_mean_snr_bps'],20e6*np.log2(1+ul['mean_snr_linear']))
+        np.testing.assert_allclose(
+            ul['shannon_rate_from_mean_snr_bps'],
+            c.bandwidth_ul_hz * np.log2(1+ul['mean_snr_linear']),
+        )
         ss=sample_instantaneous_uplink_snr(ul['sector_mean_snr_linear'],los,np.random.default_rng(2))
         self.assertTrue(np.all(ss>=0))
     def test_npz_and_batch_invariance(self):

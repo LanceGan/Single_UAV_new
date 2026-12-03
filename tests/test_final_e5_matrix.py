@@ -514,7 +514,7 @@ def test_e5_completion_rejects_capud_with_absolute_heading(tmp_path):
     assert not matrix._is_complete(run, pipeline, "low", order)
 
 
-def test_retained_deterministic_mco_results_record_zero_training_episodes():
+def test_old_b20_deterministic_results_are_not_reused_for_b10():
     pipeline = next(
         item
         for item in matrix.PIPELINES
@@ -526,4 +526,9 @@ def test_retained_deterministic_mco_results_record_zero_training_episodes():
         config = json.loads((run / "run_config.json").read_text(encoding="utf-8"))
         assert config["episodes"] == 0
         assert config["training_episodes"] == 0
-        assert matrix._is_complete(run, pipeline, level, config["order"])
+        assert not matrix._is_complete(
+            run,
+            pipeline,
+            level,
+            config["order"],
+        )

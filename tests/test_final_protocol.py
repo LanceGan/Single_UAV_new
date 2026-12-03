@@ -56,7 +56,11 @@ def test_frozen_protocol_values_and_payload_conservation():
 
 
 def test_radio_map_config_cannot_drift_from_canonical_protocol():
-    config_path = Path(__file__).resolve().parents[1] / "configs" / "radio_map_v6.json"
+    config_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs"
+        / "radio_map_v6_b10.json"
+    )
     config = json.loads(config_path.read_text(encoding="utf-8"))
     assert config["area_m"] == PROTOCOL.area_m
     assert config["grid_m"] == PROTOCOL.map_resolution_m

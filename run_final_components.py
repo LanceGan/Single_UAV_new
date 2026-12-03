@@ -635,7 +635,7 @@ def main() -> None:
     output_root = (
         ROOT
         / "journal_results"
-        / "e5-official-v2"
+        / "e5-official-v4-b10"
         / "components"
         / args.machine
     )

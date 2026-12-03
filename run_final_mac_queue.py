@@ -35,7 +35,7 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 FORMAL_ROOT = (
-    ROOT / "journal_results" / "e5-official-v3-repair-formal"
+    ROOT / "journal_results" / "e5-official-v4-b10"
 )
 OUTPUT_ROOT = FORMAL_ROOT / "mac"
 ORDERS_PATH = FORMAL_ROOT / "orders.json"

@@ -19,7 +19,7 @@ from run_final_e5 import (
 from simulation_protocol import PROTOCOL
 
 
-DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v2"
+DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v4-b10"
 
 
 def _commit() -> str:

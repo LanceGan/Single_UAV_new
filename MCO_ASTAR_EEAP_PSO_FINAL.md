@@ -1,6 +1,6 @@
 # MCO-A* + EEAP-PSO: final implementation
 
-> Protocol: `paper-final-v1`
+> Protocol: `paper-final-v2-b10`
 > Status: implementation and three-level validation complete
 > Full E5 learning-baseline matrix: deliberately not run
 

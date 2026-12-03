@@ -28,7 +28,8 @@ def test_gate_builds_four_low_load_100_episode_jobs():
         assert command[command.index("--total_steps") + 1] == str(
             PROTOCOL.horizon_steps
         )
-        assert "repair-gates-v4" in job.output.parts
+        assert "repair-gates-v1" in job.output.parts
+        assert "e5-official-v4-b10" in job.output.parts
 
 
 def test_gate_commands_preserve_blind_profiles():

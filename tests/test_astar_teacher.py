@@ -29,7 +29,7 @@ def low_path(tmp_path_factory):
 def test_teacher_path_is_cached_and_reused(low_path, tmp_path_factory):
     positions, meta = low_path
     assert positions.shape[1] == 2 and len(positions) > 100
-    assert meta["objective_s"] == pytest.approx(161.5)
+    assert meta["objective_s"] == pytest.approx(194.0)
     again, meta_again = load_or_plan_teacher_path("low", (1, 6, 2, 3, 5, 4), cache_dir=meta["cache_dir"])
     np.testing.assert_allclose(again, positions)
     assert meta_again["from_cache"]
@@ -51,7 +51,7 @@ def test_continuous_teacher_replays_astar_objective(low_path):
         while not done:
             state, _, done, t, terminal = world.step_inside(teacher.action(), state, t)
     assert terminal
-    assert t * world.delta_T + world.trans_delay * world.delta_T == pytest.approx(161.5)
+    assert t * world.delta_T + world.trans_delay * world.delta_T == pytest.approx(194.0)
 
 
 def test_d3qn_demo_pairs_follow_the_astar_trajectory(low_path, tmp_path):

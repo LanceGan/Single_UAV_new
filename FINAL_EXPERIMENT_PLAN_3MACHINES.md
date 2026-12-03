@@ -11,7 +11,7 @@
 
 > Date: 2026-12-01  
 > Branch: `feat/sumulation_final`  
-> Protocol: `paper-final-v1`  
+> Protocol: `paper-final-v2-b10`
 > Scope: the original E1-E5 matrix only. Wu et al. and CAPUD are excluded
 > from this plan and must not be launched.
 
@@ -27,7 +27,7 @@ Every reported run must use the same protocol:
 - `C_max <= 5 s`;
 - `qos_enforcement = continue`;
 - Low/Medium/High total payloads of `450/900/1500 MB`;
-- the frozen maps under `results/radio_maps_v6`;
+- the frozen maps under `results/radio_maps_v6_b10`;
 - seed `1`;
 - deterministic guide-free `eval_best` evaluation;
 - full upload, all eight inspection points, and reaching the endpoint are

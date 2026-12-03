@@ -18,7 +18,11 @@ import numpy as np
 VERSION = 'P3-radio-map-final-6.0'
 BS_XY = np.array([[477.,456.],[1489.,489.],[463.,1378.],[1348.,1489.]])
 BORESIGHT = np.array([-120.,0.,120.])
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[1] / 'configs' / 'radio_map_v6.json'
+DEFAULT_CONFIG_PATH = (
+    Path(__file__).resolve().parents[1]
+    / 'configs'
+    / 'radio_map_v6_b10.json'
+)
 
 @dataclass(frozen=True)
 class Config:
@@ -28,8 +32,8 @@ class Config:
     bs_height_m: float = 25.
     fc_dl_ghz: float = 2.
     fc_ul_ghz: float = 2.
-    bandwidth_dl_hz: float = 20e6
-    bandwidth_ul_hz: float = 20e6
+    bandwidth_dl_hz: float = 10e6
+    bandwidth_ul_hz: float = 10e6
     bs_sector_dbm: float = 46.
     uav_dbm: float = 20.
     nf_uav_db: float = 9.

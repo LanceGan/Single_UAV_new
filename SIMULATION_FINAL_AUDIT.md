@@ -68,7 +68,7 @@ changed until this table is confirmed.
 | Inspection points | 6 | 6 | Match |
 | Area | 2 km x 2 km | 2 km x 2 km | Match |
 | Carrier frequency | 2 GHz | 2 GHz | Match |
-| Bandwidth | 20 MHz | 20 MHz in current evaluation helper | Audit every training/evaluation entry |
+| Bandwidth | 10 MHz | 10 MHz in the current protocol and B10 maps | Audit every training/evaluation entry |
 | A2G noise | -100 dBm | -100 dBm | Match |
 | G2A noise | -100 dBm | approximately -140 dBm | Resolve before map/outage regeneration |
 | GBS transmit power | 0.15 W | 0.1 W | Change or revise manuscript |

@@ -115,7 +115,7 @@ def test_relabeled_mapguide_demonstration_completes_mission(variant):
         while not done:
             action = world.absolute_to_action(guide.action())
             state, _, done, t, terminal = world.step_inside(action, state, t)
-    assert terminal and t * world.delta_T == pytest.approx(172.0)
+    assert terminal and t * world.delta_T == pytest.approx(185.5)
 
 
 def test_boundary_crossing_clips_each_coordinate_and_keeps_penalty():

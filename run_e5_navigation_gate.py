@@ -34,9 +34,9 @@ from simulation_protocol import PROTOCOL
 GATE_EPISODES = 100
 GATE_EVAL_INTERVAL = 5
 GATE_ROOT = (
-    ROOT / "journal_results" / "e5-official-v2" / "repair-gates-v4"
+    ROOT / "journal_results" / "e5-official-v4-b10" / "repair-gates-v1"
 )
-ORDERS_PATH = ROOT / "journal_results" / "e5-official-v2" / "orders.json"
+ORDERS_PATH = ROOT / "journal_results" / "e5-official-v4-b10" / "orders.json"
 GATE_PIPELINES = (
     "communication_tsp_ca_td3",
     "distance_tsp_ca_td3",

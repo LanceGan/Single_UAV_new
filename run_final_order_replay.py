@@ -37,7 +37,9 @@ from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-ORDERS_PATH = ROOT / "journal_results" / "e5-official-v2" / "orders.json"
+ORDERS_PATH = (
+    ROOT / "journal_results" / "e5-official-v4-b10" / "orders.json"
+)
 LEVELS = ("low", "medium", "high")
 METHODS = (
     "priga",
