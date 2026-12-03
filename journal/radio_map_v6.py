@@ -291,14 +291,14 @@ def generate(kind,c,outdir,batch=128,plot=True):
         matplotlib.use('Agg')
         import matplotlib.pyplot as plt
         from matplotlib.patches import Rectangle
-        key='outage_probability' if kind=='G2A' else 'mean_snr_db'
+        key='coverage_probability' if kind=='G2A' else 'mean_snr_db'
         data=result[key]
         fig,ax=plt.subplots(figsize=(6.6,5.7),layout='constrained')
         im=ax.pcolormesh(axis,axis,np.ma.masked_invalid(data),shading='nearest',cmap='viridis',**({'vmin':0,'vmax':1} if kind=='G2A' else {}))
         for x,y,x2,y2,h in boxes: ax.add_patch(Rectangle((x,y),x2-x,y2-y,fill=False,edgecolor='white',linewidth=.25,alpha=.5))
         ax.scatter(bs[:,0],bs[:,1],marker='^',c='white',edgecolors='black',s=45,label='GBS')
-        ax.set(xlabel='X (m)',ylabel='Y (m)',xlim=(0,c.area_m),ylim=(0,c.area_m),aspect='equal',title=('G2A outage probability' if kind=='G2A' else 'A2G nominal SNR (dB)'))
-        fig.colorbar(im,ax=ax,label='Outage probability' if kind=='G2A' else 'Mean-power SNR (dB)'); ax.legend(loc='upper right')
+        ax.set(xlabel='X (m)',ylabel='Y (m)',xlim=(0,c.area_m),ylim=(0,c.area_m),aspect='equal',title=('G2A coverage probability' if kind=='G2A' else 'A2G nominal SNR (dB)'))
+        fig.colorbar(im,ax=ax,label='Coverage probability' if kind=='G2A' else 'Mean-power SNR (dB)'); ax.legend(loc='upper right')
         fig.savefig(outdir/f'RadioMap_{kind}.png',dpi=180); plt.close(fig)
     mainkey='outage_probability' if kind=='G2A' else 'mean_snr_db'; data=result[mainkey]
     print(f'{kind}: {xx.shape}, {len(boxes)} buildings, LoS fraction={result["sector_los"].mean():.6f}, {mainkey} min/max={data.min():.6g}/{data.max():.6g}',flush=True)

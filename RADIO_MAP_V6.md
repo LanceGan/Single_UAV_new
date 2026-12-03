@@ -29,9 +29,23 @@ results/radio_maps_v6_b10/RadioMap_G2A.npz
 results/radio_maps_v6_b10/RadioMap_A2G.npz
 ```
 
+Re-render publication figures from an existing validated pair without altering
+the maps:
+
+```bash
+python3 plot_radio_maps_v6.py \
+  --directory results/radio_maps_v6_b10
+```
+
 All map arrays use metres and `[y, x]` or `[y, x, sector]` axes. Sector
 `3 * gbs_index + boresight_index` belongs to boresight angles
 `[-120, 0, 120] deg`.
+
+The G2A NPZ stores both fields, with
+`coverage_probability = 1 - outage_probability`. The standalone G2A review
+figure displays coverage probability so that bright regions correspond to
+reliable coverage; all planning, QoS, and outage calculations continue to use
+the stored outage probability.
 
 ## Validate and query
 
