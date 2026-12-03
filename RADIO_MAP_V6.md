@@ -49,7 +49,7 @@ the stored outage probability.
 
 The standalone map rendering follows the established V5 map style: 28-level
 contour fills, major ticks at `0/1000/2000 m`, a heavy square frame, and no
-building-outline clutter. GBS locations remain marked for orientation.
+building-outline or GBS-marker clutter.
 
 ## Validate and query
 

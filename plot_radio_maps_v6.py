@@ -62,7 +62,6 @@ def _plot_map(
         x = np.asarray(payload["x_m"], dtype=float)
         y = np.asarray(payload["y_m"], dtype=float)
         values = np.asarray(payload[value_key], dtype=float)
-        bs = np.asarray(payload["bs_xyz_m"], dtype=float)
         metadata = json.loads(str(payload["metadata_json"]))
     config = Config(**metadata["config"])
 
@@ -83,17 +82,6 @@ def _plot_map(
         antialiased=False,
     )
     mesh.set_edgecolor("none")
-    axis.scatter(
-        bs[:, 0],
-        bs[:, 1],
-        marker="^",
-        c="white",
-        edgecolors="black",
-        s=34,
-        linewidth=0.5,
-        zorder=5,
-        label="GBS",
-    )
     axis.set_xlim(0, config.area_m)
     axis.set_ylim(0, config.area_m)
     axis.set_xticks([0, 1000, 2000])
@@ -117,17 +105,6 @@ def _plot_map(
         pad=0.025,
     )
     colorbar.set_label(colorbar_label)
-    axis.legend(
-        loc="lower right",
-        bbox_to_anchor=(1.0, 1.015),
-        frameon=True,
-        framealpha=1.0,
-        facecolor="white",
-        fancybox=False,
-        edgecolor="#4A4A4A",
-        fontsize=5.5,
-    )
-
     stem = directory / f"RadioMap_{kind}"
     figure.canvas.draw()
     if require_matplotlib_panel_alignment is None:
