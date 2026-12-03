@@ -105,3 +105,33 @@ parameter object and the declared config hash.
 For the B10 pair, validation reports G2A outage-probability median `0.0519`,
 A2G nominal SNR range `10.72–33.61 dB`, and median `26.42 dB`. The underlying
 building geometry hash is unchanged from the B20 map pair.
+
+## Dense-scene B10 review pair
+
+A separate review pair increases the building footprint from `20%` to `25%`,
+building density from `50` to `150 buildings/km²`, and the building-height
+range from `5–40 m` to `10–70 m`. It uses 600 non-overlapping square
+buildings, each approximately `40.82 m` on a side.
+
+```text
+configs/radio_map_v6_b10_dense.json
+results/radio_maps_v6_b10_dense/
+```
+
+Generate, validate, and render with:
+
+```bash
+python3 generate_radio_maps_v6.py \
+  --config configs/radio_map_v6_b10_dense.json \
+  --outdir results/radio_maps_v6_b10_dense
+
+python3 validate_radio_maps_v6.py results/radio_maps_v6_b10_dense \
+  --expected-config configs/radio_map_v6_b10_dense.json
+
+PYTHONPATH="$HOME/.codex/skills/nature-figure/scripts" \
+python3 plot_radio_maps_v6.py \
+  --directory results/radio_maps_v6_b10_dense
+```
+
+This review pair does not change `paper-final-v2-b10` or its active
+`results/radio_maps_v6_b10` map directory.
