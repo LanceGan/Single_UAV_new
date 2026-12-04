@@ -12,7 +12,7 @@ from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v5-dense"
+DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v6-map-aware"
 DEFAULT_SOURCES = (
     DEFAULT_OUTPUT_ROOT / "full-mission-gates-v1" / "gate_summary.json",
     DEFAULT_OUTPUT_ROOT / "capud-g2a-tsp-gates-v1" / "gate_summary.json",

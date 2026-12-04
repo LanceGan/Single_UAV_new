@@ -130,6 +130,40 @@ def test_final_context_accepts_exact_protocol(tmp_path):
     assert world.arrival_mode == "endpoint"
 
 
+def test_final_dual_lookahead_context_uses_five_steps(tmp_path):
+    from evaluate_policy import (
+        DUAL_LOOKAHEAD_STATE_SCHEMA,
+        _build_world,
+        load_run_context,
+    )
+
+    config = _final_config()
+    config.update(
+        {
+            "state_dim": 24,
+            "variant": "AB",
+            "map_neighborhood_steps": 5,
+            "state_schema": DUAL_LOOKAHEAD_STATE_SCHEMA,
+            "acceptance_radius_m": 10.0,
+            "arrival_mode": "endpoint",
+            "heading_representation": "target_bearing_residual",
+            "heading_residual_limit_deg": 30.0,
+            "a2g_blind": False,
+        }
+    )
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+
+    context = load_run_context(tmp_path)
+    world = _build_world(context)
+
+    assert context.map_neighborhood_steps == 5
+    assert world.map_neighborhood_steps == 5
+    assert world.state_dim == 24
+
+
 def test_final_context_without_arrival_fields_replays_frozen_segment_protocol(tmp_path):
     from evaluate_policy import load_run_context
 

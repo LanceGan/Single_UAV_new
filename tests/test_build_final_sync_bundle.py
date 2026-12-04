@@ -6,7 +6,11 @@ import pytest
 
 from build_final_sync_bundle import inspect_run, main, sha256_file
 from evaluate_d3qn import D3QN_G2A_STATE_SCHEMA
-from evaluate_policy import STATE_SCHEMA, _map_hashes
+from evaluate_policy import (
+    DUAL_LOOKAHEAD_STATE_SCHEMA,
+    STATE_SCHEMA,
+    _map_hashes,
+)
 from final_launch_profiles import (
     CA_TD3_PROFILE,
     PROFILE_VERSION,
@@ -16,8 +20,13 @@ from simulation_protocol import PROTOCOL
 
 
 def _run_dir(tmp_path, *, algorithm="td3_bc", dist_max=None):
+    profile = (
+        SA_D3QN_REPAIR_PROFILE
+        if algorithm == "d3qn"
+        else CA_TD3_PROFILE
+    )
     run = tmp_path / "journal_results" / "final-v6" / "mac" / "E5" / "method"
-    run = run / "baseline" / "low" / algorithm
+    run = run / profile.variant / "low" / algorithm
     run.mkdir(parents=True)
     config = {
         "algorithm": algorithm,
@@ -32,8 +41,13 @@ def _run_dir(tmp_path, *, algorithm="td3_bc", dist_max=None):
         "state_dim": 8,
         "qos_constraint": "max_contiguous_outage",
         "uav_h": PROTOCOL.uav_altitude_m / 100.0,
-        "state_schema": STATE_SCHEMA,
-        "variant": "baseline",
+        "state_schema": (
+            DUAL_LOOKAHEAD_STATE_SCHEMA
+            if profile.variant == "AB"
+            else STATE_SCHEMA
+        ),
+        "variant": profile.variant,
+        "map_neighborhood_steps": profile.map_neighborhood_steps,
         "total_steps": PROTOCOL.horizon_steps,
         "qos_enforcement": "continue",
         "outage_probability_threshold": PROTOCOL.outage_probability_threshold,
@@ -54,11 +68,6 @@ def _run_dir(tmp_path, *, algorithm="td3_bc", dist_max=None):
         "objective_w1": 0.5,
         "objective_w2": 0.5,
     }
-    profile = (
-        SA_D3QN_REPAIR_PROFILE
-        if algorithm == "d3qn"
-        else CA_TD3_PROFILE
-    )
     config.update(
         {
             "a2g_blind": profile.a2g_blind,
@@ -174,7 +183,7 @@ def test_inspect_run_records_actor_and_metrics(tmp_path):
 
     record = inspect_run(run, "mac")
 
-    assert record["run_id"].startswith("E5__method__low__td3_bc")
+    assert record["run_id"].startswith("E5__method__AB__low__td3_bc")
     assert record["actor"].name == "td3_bc_td3_actoreval_best.pth"
     assert record["actor_sha256"] == sha256_file(record["actor"])
     assert record["launch_profile"]["version"] == PROFILE_VERSION

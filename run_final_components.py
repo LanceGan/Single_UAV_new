@@ -105,8 +105,6 @@ def _common_sinr(
         ",".join(str(node) for node in order),
         "--output_root",
         str(output_root),
-        "--variant",
-        "baseline",
         "--device",
         device,
     ]
@@ -123,6 +121,8 @@ def _ca_profile(*, blind: bool):
         name="ca_td3_blind",
         a2g_blind=True,
         state_dim=7,
+        variant="baseline",
+        map_neighborhood_steps=1,
     )
 
 
@@ -135,6 +135,18 @@ def _ca_flags(*, blind: bool = False) -> list[str]:
     if blind:
         command.append("--a2g_blind")
     return command
+
+
+def _e3_ca_profile(*, blind: bool):
+    profile = launch_profiles.CA_TD3_REPAIR_PROFILE
+    if not blind:
+        return profile
+    return replace(
+        profile,
+        name="ca_td3_blind",
+        a2g_blind=True,
+        state_dim=7,
+    )
 
 
 def _e1_ca_job(
@@ -152,7 +164,12 @@ def _e1_ca_job(
         trainer="ca_td3",
         order=order,
         output_root=output_root,
-        actual_run_dir=output_root / "baseline" / level / "td3_bc",
+        actual_run_dir=(
+            output_root
+            / launch_profiles.CA_TD3_PROFILE.variant
+            / level
+            / "td3_bc"
+        ),
         command=tuple(command),
         launch_profile=launch_profiles.CA_TD3_PROFILE.name,
     )
@@ -303,7 +320,13 @@ def _e3_job(
     command = _common_sinr(
         python, level, order, output_root, device, PROTOCOL.outage_budget_s
     )
-    command += _ca_flags(blind=blind)
+    profile = _e3_ca_profile(blind=blind)
+    command += [
+        *launch_profiles.sinr_behavior_cli_args(profile),
+        *launch_profiles.navigation_cli_args(profile),
+    ]
+    if blind:
+        command.append("--a2g_blind")
     return Job(
         f"E3/{label}/{level}",
         "E3",
@@ -311,10 +334,13 @@ def _e3_job(
         "ca_td3",
         order,
         output_root,
-        output_root / "baseline" / level / "td3_bc",
+        output_root
+        / profile.variant
+        / level
+        / "td3_bc",
         tuple(command),
         a2g_blind=blind,
-        launch_profile=_ca_profile(blind=blind).name,
+        launch_profile=profile.name,
     )
 
 
@@ -339,7 +365,10 @@ def _e4a_job(
         "ca_td3",
         order,
         output_root,
-        output_root / "baseline" / level / "td3_bc",
+        output_root
+        / launch_profiles.CA_TD3_PROFILE.variant
+        / level
+        / "td3_bc",
         tuple(command),
         launch_profile=launch_profiles.CA_TD3_PROFILE.name,
     )
@@ -502,7 +531,15 @@ def validate_completed_job(job: Job, config: dict, eval_payload: dict, history) 
         return False
     if not _float_close(config.get("objective_w2"), expected_w2):
         return False
-    if config.get("variant") != "baseline":
+    expected_variant = _command_value(
+        job.command, "--variant", "baseline"
+    )
+    expected_steps = int(
+        _command_value(job.command, "--map_neighborhood_steps", 1)
+    )
+    if config.get("variant") != expected_variant:
+        return False
+    if int(config.get("map_neighborhood_steps", 1)) != expected_steps:
         return False
     if config.get("preflight_success") is not True:
         return False
@@ -635,7 +672,7 @@ def main() -> None:
     output_root = (
         ROOT
         / "journal_results"
-        / "e5-official-v5-dense"
+        / "e5-official-v6-map-aware"
         / "components"
         / args.machine
     )

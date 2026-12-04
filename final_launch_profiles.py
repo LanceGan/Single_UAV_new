@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v5-dense"
+PROFILE_VERSION = "e5-official-v6-map-aware"
 
 
 @dataclass(frozen=True)
@@ -20,6 +20,8 @@ class LaunchProfile:
     target_bearing_pretrain_updates: int
     target_bearing_pretrain_samples: int
     target_bearing_anchor_weight: float
+    variant: str = "baseline"
+    map_neighborhood_steps: int = 1
     acceptance_radius_m: float = 10.0
     arrival_mode: str = "endpoint"
     navigation_speed_floor_mps: float = 0.0
@@ -61,12 +63,16 @@ CA_TD3_PROFILE = LaunchProfile(
     name="ca_td3",
     algorithm="td3_bc",
     a2g_blind=False,
-    state_dim=8,
+    state_dim=24,
     heading_representation="target_bearing_residual",
     heading_residual_limit_deg=30.0,
-    target_bearing_pretrain_updates=4_000,
-    target_bearing_pretrain_samples=40_000,
-    target_bearing_anchor_weight=5.0,
+    target_bearing_pretrain_updates=0,
+    target_bearing_pretrain_samples=0,
+    target_bearing_anchor_weight=0.0,
+    variant="AB",
+    map_neighborhood_steps=5,
+    navigation_speed_floor_mps=5.0,
+    navigation_goal_radius_m=10.0,
 )
 
 EEGA_TD3_PROFILE = LaunchProfile(
@@ -121,6 +127,9 @@ SA_D3QN_PROFILE = LaunchProfile(
 CA_TD3_REPAIR_PROFILE = replace(
     CA_TD3_PROFILE,
     name="ca_td3_repair",
+    state_dim=8,
+    variant="baseline",
+    map_neighborhood_steps=1,
     heading_residual_limit_deg=30.0,
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
@@ -324,6 +333,10 @@ def sinr_behavior_cli_args(profile: LaunchProfile | str) -> list[str]:
         _number(profile.critic_learning_rate),
         "--actor_update_frequency",
         str(profile.actor_update_frequency),
+        "--variant",
+        profile.variant,
+        "--map_neighborhood_steps",
+        str(profile.map_neighborhood_steps),
     ]
     if profile.safe_navigation_pretraining:
         args.append("--safe_navigation_pretraining")
@@ -395,6 +408,13 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
     if bool(config.get("a2g_blind", False)) != profile.a2g_blind:
         return False
     if int(config.get("state_dim", -1)) != profile.state_dim:
+        return False
+    if config.get("variant", "baseline") != profile.variant:
+        return False
+    if (
+        int(config.get("map_neighborhood_steps", 1))
+        != profile.map_neighborhood_steps
+    ):
         return False
     if not _close(config.get("acceptance_radius_m"), profile.acceptance_radius_m):
         return False

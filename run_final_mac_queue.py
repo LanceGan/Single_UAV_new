@@ -36,7 +36,7 @@ from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
 
 ROOT = Path(__file__).resolve().parent
 FORMAL_ROOT = (
-    ROOT / "journal_results" / "e5-official-v5-dense"
+    ROOT / "journal_results" / "e5-official-v6-map-aware"
 )
 OUTPUT_ROOT = FORMAL_ROOT / "mac"
 ORDERS_PATH = FORMAL_ROOT / "orders.json"
@@ -262,6 +262,10 @@ def complete(job: Job) -> bool:
         float(_command_value(job.command, "--guide_prob") or 0.0),
         float(_command_value(job.command, "--guide_min_prob") or 0.0),
     )
+    expected_variant = _command_value(job.command, "--variant") or "baseline"
+    expected_neighborhood_steps = int(
+        _command_value(job.command, "--map_neighborhood_steps") or 1
+    )
     protocol = config.get("protocol") or {}
     common_ok = (
         config.get("protocol_mode") == "final"
@@ -282,7 +286,9 @@ def complete(job: Job) -> bool:
         and _float_close(config.get("guide_min_prob"), expected_guide[1])
         and config.get("qos_enforcement") == "continue"
         and config.get("qos_constraint") == "max_contiguous_outage"
-        and config.get("variant") == "baseline"
+        and config.get("variant") == expected_variant
+        and int(config.get("map_neighborhood_steps", 1))
+        == expected_neighborhood_steps
         and config.get("device") == "cpu"
         and config.get("preflight_success") is True
         and config.get("allow_preflight_failure") is False

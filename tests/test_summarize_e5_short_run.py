@@ -36,7 +36,7 @@ def _write(path, results):
         json.dumps(
             {
                 "protocol_version": "paper-final-v3-b10-dense",
-                "launch_profile_version": "e5-official-v5-dense",
+                "launch_profile_version": "e5-official-v6-map-aware",
                 "results": results,
             }
         ),

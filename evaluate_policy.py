@@ -35,6 +35,12 @@ ROOT = Path(__file__).resolve().parent
 # Checkpoints trained on a different observation layout cannot be replayed in the current World.
 STATE_SCHEMA = ("v4-max-contiguous: uav xy, target-minus-uav xy, pending payload, current contiguous outage usage, A2G SNR, G2A outage probability"
                 "; AB adds 8 target-frame one-step A2G SNR then 8 G2A outage samples")
+DUAL_LOOKAHEAD_STATE_SCHEMA = (
+    "v5-dual-map-lookahead: uav xy, target-minus-uav xy, pending payload, "
+    "current contiguous outage usage, A2G SNR, G2A outage probability; "
+    "AB adds 8 target-frame 5-step (10 m) A2G mean-SNR then "
+    "8 G2A outage-probability samples"
+)
 A2G_BLIND_STATE_SCHEMA = ("v4-max-contiguous-blind: uav xy, target-minus-uav xy, pending payload, "
                           "current contiguous outage usage, "
                           "G2A outage probability (A2G SNR feature denied to sequence baselines)")
@@ -118,6 +124,7 @@ class RunContext:
     order: tuple
     payloads_mb: np.ndarray
     outage_max_s: float
+    map_neighborhood_steps: int = 1
     outage_probability_threshold: float = 0.5
     a2g_blind: bool = False
     total_steps: int = 1000
@@ -310,11 +317,28 @@ def load_run_context(
         )
     if a2g_blind and config["variant"] == "AB":
         raise ValueError("a2g_blind runs cannot use the AB map-neighborhood variant")
+    map_neighborhood_steps = int(
+        config.get("map_neighborhood_steps", 1)
+    )
+    if map_neighborhood_steps <= 0:
+        raise ValueError("map_neighborhood_steps must be positive")
+    if (
+        final
+        and config["variant"] == "AB"
+        and map_neighborhood_steps != 5
+    ):
+        raise ValueError("final AB look-ahead must use exactly five steps")
     expected_dim = (World.BASE_STATE_DIM - (1 if a2g_blind else 0)
                     + (2 * World.NEIGHBOR_DIRECTIONS if config["variant"] == "AB" else 0))
     if int(config["state_dim"]) != expected_dim:
         raise ValueError(f"variant {config['variant']} expects state_dim {expected_dim}, got {config['state_dim']}")
-    expected_schema = A2G_BLIND_STATE_SCHEMA if a2g_blind else STATE_SCHEMA
+    expected_schema = (
+        A2G_BLIND_STATE_SCHEMA
+        if a2g_blind
+        else DUAL_LOOKAHEAD_STATE_SCHEMA
+        if config["variant"] == "AB"
+        else STATE_SCHEMA
+    )
     if config.get("state_schema") != expected_schema:
         raise ValueError(f"run was trained with state schema {config.get('state_schema')!r}, current is {expected_schema!r}")
     if config["qos_constraint"] != "max_contiguous_outage":
@@ -335,6 +359,7 @@ def load_run_context(
         algorithm=config["algorithm"],
         state_dim=int(config["state_dim"]),
         variant=config["variant"],
+        map_neighborhood_steps=map_neighborhood_steps,
         net_width=int(config["net_width"]),
         order=order,
         payloads_mb=payloads,
@@ -513,6 +538,7 @@ def _build_world(context):
             BS_loc=PROTOCOL.gbs_world,
             traverse_sequence=list(context.order),
             variant=context.variant,
+            map_neighborhood_steps=context.map_neighborhood_steps,
             a2g_blind=context.a2g_blind,
             outage_probability_threshold=context.outage_probability_threshold,
             qos_enforcement=context.qos_enforcement,
@@ -545,6 +571,7 @@ def _build_world(context):
         ),
         traverse_sequence=list(context.order),
         variant=context.variant,
+        map_neighborhood_steps=context.map_neighborhood_steps,
         a2g_blind=context.a2g_blind,
         outage_probability_threshold=context.outage_probability_threshold,
         qos_enforcement=context.qos_enforcement,

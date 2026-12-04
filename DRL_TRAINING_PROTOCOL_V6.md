@@ -1,17 +1,31 @@
 # DRL training protocol v6
 
 This document freezes the six learning pipelines in the dense B10 E5 matrix.
-The 100-episode navigation gate is complete, and formal training is approved
-under the conditions below.
+The `e5-official-v6-map-aware` DRM-HO navigation gate passed for all three
+loads and can proceed to formal training.
 
 ## Initialization and teachers
 
-- Only DRM-HO keeps target-bearing navigation pretraining.
-- The other five learning pipelines start from random initialization.
+- All six learning pipelines start from random initialization without
+  data-driven navigation pretraining.
+- DRM-HO no longer uses a target-bearing anchor during online updates.
 - No baseline uses G2A-safe navigation pretraining, a navigation anchor, a
   MapGuide/BC demonstration, or an online teacher.
-- No local-map look-ahead features are added; the final actors use the existing
-  7D/8D current-state observations.
+
+## Map observability
+
+- DRM-HO uses the `AB` action/observation variant with a 24D state:
+  the 8D current state plus eight target-frame directions sampled five control
+  steps ahead. At 20 m/s and 0.1 s per step this is a 10 m horizon.
+- DRM-HO keeps the same far-target `5 m/s` minimum-speed rule used by the
+  other CA-TD3 profiles; this is an action-parameterization constraint, not
+  data-driven pretraining.
+- Each of the eight DRM-HO directions contains the precomputed A2G mean SNR
+  and G2A outage probability.
+- Communication-TSP, Distance-TSP, EEGA, CAPUD and SA-D3QN keep their existing
+  7D/8D current-position observations and do not receive local look-ahead
+  features. Radio maps still enter their training through reward shaping.
+- A2G-blind pipelines never receive an A2G observation or A2G-rate reward.
 
 ## Training reward
 
@@ -23,8 +37,6 @@ maximum-contiguous-outage constraint. Training adds:
 - pending-upload waiting cost with weight `10.0`;
 - for A2G-aware methods only, normalized upload-rate shaping with weight `5.0`
   and reference rate `10 MB/s`.
-
-A2G-blind methods receive no A2G observation or upload-rate reward.
 
 ## Evaluation metrics
 
@@ -41,44 +53,32 @@ Every evaluation records:
 
 Checkpoint selection is best-effort and deterministic: complete mission first,
 then inspection/upload progress, QoS feasibility, QoS excess, and finally
-`T + tau`. The pretraining evaluation at episode 0 never occupies `eval_best`.
+`T + tau`. Only positive training-episode evaluations can occupy `eval_best`.
 
-## Completed 100-episode gate
+## 100-episode gate
 
-All six learning pipelines ran Low/Medium/High for 100 episodes with an
-evaluation every 5 episodes. The machine-readable audit is:
+The previous `e5-official-v5-dense` six-by-three gate remains historical
+provenance. DRM-HO changed its observation layout and initialization, so it
+must pass a fresh three-level 100-episode gate:
 
 ```text
-journal_results/e5-official-v5-dense/short-run-gate-summary.json
-journal_results/e5-official-v5-dense/short-run-gate-summary.csv
+journal_results/e5-official-v6-map-aware/drm-lookahead-gates-v1/gate_summary.json
+journal_results/e5-official-v6-map-aware/drm-lookahead-gates-v1/gate_summary.csv
 ```
 
-Each cell below is `T+tau / Cmax / QoS`, where `Cmax` is the maximum contiguous
-outage at `eval_best`:
+The gate used 100 episodes, an evaluation every 5 episodes, seed 1, the frozen
+DRM order and the existing reward:
 
-| Pipeline | Low | Medium | High |
-|---|---|---|---|
-| DRM-HO | 404.3 / 2.998 / yes | 471.4 / 20.896 / no | 588.7 / 5.164 / no |
-| Communication-TSP + CA-TD3 | 488.1 / 4.403 / yes | 793.9 / 6.665 / no | 865.3 / 6.588 / no |
-| Distance-TSP + CA-TD3 | 815.1 / 19.101 / no | 502.2 / 49.277 / no | 608.4 / 14.709 / no |
-| EEGA + TD3 | 645.3 / 3.830 / yes | 562.9 / 4.852 / yes | 1099.3 / 19.535 / no |
-| G2A-aware TSP + CAPUD-inspired PPO | 603.2 / 19.644 / no | 1030.7 / 21.634 / no | 696.8 / 4.965 / yes |
-| SA-D3QN | 543.1 / 4.775 / yes | 578.9 / 4.282 / yes | 620.8 / 7.784 / no |
+| Level | Last eval | Best eval | Inspection/upload | QoS | `T+tau` | `Cmax` |
+|---|---:|---:|---|---|---:|---:|
+| Low | 100 | 100 | 8/8, 450 MB | yes | 941.6 s | 3.957 s |
+| Medium | 100 | 5 | 8/8, 900 MB | no | 466.2 s | 21.328 s |
+| High | 100 | 75 | 8/8, 1500 MB | no | 1093.1 s | 9.816 s |
 
-Audit outcome:
-
-- 18/18 runs exited successfully and reached 100 episodes;
-- all 18 outputs are protocol-valid and contain an online `eval_best`
-  checkpoint;
-- every pipeline completed 8/8 inspection points and full payload upload in at
-  least one level;
-- QoS-infeasible levels and late-policy regressions are retained as observed
-  results and are not repaired with a teacher;
-- `formal_training_ready=true`.
-
-The short-run gate verifies execution and navigation capability, not final
-3000-episode convergence. A pipeline may still be QoS-infeasible after formal
-training, and that outcome must remain in the final result accounting.
+All three jobs exited with return code 0, finished 100 episodes, retained an
+online `eval_best` checkpoint, and had 8/8 at their final evaluation. The
+Medium/High QoS failures remain valid observed outcomes and are not repaired or
+forced to pass.
 
 ## Formal training
 
@@ -89,7 +89,7 @@ Formal E5 uses a fresh output root and the frozen profiles in
 - deterministic guide-free evaluation every `25` episodes;
 - seed `1`;
 - the frozen order cache in
-  `journal_results/e5-official-v5-dense/orders.json`;
+  `journal_results/e5-official-v6-map-aware/orders.json`;
 - no reuse of short-run checkpoints;
 - the three-machine split in `E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`.
 

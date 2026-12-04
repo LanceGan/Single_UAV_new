@@ -35,6 +35,7 @@ from navigation_pretraining import (
 from mission_preflight import run_preflight
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
+    DUAL_LOOKAHEAD_STATE_SCHEMA,
     STATE_SCHEMA,
     _build_world,
     load_run_context,
@@ -244,6 +245,12 @@ def create_parser():
     )
     parser.add_argument("--variant", choices=World.VARIANTS, default="baseline",
                         help="ablation: baseline (absolute heading), A (target-relative heading), AB (A + map neighborhood)")
+    parser.add_argument(
+        "--map_neighborhood_steps",
+        type=int,
+        default=1,
+        help="look-ahead horizon in 0.1 s control steps for the AB map ring",
+    )
     parser.add_argument("--device", default=None,
                         help="training device override, e.g. cuda or mps")
     parser.add_argument(
@@ -427,6 +434,8 @@ if args.target_bearing_pretrain_updates > 0:
             )
 if not 0.0 < args.heading_residual_limit_deg <= 180.0:
     parser.error("--heading_residual_limit_deg must be in (0, 180]")
+if args.map_neighborhood_steps <= 0:
+    parser.error("--map_neighborhood_steps must be positive")
 if not 0.0 <= args.navigation_speed_floor_mps <= PROTOCOL.speed_max_mps:
     parser.error("--navigation_speed_floor_mps is outside the legal speed range")
 if args.navigation_goal_radius_m <= 0.0:
@@ -553,6 +562,7 @@ world_kwargs = dict(
     users_name='results/datas/Users_'+str(user_num)+'.txt',
     BS_loc=BS_loc, traverse_sequence=trave_order, data_sizes=payloads,
     outage_max_s=outage_max_s, variant=args.variant,
+    map_neighborhood_steps=args.map_neighborhood_steps,
     a2g_blind=args.a2g_blind, objective_w1=args.objective_w1,
     objective_w2=args.objective_w2,
     outage_probability_threshold=args.outage_probability_threshold,
@@ -619,7 +629,13 @@ if args.preflight_only:
     "preflight_allowed_failure": bool(
         args.allow_preflight_failure and not preflight["success"]
     ),
-    "state_schema": A2G_BLIND_STATE_SCHEMA if args.a2g_blind else STATE_SCHEMA,
+    "state_schema": (
+        A2G_BLIND_STATE_SCHEMA
+        if args.a2g_blind
+        else DUAL_LOOKAHEAD_STATE_SCHEMA
+        if args.variant == "AB"
+        else STATE_SCHEMA
+    ),
     "qos_constraint": "max_contiguous_outage",
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",

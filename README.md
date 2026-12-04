@@ -153,14 +153,13 @@ The proposed DRL-IGA demonstrates significant improvements:
 The current refined protocol uses `delta_t = 0.1 s` for both integration and
 actor decisions, the same physical mission horizon, and 10 MHz bandwidth.
 Upload rates are converted to MB/s using `B*log2(1+SINR)/8`. Summary files are
-under `journal_results/e5-official-v5-dense/`. The paths containing `b20` are
+under `journal_results/e5-official-v6-map-aware/`. The paths containing `b20` are
 retained as historical 20 MHz provenance only.
 
 The revised six-DRL training and reward contract is documented in
-`DRL_TRAINING_PROTOCOL_V6.md`. The completed six-method by three-load
-100-episode gate and formal-training readiness audit are summarized in
-`journal_results/e5-official-v5-dense/short-run-gate-summary.json` and
-`short-run-gate-summary.csv`.
+`DRL_TRAINING_PROTOCOL_V6.md`. The completed DRM-HO three-load,
+100-episode look-ahead gate is summarized under
+`journal_results/e5-official-v6-map-aware/drm-lookahead-gates-v1/`.
 
 ## 🚀 Getting Started
 

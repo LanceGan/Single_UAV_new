@@ -19,7 +19,7 @@ from run_final_e5 import (
 from simulation_protocol import PROTOCOL
 
 
-DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v5-dense"
+DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v6-map-aware"
 
 
 def _commit() -> str:
@@ -176,6 +176,8 @@ def _read_result(
         "evaluation_episodes": len(history),
         "eval_best_episode": best.get("episode"),
         "protocol_version": config.get("protocol_version"),
+        "variant": config.get("variant", "baseline"),
+        "map_neighborhood_steps": config.get("map_neighborhood_steps", 1),
         "map_hashes": config.get("map_hashes", best.get("map_hashes")),
         "source_path": str(directory),
         "result_file": str(
@@ -261,6 +263,8 @@ def main() -> None:
         "uploaded_mb",
         "training_episodes",
         "eval_best_episode",
+        "variant",
+        "map_neighborhood_steps",
         "protocol_version",
         "source_path",
     ]

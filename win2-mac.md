@@ -4,7 +4,7 @@
 
 协议：`paper-final-v3-b10-dense`
 
-启动 profile：`e5-official-v5-dense`
+启动 profile：`e5-official-v6-map-aware`
 
 权威任务分配：`E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`
 
@@ -12,9 +12,10 @@
 
 ## 启动条件
 
-B10 六方法 × Low/Medium/High 的 100-episode 门禁已经完成。统一审计文件
-`journal_results/e5-official-v5-dense/short-run-gate-summary.json` 中
-`formal_training_ready=true`。短跑 checkpoint 不得用于正式结果。
+新的 `e5-official-v6-map-aware` DRM-HO 三维 100-episode 门禁已经通过。
+DRM-HO 使用 24D 双地图 10 m 前瞻；Win2 负责的基线保持 7D/8D 当前位置
+观测，radio map 仅通过奖励进入训练。可以等待 Mac 推送通过门禁的 commit 后
+按任务表启动正式训练。
 
 Win2 负责三条自包含 pipeline，共 9 个实例：
 
@@ -45,14 +46,14 @@ git config core.autocrlf input
 复制 Mac 冻结的巡检顺序：
 
 ```bash
-python -c "from pathlib import Path; import shutil; p=Path('journal_results/e5-official-v5-dense/win2'); p.mkdir(parents=True, exist_ok=True); shutil.copy2('journal_results/e5-official-v5-dense/orders.json', p/'orders.json')"
+python -c "from pathlib import Path; import shutil; p=Path('journal_results/e5-official-v6-map-aware/win2'); p.mkdir(parents=True, exist_ok=True); shutil.copy2('journal_results/e5-official-v6-map-aware/orders.json', p/'orders.json')"
 ```
 
 ## 启动正式训练
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v5-dense/win2 \
+  --output_root journal_results/e5-official-v6-map-aware/win2 \
   --pipeline distance_tsp_ca_td3 \
   --pipeline sa_d3qn \
   --pipeline mco_astar_eeap_pso \
@@ -82,7 +83,7 @@ training/final checkpoints
 
 使用 `build_final_sync_bundle.py` 生成 actor bundle 和 SHA-256 manifest。
 在独立结果分支推送后通知 Mac。Mac 将按
-`e5-official-v5-dense` profile、地图哈希、顺序、episode 数和 checkpoint
+`e5-official-v6-map-aware` profile、地图哈希、顺序、episode 数和 checkpoint
 哈希复核，并在统一 CPU 环境重评。
 
 MCO-A*+EEAP-PSO 是确定性 pipeline，不进行神经网络训练；其余六个学习实例

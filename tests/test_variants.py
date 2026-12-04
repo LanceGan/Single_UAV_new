@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from World import World
+from simulation_protocol import PROTOCOL
 from training_config import build_output_paths
 
 
@@ -84,6 +85,45 @@ def test_neighborhood_samples_use_target_frame_and_one_step_radius(monkeypatch):
     for k in range(8):
         angle = math.atan2(offsets[k][1], offsets[k][0])
         assert math.cos(angle - first - k * math.pi / 4) == pytest.approx(1.0)
+
+
+def test_five_step_final_lookahead_samples_ten_metres(monkeypatch):
+    world = World(
+        length=PROTOCOL.world_length,
+        width=PROTOCOL.world_length,
+        uav_num=1,
+        dist_max=PROTOCOL.world_speed_max,
+        delta_t=PROTOCOL.delta_t_s,
+        t=PROTOCOL.horizon_steps,
+        uav_h=PROTOCOL.uav_altitude_m / 100.0,
+        data_sizes=PROTOCOL.payloads("low"),
+        outage_max_s=PROTOCOL.outage_budget_s,
+        ini_loc=PROTOCOL.start_world,
+        end_loc=PROTOCOL.end_world,
+        users_name="results/datas/Users_8.txt",
+        BS_loc=PROTOCOL.gbs_world,
+        traverse_sequence=list(range(1, 9)),
+        variant="AB",
+        map_neighborhood_steps=5,
+        qos_enforcement="continue",
+        protocol_mode="final",
+    )
+    world.reset()
+    sampled = []
+    monkeypatch.setattr(
+        world,
+        "get_date_rate_A2G",
+        lambda loc: sampled.append(np.asarray(loc).reshape(-1)[:2]) or 0.0,
+    )
+    monkeypatch.setattr(world, "get_g2a_outage_probability", lambda loc: 0.0)
+    sampled.clear()
+    world.observe(world.target_loc)
+    position = np.array([world.UAVs[0].x, world.UAVs[0].y])
+    offsets = np.asarray(sampled[:8]) - position
+    np.testing.assert_allclose(
+        np.linalg.norm(offsets, axis=1),
+        0.1,
+    )
 
 
 def test_neighborhood_features_are_normalized():

@@ -38,6 +38,7 @@ class World(object):
                  users_name='Users.txt'
                  ,BS_loc=[],
                  traverse_sequence=[], variant="baseline", a2g_blind=False,
+                 map_neighborhood_steps=1,
                  objective_w1=0.5, objective_w2=0.5, state_outage_max_s=None,
                  outage_probability_threshold=0.5, qos_enforcement="hard",
                  bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
@@ -71,6 +72,9 @@ class World(object):
         self.qos_enforcement = qos_enforcement
         self.relative_heading = variant in ("A", "AB")
         self.map_neighborhood = variant == "AB"
+        self.map_neighborhood_steps = int(map_neighborhood_steps)
+        if self.map_neighborhood_steps <= 0:
+            raise ValueError("map_neighborhood_steps must be positive")
         # Weighted objective w1*T + w2*tau; (0.5, 0.5) reproduces the legacy
         # equal-weight reward exactly because both per-slot terms scale by 2*w.
         self.objective_w1 = float(objective_w1)
@@ -355,11 +359,24 @@ class World(object):
         s[6] = np.clip((self.current_a2g_snr - self.a2g_snr_min) / snr_span, 0.0, 1.0)
         s[7] = np.clip(self.current_g2a_outage_probability, 0.0, 1.0)
         if self.map_neighborhood:
-            # Ring of one-step candidates, starting at the target bearing and turning counter-clockwise.
+            # Ring of candidates at a fixed action horizon, starting at the
+            # target bearing and turning counter-clockwise.
             bearing = self.target_bearing(target_loc)
+            lookahead_world = (
+                (
+                    self.final_protocol.speed_max_mps
+                    * self.final_protocol.delta_t_s
+                    / 100.0
+                )
+                if self.protocol_mode == "final"
+                else self.dist_max
+            ) * self.map_neighborhood_steps
             for k in range(self.NEIGHBOR_DIRECTIONS):
                 angle = bearing + 2 * math.pi * k / self.NEIGHBOR_DIRECTIONS
-                point = np.array([[uav.x + self.dist_max * math.cos(angle), uav.y + self.dist_max * math.sin(angle)]])
+                point = np.array([[
+                    uav.x + lookahead_world * math.cos(angle),
+                    uav.y + lookahead_world * math.sin(angle),
+                ]])
                 point = np.clip(point, [self.min_x, self.min_y], [self.max_x, self.max_y])
                 s[8 + k] = np.clip((self.get_date_rate_A2G(point) - self.a2g_snr_min) / snr_span, 0.0, 1.0)
                 s[8 + self.NEIGHBOR_DIRECTIONS + k] = np.clip(self.get_g2a_outage_probability(point), 0.0, 1.0)

@@ -72,7 +72,7 @@ def test_e1_capud_is_a_clean_final_baseline(monkeypatch, tmp_path):
     assert job.actual_run_dir.name == "ppo"
 
 
-def test_e1_ca_uses_frozen_residual_anchor_profile(monkeypatch, tmp_path):
+def test_e1_ca_uses_dual_map_lookahead_without_pretraining(monkeypatch, tmp_path):
     job = next(
         item
         for item in _jobs(monkeypatch, tmp_path)
@@ -84,9 +84,11 @@ def test_e1_ca_uses_frozen_residual_anchor_profile(monkeypatch, tmp_path):
         "target_bearing_residual"
     )
     assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
-    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "4000"
-    assert command[command.index("--target_bearing_pretrain_samples") + 1] == "40000"
-    assert command[command.index("--target_bearing_anchor_weight") + 1] == "5"
+    assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
+    assert command[command.index("--target_bearing_pretrain_samples") + 1] == "0"
+    assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
+    assert command[command.index("--variant") + 1] == "AB"
+    assert command[command.index("--map_neighborhood_steps") + 1] == "5"
     assert command[command.index("--acceptance_radius_m") + 1] == "10"
     assert command[command.index("--arrival_mode") + 1] == "endpoint"
     assert "--a2g_blind" not in command
@@ -124,7 +126,10 @@ def test_e3_contains_visible_and_blind_runs(monkeypatch, tmp_path):
     assert "--a2g_blind" in jobs["E3/distance_tsp_blind/low"].command
     assert "--a2g_blind" not in jobs["E3/distance_tsp_visible/low"].command
     assert jobs["E3/distance_tsp_blind/low"].launch_profile == "ca_td3_blind"
-    assert jobs["E3/distance_tsp_visible/low"].launch_profile == "ca_td3"
+    assert (
+        jobs["E3/distance_tsp_visible/low"].launch_profile
+        == "ca_td3_repair"
+    )
 
 
 def test_e4a_has_all_budgets_and_explicit_override(monkeypatch, tmp_path):
@@ -176,7 +181,8 @@ def _valid_config(job):
         "gamma": PROTOCOL.gamma,
         "objective_w1": 0.5,
         "objective_w2": 0.5,
-        "variant": "baseline",
+        "variant": profile.variant,
+        "map_neighborhood_steps": profile.map_neighborhood_steps,
         "preflight_success": True,
         "allow_preflight_failure": False,
         "preflight_allowed_failure": False,

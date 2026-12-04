@@ -321,6 +321,7 @@ def run_dir(
         return output_root / pipeline.pipeline_id / level / "d3qn"
     if pipeline.trainer in ("deterministic_mco", "wu_astar_pso"):
         return output_root / pipeline.pipeline_id / level
+    profile = pipeline_profile(pipeline)
     if pipeline.trainer == "capud_ppo":
         algorithm = "ppo"
     else:
@@ -328,7 +329,7 @@ def run_dir(
     return (
         output_root
         / pipeline.pipeline_id
-        / "baseline"
+        / profile.variant
         / level
         / algorithm
     )
@@ -391,7 +392,17 @@ def _is_complete(
         if deterministic
         else pipeline_profile(pipeline).algorithm
     )
-    expected_variant = "baseline"
+    learning_profile = (
+        None if deterministic else pipeline_profile(pipeline)
+    )
+    expected_variant = (
+        learning_profile.variant if learning_profile is not None else "baseline"
+    )
+    expected_neighborhood_steps = (
+        learning_profile.map_neighborhood_steps
+        if learning_profile is not None
+        else 1
+    )
     protocol = config.get("protocol") or {}
     stored_order = config.get("order")
     if pipeline.trainer == "wu_astar_pso":
@@ -415,6 +426,8 @@ def _is_complete(
         and int(config.get("seed", -1)) == PROTOCOL.training_seed
         and config.get("map_hashes") == _protocol_map_hashes()
         and config.get("variant", expected_variant) == expected_variant
+        and int(config.get("map_neighborhood_steps", 1))
+        == expected_neighborhood_steps
         and config.get("qos_enforcement", "continue") == "continue"
         and config.get("qos_constraint") == "max_contiguous_outage"
         and _float_close(
@@ -738,7 +751,7 @@ def main():
     parser.add_argument(
         "--output_root",
         type=Path,
-        default=ROOT / "journal_results" / "e5-official-v5-dense",
+        default=ROOT / "journal_results" / "e5-official-v6-map-aware",
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
     parser.add_argument(

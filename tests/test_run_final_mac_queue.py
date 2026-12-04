@@ -62,10 +62,10 @@ def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
 def test_mac_queue_uses_the_official_e5_output_and_order_root():
     assert queue.OUTPUT_ROOT.parts[-3:] == (
         "journal_results",
-        "e5-official-v5-dense",
+        "e5-official-v6-map-aware",
         "mac",
     )
-    assert queue.ORDERS_PATH.parent.name == "e5-official-v5-dense"
+    assert queue.ORDERS_PATH.parent.name == "e5-official-v6-map-aware"
 
 
 def test_wu_jobs_delegate_order_search_to_wu_runner(monkeypatch):
@@ -197,7 +197,8 @@ def _write_completed_run(job, root):
         },
         "qos_enforcement": "continue",
         "qos_constraint": "max_contiguous_outage",
-        "variant": "baseline",
+        "variant": profile.variant,
+        "map_neighborhood_steps": profile.map_neighborhood_steps,
         "device": "cpu",
         "preflight_success": True,
         "allow_preflight_failure": False,

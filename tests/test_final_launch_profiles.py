@@ -25,6 +25,8 @@ def _config(profile):
         ),
         "target_bearing_pretrain_samples": profile.target_bearing_pretrain_samples,
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+        "variant": profile.variant,
+        "map_neighborhood_steps": profile.map_neighborhood_steps,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
         "navigation_speed_floor_mps": profile.navigation_speed_floor_mps,
@@ -102,8 +104,19 @@ def test_all_e5_learning_profiles_round_trip():
 
 
 def test_profiles_isolate_a2g_knowledge():
-    assert profiles.CA_TD3_PROFILE.state_dim == 8
+    assert profiles.CA_TD3_PROFILE.state_dim == 24
     assert not profiles.CA_TD3_PROFILE.a2g_blind
+    assert profiles.CA_TD3_PROFILE.variant == "AB"
+    assert profiles.CA_TD3_PROFILE.map_neighborhood_steps == 5
+    baselines = (
+        profiles.CA_TD3_REPAIR_PROFILE,
+        profiles.EEGA_TD3_REPAIR_PROFILE,
+        profiles.CAPUD_PPO_PROFILE,
+        profiles.SA_D3QN_REPAIR_PROFILE,
+    )
+    for profile in baselines:
+        assert profile.variant == "baseline"
+        assert profile.map_neighborhood_steps == 1
     for profile in (
         profiles.EEGA_TD3_PROFILE,
         profiles.CAPUD_PPO_PROFILE,
@@ -113,14 +126,8 @@ def test_profiles_isolate_a2g_knowledge():
         assert profile.a2g_blind
 
 
-def test_only_proposed_profile_keeps_navigation_pretraining():
-    assert profiles.CA_TD3_PROFILE.target_bearing_pretrain_updates > 0
-    for profile in (
-        profiles.CA_TD3_REPAIR_PROFILE,
-        profiles.EEGA_TD3_REPAIR_PROFILE,
-        profiles.CAPUD_PPO_PROFILE,
-        profiles.SA_D3QN_REPAIR_PROFILE,
-    ):
+def test_all_profiles_disable_navigation_pretraining():
+    for profile in profiles.PROFILES.values():
         assert profile.target_bearing_pretrain_updates == 0
         assert profile.target_bearing_anchor_weight == 0.0
         assert profile.safe_navigation_pretraining is False
@@ -142,6 +149,13 @@ def test_profile_rejects_capud_that_reads_a2g_map():
     profile = profiles.CAPUD_PPO_PROFILE
     config = _config(profile)
     config["a2g_blind"] = False
+    assert not profiles.run_config_matches_profile(config, profile)
+
+
+def test_profile_rejects_wrong_dual_lookahead_horizon():
+    profile = profiles.CA_TD3_PROFILE
+    config = _config(profile)
+    config["map_neighborhood_steps"] = 4
     assert not profiles.run_config_matches_profile(config, profile)
 
 
@@ -169,7 +183,17 @@ def test_target_bearing_actor_round_trips_through_evaluation_loader(tmp_path):
     checkpoint = tmp_path / "residual_actor.pth"
     torch.save(actor.state_dict(), checkpoint)
     state = torch.tensor(
-        [[0.5, 0.5, 0.2, -0.1, 40.0, 1.0, 10.0, 0.2]],
+        [[
+            0.5,
+            0.5,
+            0.2,
+            -0.1,
+            40.0,
+            1.0,
+            10.0,
+            0.2,
+            *([0.5] * 16),
+        ]],
         dtype=torch.float32,
     )
 

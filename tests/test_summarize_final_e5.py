@@ -19,6 +19,8 @@ def _config(profile):
         "target_bearing_pretrain_updates": profile.target_bearing_pretrain_updates,
         "target_bearing_pretrain_samples": profile.target_bearing_pretrain_samples,
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+        "variant": profile.variant,
+        "map_neighborhood_steps": profile.map_neighborhood_steps,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
         "navigation_speed_floor_mps": profile.navigation_speed_floor_mps,
@@ -86,7 +88,7 @@ def _write_run(tmp_path, profile):
 
 
 def test_default_summary_root_is_official_e5_output():
-    assert summary.DEFAULT_OUTPUT_ROOT.name == "e5-official-v5-dense"
+    assert summary.DEFAULT_OUTPUT_ROOT.name == "e5-official-v6-map-aware"
 
 
 def test_e5_summary_accepts_best_effort_eval_best(tmp_path):

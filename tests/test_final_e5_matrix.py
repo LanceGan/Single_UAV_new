@@ -136,7 +136,8 @@ def _learning_config(profile, pipeline, order, level="low"):
         "allow_preflight_failure": False,
         "preflight_allowed_failure": False,
         "device": "cpu",
-        "variant": "baseline",
+        "variant": profile.variant,
+        "map_neighborhood_steps": profile.map_neighborhood_steps,
         "qos_enforcement": "continue",
         "qos_constraint": "max_contiguous_outage",
         "order": list(order),
@@ -279,9 +280,11 @@ def test_ca_td3_matrix_command_records_frozen_parameters(tmp_path):
     assert "--order 1,2,3,4,5,6,7,8" in text
     assert "--heading_representation target_bearing_residual" in text
     assert "--heading_residual_limit_deg 30" in text
-    assert "--target_bearing_pretrain_updates 4000" in text
-    assert "--target_bearing_pretrain_samples 40000" in text
-    assert "--target_bearing_anchor_weight 5" in text
+    assert "--target_bearing_pretrain_updates 0" in text
+    assert "--target_bearing_pretrain_samples 0" in text
+    assert "--target_bearing_anchor_weight 0" in text
+    assert "--variant AB" in text
+    assert "--map_neighborhood_steps 5" in text
     assert "--progress_weight 4" in text
     assert "--outage_risk_weight 20" in text
     assert "--upload_delay_weight 10" in text

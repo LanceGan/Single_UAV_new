@@ -29,7 +29,7 @@ def test_gate_builds_six_low_load_100_episode_jobs():
             PROTOCOL.horizon_steps
         )
         assert "full-mission-gates-v1" in job.output.parts
-        assert "e5-official-v5-dense" in job.output.parts
+        assert "e5-official-v6-map-aware" in job.output.parts
 
 
 def test_gate_commands_preserve_blind_profiles():
