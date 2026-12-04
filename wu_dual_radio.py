@@ -34,6 +34,9 @@ from journal.radio_map_v6 import fading_bank
 from simulation_protocol import PROTOCOL
 
 
+WU_P3_ADAPTED_RSRP_THRESHOLD_DBM = -100.0
+
+
 @dataclass(frozen=True)
 class WuMapSettings:
     samples: int = 10000
@@ -1057,6 +1060,7 @@ class WuPathLibrary:
 
 
 __all__ = [
+    "WU_P3_ADAPTED_RSRP_THRESHOLD_DBM",
     "WuAStarPlanner",
     "WuMapQuery",
     "WuMapSettings",

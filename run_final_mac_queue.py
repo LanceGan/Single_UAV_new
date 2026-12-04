@@ -31,6 +31,7 @@ from run_final_e5 import (
     release_output_lock,
 )
 from simulation_protocol import PROTOCOL
+from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
 
 
 ROOT = Path(__file__).resolve().parent
@@ -147,6 +148,10 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
             "energy",
             "--planning_rate_source",
             "none",
+            "--constraint_mode",
+            "p3_budget",
+            "--p_threshold_dbm",
+            str(WU_P3_ADAPTED_RSRP_THRESHOLD_DBM),
             "--output_root",
             str(output_root),
         )
@@ -216,6 +221,15 @@ def complete(job: Job) -> bool:
             and config.get("planning_rate_source") == "none"
             and config.get("planning_a2g") is False
             and config.get("path_frozen_before_evaluation") is True
+            and config.get("constraint_mode") == "p3_budget"
+            and _float_close(
+                (config.get("map_settings") or {}).get(
+                    "p_threshold_dbm"
+                ),
+                WU_P3_ADAPTED_RSRP_THRESHOLD_DBM,
+            )
+            and (config.get("map_settings") or {}).get("association")
+            == "dual_quality"
             and config.get("data_level") == job.level
             and sorted(config.get("order", [])) == list(range(1, 9))
             and config.get("payloads_mb")

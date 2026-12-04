@@ -26,6 +26,7 @@ import numpy as np
 
 import final_launch_profiles as launch_profiles
 from simulation_protocol import PROTOCOL
+from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
 
 
 ROOT = Path(__file__).resolve().parent
@@ -48,6 +49,8 @@ def order_source_fingerprint() -> str:
         ROOT / "run_final_e5.py",
         ROOT / "final_launch_profiles.py",
         ROOT / "final_sequences.py",
+        ROOT / "run_wu_astar_pso.py",
+        ROOT / "wu_dual_radio.py",
         ROOT / "sequence_optimizers.py",
         ROOT / "simulation_protocol.py",
         ROOT / "journal" / "final_radio_maps.py",
@@ -443,6 +446,17 @@ def _is_complete(
                 and config.get("planning_rate_source") == "none"
                 and config.get("planning_a2g") is False
                 and config.get("path_frozen_before_evaluation") is True
+                and config.get("constraint_mode") == "p3_budget"
+                and _float_close(
+                    (config.get("map_settings") or {}).get(
+                        "p_threshold_dbm"
+                    ),
+                    WU_P3_ADAPTED_RSRP_THRESHOLD_DBM,
+                )
+                and (config.get("map_settings") or {}).get(
+                    "association"
+                )
+                == "dual_quality"
             )
         if pipeline.trainer == "deterministic_mco":
             training_ok = training_ok and (
@@ -501,6 +515,10 @@ def build_command(
             "energy",
             "--planning_rate_source",
             "none",
+            "--constraint_mode",
+            "p3_budget",
+            "--p_threshold_dbm",
+            str(WU_P3_ADAPTED_RSRP_THRESHOLD_DBM),
             "--output_root",
             str(base),
         ]

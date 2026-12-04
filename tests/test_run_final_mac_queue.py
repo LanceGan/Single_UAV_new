@@ -8,6 +8,7 @@ import pytest
 import run_final_mac_queue as queue
 from final_launch_profiles import PROFILE_VERSION, get_profile
 from simulation_protocol import PROTOCOL
+from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
 
 
 def _orders():
@@ -77,6 +78,12 @@ def test_wu_jobs_delegate_order_search_to_wu_runner(monkeypatch):
     for level, job in jobs.items():
         assert job.job_id == f"E5/wu_astar_pso/{level}"
         assert job.command[1].endswith("run_wu_astar_pso.py")
+        assert job.command[job.command.index("--constraint_mode") + 1] == (
+            "p3_budget"
+        )
+        assert job.command[
+            job.command.index("--p_threshold_dbm") + 1
+        ] == str(WU_P3_ADAPTED_RSRP_THRESHOLD_DBM)
 
 
 def test_learning_jobs_use_the_frozen_profile(monkeypatch):
@@ -273,6 +280,11 @@ def test_wu_completion_requires_protocol_metrics_and_eval_history(
         "planning_rate_source": "none",
         "planning_a2g": False,
         "path_frozen_before_evaluation": True,
+        "constraint_mode": "p3_budget",
+        "map_settings": {
+            "p_threshold_dbm": WU_P3_ADAPTED_RSRP_THRESHOLD_DBM,
+            "association": "dual_quality",
+        },
         "data_level": job.level,
         "order": [1, 2, 3, 4, 5, 6, 7, 8],
         "payloads_mb": PROTOCOL.payloads(job.level).tolist(),
@@ -302,6 +314,14 @@ def test_wu_completion_requires_protocol_metrics_and_eval_history(
     (run.actual_run_dir / "metrics.json").write_text("{}", encoding="utf-8")
     np.savez(run.actual_run_dir / "training_history.npz", deterministic=True)
     assert queue.complete(run)
+
+    original_threshold = config["map_settings"]["p_threshold_dbm"]
+    config["map_settings"]["p_threshold_dbm"] = -84.0
+    (run.actual_run_dir / "run_config.json").write_text(
+        json.dumps(config), encoding="utf-8"
+    )
+    assert not queue.complete(run)
+    config["map_settings"]["p_threshold_dbm"] = original_threshold
 
     config["order"] = [1, 1, 2, 3, 4, 5, 6, 7]
     (run.actual_run_dir / "run_config.json").write_text(

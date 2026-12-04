@@ -95,6 +95,12 @@ Windows 交接文件名：
 
 共 24 个实例：21 个学习实例和 3 个确定性实例。
 
+Wu 基线固定使用 `constraint_mode=p3_budget`、worst-case RSRP 门限
+`-100 dBm`、`association=dual_quality` 和原论文能量目标。`-100 dBm`
+是 dense B10 地图的连通性适配；最终可行性仍按 2 m 执行轨迹上的
+`C_max <= 5 s` 检查。该适配写在
+`WU_ASTAR_PSO_BASELINE.md` 和每个 `run_config.json` 中。
+
 ## 2. 冻结的学习 profile
 
 | Profile | 输入 | 关键设置 |

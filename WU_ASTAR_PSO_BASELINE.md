@@ -23,7 +23,10 @@ optimization algorithm*, Computer Networks 277 (2026) 112027,
 - `hard`: literal Wu-style hard RSRP and paired-COP gate on each 5 m node.
 - `p3_budget`: main P3 adaptation. Wu's worst-case RSRP remains a hard map
   constraint; the hard per-node COP is replaced by the P3 continuous outage
-  budget `C_max <= 5 s`, measured on 2 m execution samples.
+  budget `C_max <= 5 s`, measured on 2 m execution samples. The formal P3
+  threshold is frozen at `p_threshold_dbm = -100`; the original Wu-style
+  `-84 dBm` setting disconnects the fixed start, endpoint, and inspection
+  nodes on the frozen dense map.
 - `p3_budget_exact`: state-augmented A* retaining the active and historical
   outage integrals. It is diagnostic and may be much slower.
 
@@ -67,14 +70,20 @@ order and A* path library are frozen, when the common World evaluates upload
 delay. The source paper's dual radio maps are the COP and worst-case RSRP maps,
 both G2A.
 
+The `-100 dBm` RSRP floor is a P3 map-connectivity adaptation, not a QoS
+relaxation: every accepted run is still checked against `C_max <= 5 s` on the
+2 m execution trace. At `-84 dBm`, 44 of 90 endpoint pairs have no feasible
+path; the frozen `-100 dBm` setting permits a complete Hamiltonian inspection
+route.
+
 Smoke result:
 
 ```text
-order            1 2 7 3 4 5 6 8
-T                356.8 s
-tau              25.6 s
-T+tau            382.4 s
-C_max            2.8842 s
+order            2 7 3 4 5 6 1 8
+T                378.7 s
+tau              45.0 s
+T+tau            423.7 s
+C_max            4.6353 s
 uploaded         450 MB
 inspection       8/8
 QoS feasible     yes

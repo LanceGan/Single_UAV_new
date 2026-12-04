@@ -17,6 +17,7 @@ import numpy as np
 from simulation_protocol import PROTOCOL
 from World import World
 from wu_dual_radio import (
+    WU_P3_ADAPTED_RSRP_THRESHOLD_DBM,
     WuAStarPlanner,
     WuMapSettings,
     WuPathLibrary,
@@ -416,7 +417,15 @@ def main() -> None:
         help="p3_budget replaces Wu's hard per-node COP block with P3 C_max<=5s; "
              "hard retains Wu's literal COP/RSRP passability",
     )
-    parser.add_argument("--p_threshold_dbm", type=float, default=-84.0)
+    parser.add_argument(
+        "--p_threshold_dbm",
+        type=float,
+        default=WU_P3_ADAPTED_RSRP_THRESHOLD_DBM,
+        help=(
+            "worst-case RSRP floor; the P3-adapted default preserves "
+            "map connectivity while final QoS remains C_max <= 5 s"
+        ),
+    )
     parser.add_argument("--cop_threshold", type=float, default=0.7)
     parser.add_argument(
         "--association",

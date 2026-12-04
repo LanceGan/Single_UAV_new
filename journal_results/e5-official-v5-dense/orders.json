@@ -2,7 +2,7 @@
   "protocol_version": "paper-final-v3-b10-dense",
   "launch_profile_version": "e5-official-v5-dense",
   "cache_schema": "final-orders-v2",
-  "source_fingerprint": "bf64bec3391c24d6bbd88ee3de984673dd20db66ad63bbf10d4074cf6e854af8",
+  "source_fingerprint": "f3c3aa0e9cee18b5580f45235e79d38403d6549902826f556995a6ee8c0e7676",
   "orders": {
     "drm_ho": {
       "low": {

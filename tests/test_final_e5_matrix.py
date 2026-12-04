@@ -8,6 +8,7 @@ from run_final_mco import FinalGridGraph
 import final_sequences
 from final_launch_profiles import PROFILE_VERSION
 from simulation_protocol import PROTOCOL
+from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
 
 
 def test_final_e5_has_final_eight_pipelines():
@@ -99,6 +100,10 @@ def test_wu_e5_pipeline_leaves_order_and_search_to_wu_runner(tmp_path):
     )
     assert command[1].endswith("run_wu_astar_pso.py")
     assert "--level" in command
+    assert command[command.index("--constraint_mode") + 1] == "p3_budget"
+    assert command[command.index("--p_threshold_dbm") + 1] == str(
+        WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
+    )
     assert str(tmp_path / pipeline.pipeline_id) in command
 
 
