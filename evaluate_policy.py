@@ -33,13 +33,15 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 # Checkpoints trained on a different observation layout cannot be replayed in the current World.
-STATE_SCHEMA = ("v4-max-contiguous: uav xy, target-minus-uav xy, pending payload, current contiguous outage usage, A2G SNR, G2A outage probability"
-                "; AB adds 8 target-frame one-step A2G SNR then 8 G2A outage samples")
+STATE_SCHEMA = (
+    "v4-max-contiguous: uav xy, target-minus-uav xy, pending payload, "
+    "current contiguous outage usage, A2G SNR, G2A outage probability"
+)
 DUAL_LOOKAHEAD_STATE_SCHEMA = (
-    "v5-dual-map-lookahead: uav xy, target-minus-uav xy, pending payload, "
+    "v6-compressed-dual-map-guidance: uav xy, target-minus-uav xy, pending payload, "
     "current contiguous outage usage, A2G SNR, G2A outage probability; "
-    "AB adds 8 target-frame 5-step (10 m) A2G mean-SNR then "
-    "8 G2A outage-probability samples"
+    "AB adds best-A2G direction xy and quality, then safest-G2A "
+    "direction xy and outage quality from a 10 m eight-direction ring"
 )
 A2G_BLIND_STATE_SCHEMA = ("v4-max-contiguous-blind: uav xy, target-minus-uav xy, pending payload, "
                           "current contiguous outage usage, "
@@ -290,8 +292,12 @@ def load_run_context(
         raise ValueError(
             "target_bearing_residual heading is only supported in final protocol"
         )
+    stored_residual_limit = config.get(
+        "heading_residual_limit_deg",
+        180.0,
+    )
     heading_residual_limit_deg = float(
-        config.get("heading_residual_limit_deg", 180.0)
+        180.0 if stored_residual_limit is None else stored_residual_limit
     )
     if not 0.0 < heading_residual_limit_deg <= 180.0:
         raise ValueError(
@@ -328,8 +334,15 @@ def load_run_context(
         and map_neighborhood_steps != 5
     ):
         raise ValueError("final AB look-ahead must use exactly five steps")
-    expected_dim = (World.BASE_STATE_DIM - (1 if a2g_blind else 0)
-                    + (2 * World.NEIGHBOR_DIRECTIONS if config["variant"] == "AB" else 0))
+    expected_dim = (
+        World.BASE_STATE_DIM
+        - (1 if a2g_blind else 0)
+        + (
+            World.MAP_GUIDANCE_FEATURE_DIM
+            if config["variant"] == "AB"
+            else 0
+        )
+    )
     if int(config["state_dim"]) != expected_dim:
         raise ValueError(f"variant {config['variant']} expects state_dim {expected_dim}, got {config['state_dim']}")
     expected_schema = (
@@ -480,7 +493,19 @@ def load_actor(
             ).cpu()
         else:
             actor_class = FinalActor if final_action_order else Actor
-            actor = actor_class(state_dim, 2, net_width, max_action).cpu()
+            if actor_class is FinalActor:
+                actor = FinalActor(
+                    state_dim,
+                    2,
+                    net_width,
+                    max_action,
+                    navigation_speed_floor_mps=navigation_speed_floor_mps,
+                    navigation_goal_radius_m=navigation_goal_radius_m,
+                ).cpu()
+            else:
+                actor = actor_class(
+                    state_dim, 2, net_width, max_action
+                ).cpu()
         checkpoint_actor = actor
     try:
         state_dict = torch.load(checkpoint, map_location="cpu", weights_only=True)

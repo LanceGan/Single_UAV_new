@@ -21,9 +21,16 @@ ROOT = Path(__file__).resolve().parent
 
 
 class FinalGridGraph:
-    """Memory-light 2 m cardinal lattice with lazily generated neighbours."""
+    """Memory-light 2 m lattice with cardinal and diagonal neighbours."""
 
-    def __init__(self, length: float, spacing: float):
+    def __init__(
+        self,
+        length: float,
+        spacing: float,
+        *,
+        outage_probability=None,
+        outage_threshold: float = 0.5,
+    ):
         self.spacing = float(spacing)
         self.nx = int(round(length / spacing)) + 1
         self.ny = self.nx
@@ -31,10 +38,43 @@ class FinalGridGraph:
         y = np.arange(self.ny) * spacing
         xx, yy = np.meshgrid(x, y, indexing="xy")
         self.positions = np.column_stack((xx.ravel(), yy.ravel()))
-        self.neighbors = _LazyCardinalNeighbors(self.nx, self.ny)
+        self.neighbors = _LazyEightNeighbors(self.nx, self.ny)
+        self.outage_probability = outage_probability
+        self.outage_threshold = float(outage_threshold)
+
+    def transition_samples(self, source: int, target: int) -> tuple[np.ndarray, ...]:
+        """Return World-step endpoints used by one lattice transition."""
+        source_point = self.positions[int(source)]
+        target_point = self.positions[int(target)]
+        delta = target_point - source_point
+        steps = max(
+            1,
+            int(
+                np.ceil(
+                    float(np.linalg.norm(delta))
+                    / self.spacing
+                    - 1e-12
+                )
+            ),
+        )
+        if steps == 1:
+            return (target_point,)
+        unit = delta / float(np.linalg.norm(delta))
+        return tuple(
+            source_point + min(step * self.spacing, float(np.linalg.norm(delta))) * unit
+            for step in range(1, steps + 1)
+        )
+
+    def is_outage_at(self, point_world: np.ndarray) -> bool:
+        if self.outage_probability is None:
+            return False
+        point_m = np.asarray(point_world, dtype=float).reshape(-1)[:2] * 100.0
+        return bool(
+            self.outage_probability(point_m) >= self.outage_threshold
+        )
 
 
-class _LazyCardinalNeighbors:
+class _LazyEightNeighbors:
     def __init__(self, nx: int, ny: int):
         self.nx = int(nx)
         self.ny = int(ny)
@@ -46,14 +86,14 @@ class _LazyCardinalNeighbors:
         node = int(node)
         x, y = node % self.nx, node // self.nx
         neighbors = []
-        if x > 0:
-            neighbors.append(node - 1)
-        if x + 1 < self.nx:
-            neighbors.append(node + 1)
-        if y > 0:
-            neighbors.append(node - self.nx)
-        if y + 1 < self.ny:
-            neighbors.append(node + self.nx)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx == 0 and dy == 0:
+                    continue
+                nx = x + dx
+                ny = y + dy
+                if 0 <= nx < self.nx and 0 <= ny < self.ny:
+                    neighbors.append(ny * self.nx + nx)
         return tuple(neighbors)
 
 
@@ -86,6 +126,8 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         qos_enforcement="continue",
         bandwidth_mhz=PROTOCOL.bandwidth_mhz,
         protocol_mode="final",
+        acceptance_radius_override_m=PROTOCOL.acceptance_radius_m,
+        arrival_mode=PROTOCOL.arrival_mode,
     )
     # A 2 m lattice makes each planner edge exactly one legal World move. This
     # avoids the false QoS guarantee that arises when a planner skips map
@@ -93,6 +135,8 @@ def run(level: str, order: tuple[int, ...]) -> dict:
     graph = FinalGridGraph(
         length=PROTOCOL.world_length,
         spacing=PROTOCOL.world_speed_max,
+        outage_probability=world.radio_maps.g2a_probability,
+        outage_threshold=PROTOCOL.outage_probability_threshold,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         state, step = world.reset()
@@ -186,6 +230,8 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         "max_continuous_outage_s": float(world.max_contiguous_outage_s),
         "cumulative_probability_integral_s": float(world.out_time),
         "qos_limit_s": PROTOCOL.outage_budget_s,
+        "acceptance_radius_m": PROTOCOL.acceptance_radius_m,
+        "arrival_mode": PROTOCOL.arrival_mode,
         "trajectory_steps": int(step),
         "boundary_clips": int(world.boundary_clip_count),
         "trajectory_units": {
@@ -295,6 +341,9 @@ def main() -> None:
                 "qos_constraint": "max_contiguous_outage",
                 "dist_max": PROTOCOL.world_speed_max,
                 "delta_t_s": PROTOCOL.delta_t_s,
+                "acceptance_radius_m": PROTOCOL.acceptance_radius_m,
+                "arrival_mode": PROTOCOL.arrival_mode,
+                "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
                 "planning_note": result["planning_note"],
                 "planning_a2g": False,
                 "path_frozen_before_evaluation": True,

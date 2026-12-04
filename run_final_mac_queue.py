@@ -21,6 +21,7 @@ from final_launch_profiles import (
     get_profile,
     navigation_cli_args,
     profile_metadata,
+    reward_cli_args,
     run_config_matches_profile,
     sinr_behavior_cli_args,
 )
@@ -31,12 +32,9 @@ from run_final_e5 import (
     release_output_lock,
 )
 from simulation_protocol import PROTOCOL
-from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
-
-
 ROOT = Path(__file__).resolve().parent
 FORMAL_ROOT = (
-    ROOT / "journal_results" / "e5-official-v6-map-aware"
+    ROOT / "journal_results" / "e5-official-v8-absolute-heading"
 )
 OUTPUT_ROOT = FORMAL_ROOT / "mac"
 ORDERS_PATH = FORMAL_ROOT / "orders.json"
@@ -108,7 +106,6 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
     jobs: list[Job] = []
 
     e5_groups = (
-        ("communication_tsp_ca_td3", "ca_td3_repair"),
         ("eega_td3", "eega_td3_repair"),
     )
     for group, profile_name in e5_groups:
@@ -120,6 +117,7 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
             )
             command += navigation_cli_args(profile)
             command += sinr_behavior_cli_args(profile)
+            command += reward_cli_args(profile)
             if profile.a2g_blind:
                 command.append("--a2g_blind")
             jobs.append(
@@ -138,29 +136,24 @@ def build_jobs(python: str = sys.executable) -> list[Job]:
             )
 
     for level in LEVELS:
-        output_root = OUTPUT_ROOT / "wu_astar_pso"
+        order = tuple(orders["mco_astar_eeap_pso"][level]["order"])
+        output_root = OUTPUT_ROOT / "mco_astar_eeap_pso"
         command = (
             python,
-            str(ROOT / "run_wu_astar_pso.py"),
+            str(ROOT / "run_final_mco.py"),
             "--level",
             level,
-            "--objective",
-            "energy",
-            "--planning_rate_source",
-            "none",
-            "--constraint_mode",
-            "p3_budget",
-            "--p_threshold_dbm",
-            str(WU_P3_ADAPTED_RSRP_THRESHOLD_DBM),
-            "--output_root",
-            str(output_root),
+            "--order",
+            ",".join(str(node) for node in order),
+            "--output",
+            str(output_root / level),
         )
         jobs.append(
             Job(
-                job_id=f"E5/wu_astar_pso/{level}",
+                job_id=f"E5/mco_astar_eeap_pso/{level}",
                 group="E5",
                 level=level,
-                order=None,
+                order=order,
                 output_root=output_root,
                 actual_run_dir=output_root / level,
                 command=command,
@@ -210,28 +203,17 @@ def complete(job: Job) -> bool:
     except (OSError, ValueError, json.JSONDecodeError):
         return False
 
-    if job.order is None:
+    if job.launch_profile is None:
         protocol = config.get("protocol") or {}
         return bool(
             config.get("protocol_mode") == "final"
             and config.get("protocol_version") == PROTOCOL.version
             and protocol.get("version") == PROTOCOL.version
-            and config.get("algorithm") == "wu_astar_pso"
-            and config.get("objective") == "energy"
-            and config.get("planning_rate_source") == "none"
+            and config.get("algorithm") == "mco_deterministic"
             and config.get("planning_a2g") is False
             and config.get("path_frozen_before_evaluation") is True
-            and config.get("constraint_mode") == "p3_budget"
-            and _float_close(
-                (config.get("map_settings") or {}).get(
-                    "p_threshold_dbm"
-                ),
-                WU_P3_ADAPTED_RSRP_THRESHOLD_DBM,
-            )
-            and (config.get("map_settings") or {}).get("association")
-            == "dual_quality"
             and config.get("data_level") == job.level
-            and sorted(config.get("order", [])) == list(range(1, 9))
+            and config.get("order") == list(job.order)
             and config.get("payloads_mb")
             == PROTOCOL.payloads(job.level).tolist()
             and int(config.get("episodes", -1)) == 0
@@ -241,6 +223,11 @@ def complete(job: Job) -> bool:
             and config.get("variant", "baseline") == "baseline"
             and config.get("qos_enforcement") == "continue"
             and config.get("qos_constraint") == "max_contiguous_outage"
+            and _float_close(
+                config.get("acceptance_radius_m"),
+                PROTOCOL.acceptance_radius_m,
+            )
+            and config.get("arrival_mode") == "endpoint"
             and config.get("map_hashes") == _map_hashes()
             and _float_close(config.get("dist_max"), PROTOCOL.world_speed_max)
             and _float_close(config.get("delta_t_s"), PROTOCOL.delta_t_s)
@@ -370,7 +357,7 @@ def execute(job: Job) -> dict[str, object]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workers", type=int, default=9)
+    parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--plan_only", action="store_true")
     parser.add_argument("--job", action="append", help="run only matching job IDs")
     parser.add_argument(

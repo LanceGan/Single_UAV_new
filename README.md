@@ -137,7 +137,7 @@ The proposed DRL-IGA demonstrates significant improvements:
 ### Simulation Environment:
 - Area: 2km × 2km rural environment
 - 4 GBSs with 12 total sectors
-- 6 inspection points
+- 8 inspection points
 - 3GPP RMa channel model
 - Building distribution with realistic obstacles
 
@@ -145,21 +145,22 @@ The proposed DRL-IGA demonstrates significant improvements:
 - Carrier frequency: 2 GHz
 - Bandwidth: 10 MHz (current final protocol; B20 runs are historical)
 - UAV transmit power: 0.1 W
-- GBS transmit power: 0.15 W
-- Maximum continuous outage duration: experiment-dependent (legacy cumulative budget was 80s)
+- GBS sector transmit power: 46 dBm
+- Maximum continuous outage duration: 5 s for the active protocol
 
 ### 0.1 s Re-evaluation
 
 The current refined protocol uses `delta_t = 0.1 s` for both integration and
 actor decisions, the same physical mission horizon, and 10 MHz bandwidth.
 Upload rates are converted to MB/s using `B*log2(1+SINR)/8`. Summary files are
-under `journal_results/e5-official-v6-map-aware/`. The paths containing `b20` are
+under `journal_results/e5-official-v8-absolute-heading/`. The paths containing `b20` are
 retained as historical 20 MHz provenance only.
 
-The revised six-DRL training and reward contract is documented in
-`DRL_TRAINING_PROTOCOL_V6.md`. The completed DRM-HO three-load,
-100-episode look-ahead gate is summarized under
-`journal_results/e5-official-v6-map-aware/drm-lookahead-gates-v1/`.
+The active five-learning pipeline training and reward contract is documented in
+`DRL_TRAINING_PROTOCOL_V8.md`. The final-six execution assignment is in
+`E5_FINAL_SIX_ASSIGNMENT.md`, and the executable three-machine launch plan is
+in `E5_FORMAL_TRAINING_PLAN_V8.md`. MCO-A* + EEAP-PSO is the sixth,
+deterministic pipeline.
 
 ## 🚀 Getting Started
 

@@ -8,7 +8,6 @@ import pytest
 import run_final_mac_queue as queue
 from final_launch_profiles import PROFILE_VERSION, get_profile
 from simulation_protocol import PROTOCOL
-from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
 
 
 def _orders():
@@ -20,7 +19,7 @@ def _orders():
             }
             for level in ("low", "medium", "high")
         }
-        for group in ("communication_tsp_ca_td3", "eega_td3")
+        for group in ("eega_td3", "mco_astar_eeap_pso")
     }
 
 
@@ -29,17 +28,17 @@ def _jobs(monkeypatch):
     return queue.build_jobs("python3")
 
 
-def test_mac_queue_has_exactly_nine_final_e5_jobs(monkeypatch):
+def test_mac_queue_has_exactly_six_final_e5_jobs(monkeypatch):
     jobs = _jobs(monkeypatch)
-    assert len(jobs) == 9
-    assert Counter(job.group for job in jobs) == {"E5": 9}
+    assert len(jobs) == 6
+    assert Counter(job.group for job in jobs) == {"E5": 6}
     assert Counter(job.level for job in jobs) == {
-        "low": 3,
-        "medium": 3,
-        "high": 3,
+        "low": 2,
+        "medium": 2,
+        "high": 2,
     }
     for job in jobs:
-        if job.order is None:
+        if job.launch_profile is None:
             continue
         command = list(job.command)
         assert command[command.index("--total_steps") + 1] == str(
@@ -52,9 +51,10 @@ def test_mac_queue_has_exactly_nine_final_e5_jobs(monkeypatch):
 
 def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
     ids = {job.job_id for job in _jobs(monkeypatch)}
-    assert any("communication_tsp" in job_id for job_id in ids)
     assert any("eega" in job_id for job_id in ids)
-    assert any("wu_astar_pso" in job_id for job_id in ids)
+    assert any("mco_astar_eeap_pso" in job_id for job_id in ids)
+    assert not any("communication_tsp" in job_id for job_id in ids)
+    assert not any("wu_astar_pso" in job_id for job_id in ids)
     assert not any("weighted_tsp" in job_id for job_id in ids)
     assert not any("capud" in job_id.lower() for job_id in ids)
 
@@ -62,68 +62,50 @@ def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
 def test_mac_queue_uses_the_official_e5_output_and_order_root():
     assert queue.OUTPUT_ROOT.parts[-3:] == (
         "journal_results",
-        "e5-official-v6-map-aware",
+        "e5-official-v8-absolute-heading",
         "mac",
     )
-    assert queue.ORDERS_PATH.parent.name == "e5-official-v6-map-aware"
+    assert queue.ORDERS_PATH.parent.name == "e5-official-v8-absolute-heading"
 
 
-def test_wu_jobs_delegate_order_search_to_wu_runner(monkeypatch):
+def test_mco_jobs_use_frozen_orders_and_deterministic_runner(monkeypatch):
     jobs = {
         job.level: job
         for job in _jobs(monkeypatch)
-        if job.order is None
+        if job.launch_profile is None
     }
     assert set(jobs) == {"low", "medium", "high"}
     for level, job in jobs.items():
-        assert job.job_id == f"E5/wu_astar_pso/{level}"
-        assert job.command[1].endswith("run_wu_astar_pso.py")
-        assert job.command[job.command.index("--constraint_mode") + 1] == (
-            "p3_budget"
+        assert job.job_id == f"E5/mco_astar_eeap_pso/{level}"
+        assert job.command[1].endswith("run_final_mco.py")
+        assert job.command[job.command.index("--order") + 1] == (
+            "1,8,6,5,2,7,3,4"
         )
-        assert job.command[
-            job.command.index("--p_threshold_dbm") + 1
-        ] == str(WU_P3_ADAPTED_RSRP_THRESHOLD_DBM)
 
 
 def test_learning_jobs_use_the_frozen_profile(monkeypatch):
     jobs = _jobs(monkeypatch)
-    ca = next(
-        job for job in jobs
-        if job.job_id.startswith("E5/communication_tsp")
-    )
     eega = next(
         job for job in jobs if job.job_id.startswith("E5/eega")
     )
 
-    ca_args = list(ca.command)
-    assert ca.launch_profile == "ca_td3_repair"
-    assert ca_args[ca_args.index("--algorithm") + 1] == "td3_bc"
-    assert ca_args[ca_args.index("--heading_representation") + 1] == (
-        "target_bearing_residual"
-    )
-    assert ca_args[ca_args.index("--heading_residual_limit_deg") + 1] == "30"
-    assert ca_args[ca_args.index("--target_bearing_pretrain_updates") + 1] == (
-        "0"
-    )
-    assert ca_args[ca_args.index("--target_bearing_anchor_weight") + 1] == "0"
-    assert ca_args[ca_args.index("--navigation_speed_floor_mps") + 1] == "5"
-    assert "--safe_navigation_pretraining" not in ca_args
-    assert "--rollback_on_regression" in ca_args
-    assert ca_args[ca_args.index("--acceptance_radius_m") + 1] == "10"
-    assert ca_args[ca_args.index("--arrival_mode") + 1] == "endpoint"
-    assert "--a2g_blind" not in ca_args
-
     eega_args = list(eega.command)
     assert eega.launch_profile == "eega_td3_repair"
     assert eega_args[eega_args.index("--algorithm") + 1] == "td3"
-    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "30"
+    assert eega_args[eega_args.index("--heading_representation") + 1] == "absolute"
+    assert "--heading_residual_limit_deg" not in eega_args
     assert eega_args[eega_args.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert eega_args[eega_args.index("--target_bearing_anchor_weight") + 1] == "0"
     assert "--safe_navigation_pretraining" not in eega_args
-    assert "--rollback_on_regression" in eega_args
+    assert "--rollback_on_regression" not in eega_args
     assert eega_args[eega_args.index("--guide_prob") + 1] == "0"
     assert eega_args[eega_args.index("--bc_weight") + 1] == "0"
+    assert eega_args[eega_args.index("--contiguous_outage_weight") + 1] == (
+        "100"
+    )
+    assert eega_args[eega_args.index("--upload_rate_weight") + 1] == "0"
+    assert eega_args[eega_args.index("--acceptance_radius_m") + 1] == "10"
+    assert eega_args[eega_args.index("--arrival_mode") + 1] == "endpoint"
     assert "--a2g_blind" in eega_args
 
 
@@ -188,6 +170,8 @@ def _write_completed_run(job, root):
         "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
         "progress_weight": profile.progress_weight,
         "outage_risk_weight": profile.outage_risk_weight,
+        "contiguous_outage_weight": profile.contiguous_outage_weight,
+        "a2g_potential_weight": profile.a2g_potential_weight,
         "upload_delay_weight": profile.upload_delay_weight,
         "upload_rate_weight": profile.upload_rate_weight,
         "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
@@ -266,28 +250,24 @@ def test_complete_rejects_old_navigation_profile(monkeypatch, tmp_path):
     assert not queue.complete(run)
 
 
-def test_wu_completion_requires_protocol_metrics_and_eval_history(
+def test_mco_completion_requires_protocol_metrics_and_eval_history(
     monkeypatch, tmp_path
 ):
-    job = next(item for item in _jobs(monkeypatch) if item.order is None)
+    job = next(
+        item for item in _jobs(monkeypatch)
+        if item.launch_profile is None
+    )
     run = replace(job, actual_run_dir=tmp_path / "run")
     run.actual_run_dir.mkdir(parents=True)
     config = {
         "protocol_mode": "final",
         "protocol_version": PROTOCOL.version,
         "protocol": PROTOCOL.as_dict(),
-        "algorithm": "wu_astar_pso",
-        "objective": "energy",
-        "planning_rate_source": "none",
+        "algorithm": "mco_deterministic",
         "planning_a2g": False,
         "path_frozen_before_evaluation": True,
-        "constraint_mode": "p3_budget",
-        "map_settings": {
-            "p_threshold_dbm": WU_P3_ADAPTED_RSRP_THRESHOLD_DBM,
-            "association": "dual_quality",
-        },
         "data_level": job.level,
-        "order": [1, 2, 3, 4, 5, 6, 7, 8],
+        "order": list(job.order),
         "payloads_mb": PROTOCOL.payloads(job.level).tolist(),
         "episodes": 0,
         "training_episodes": 0,
@@ -299,6 +279,8 @@ def test_wu_completion_requires_protocol_metrics_and_eval_history(
         "map_hashes": queue._map_hashes(),
         "dist_max": PROTOCOL.world_speed_max,
         "delta_t_s": PROTOCOL.delta_t_s,
+        "acceptance_radius_m": PROTOCOL.acceptance_radius_m,
+        "arrival_mode": "endpoint",
     }
     (run.actual_run_dir / "run_config.json").write_text(
         json.dumps(config), encoding="utf-8"
@@ -316,13 +298,12 @@ def test_wu_completion_requires_protocol_metrics_and_eval_history(
     np.savez(run.actual_run_dir / "training_history.npz", deterministic=True)
     assert queue.complete(run)
 
-    original_threshold = config["map_settings"]["p_threshold_dbm"]
-    config["map_settings"]["p_threshold_dbm"] = -84.0
+    config["acceptance_radius_m"] = 5.0
     (run.actual_run_dir / "run_config.json").write_text(
         json.dumps(config), encoding="utf-8"
     )
     assert not queue.complete(run)
-    config["map_settings"]["p_threshold_dbm"] = original_threshold
+    config["acceptance_radius_m"] = PROTOCOL.acceptance_radius_m
 
     config["order"] = [1, 1, 2, 3, 4, 5, 6, 7]
     (run.actual_run_dir / "run_config.json").write_text(

@@ -27,7 +27,7 @@ def test_unknown_variant_is_rejected():
         _world("C")
 
 
-@pytest.mark.parametrize("variant,dim", [("baseline", 8), ("A", 8), ("AB", 24)])
+@pytest.mark.parametrize("variant,dim", [("baseline", 8), ("A", 8), ("AB", 14)])
 def test_state_dimension_follows_variant(variant, dim):
     world = _world(variant)
     state, _ = world.reset()
@@ -129,7 +129,11 @@ def test_five_step_final_lookahead_samples_ten_metres(monkeypatch):
 def test_neighborhood_features_are_normalized():
     world = _world("AB")
     state, _ = world.reset()
-    assert np.all((state[8:] >= 0.0) & (state[8:] <= 1.0))
+    assert world.state_dim == 14
+    assert np.linalg.norm(state[8:10]) == pytest.approx(1.0)
+    assert np.linalg.norm(state[11:13]) == pytest.approx(1.0)
+    assert 0.0 <= state[10] <= 1.0
+    assert 0.0 <= state[13] <= 1.0
 
 
 def test_output_paths_separate_variants(tmp_path):

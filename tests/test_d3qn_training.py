@@ -45,6 +45,15 @@ def test_navigation_action_mask_forbids_hover_and_wrong_headings_far_away():
         assert abs(math.atan2(math.sin(heading), math.cos(heading))) <= math.radians(30.0) + 1e-9
 
 
+def test_unrestricted_d3qn_heading_mask_keeps_all_headings_but_not_hover():
+    state = np.asarray([0.2, 0.2, 0.2, 0.0, 0.0, 0.0, 0.1], dtype=np.float32)
+    codec = FinalDiscreteActionCodec()
+    valid = navigation_action_mask(state, codec, 180.0)
+
+    assert 0 not in valid
+    assert set(valid.tolist()) == set(range(1, len(codec)))
+
+
 def test_configured_acceptance_radius_stays_in_protocol_meters():
     args = Namespace(acceptance_radius_m=10.0)
 

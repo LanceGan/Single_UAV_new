@@ -10,7 +10,7 @@ from navigation_pretraining import (
     pretrain_target_bearing_actor,
 )
 from simulation_protocol import PROTOCOL
-from td3_actor import TargetBearingResidualActor
+from td3_actor import FinalActor, TargetBearingResidualActor
 from World import World
 
 
@@ -77,6 +77,29 @@ def test_navigation_speed_floor_applies_only_outside_goal_radius():
 
     assert actor(far)[0, 0] == 5.0
     assert actor(near)[0, 0] < 5.0
+
+
+def test_absolute_final_actor_has_no_heading_cone_and_keeps_speed_floor():
+    actor = FinalActor(
+        8,
+        2,
+        32,
+        torch.tensor([20.0, math.pi]),
+        navigation_speed_floor_mps=5.0,
+        navigation_goal_radius_m=10.0,
+    )
+    with torch.no_grad():
+        actor.l4.bias.fill_(0.0)
+        actor.l4.bias[0] = -20.0
+        actor.l4.bias[1] = 20.0
+        actor.l4.weight[0].zero_()
+    states = torch.zeros((1, 8), dtype=torch.float32)
+    states[0, 2] = 0.2
+
+    action = actor(states)[0]
+
+    assert action[1] == torch.pi
+    assert action[0] >= 5.0
 
 
 def test_td3_can_use_target_bearing_residual_actor(tmp_path):

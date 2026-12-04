@@ -92,6 +92,8 @@ def _run_dir(tmp_path, *, algorithm="td3_bc", dist_max=None):
             "rollback_on_regression": profile.rollback_on_regression,
             "progress_weight": profile.progress_weight,
             "outage_risk_weight": profile.outage_risk_weight,
+            "contiguous_outage_weight": profile.contiguous_outage_weight,
+            "a2g_potential_weight": profile.a2g_potential_weight,
             "upload_delay_weight": profile.upload_delay_weight,
             "upload_rate_weight": profile.upload_rate_weight,
             "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,

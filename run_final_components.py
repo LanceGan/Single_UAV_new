@@ -32,7 +32,9 @@ from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-ORDERS_PATH = ROOT / "journal_results" / "e5-official-v2" / "orders.json"
+ORDERS_PATH = (
+    ROOT / "journal_results" / "e5-official-v8-absolute-heading" / "orders.json"
+)
 LEVELS = ("low", "medium", "high")
 QOS_BUDGETS = (3.0, 4.0, 6.0, 8.0)
 
@@ -123,6 +125,8 @@ def _ca_profile(*, blind: bool):
         state_dim=7,
         variant="baseline",
         map_neighborhood_steps=1,
+        a2g_potential_weight=0.0,
+        upload_rate_weight=0.0,
     )
 
 
@@ -146,6 +150,8 @@ def _e3_ca_profile(*, blind: bool):
         name="ca_td3_blind",
         a2g_blind=True,
         state_dim=7,
+        a2g_potential_weight=0.0,
+        upload_rate_weight=0.0,
     )
 
 
@@ -210,6 +216,9 @@ def _e1_d3qn_job(
         *launch_profiles.navigation_cli_args(
             launch_profiles.SA_D3QN_REPAIR_PROFILE
         ),
+        *launch_profiles.reward_cli_args(
+            launch_profiles.SA_D3QN_REPAIR_PROFILE
+        ),
         "--a2g_blind",
         "--device",
         device,
@@ -261,6 +270,9 @@ def _e1_capud_job(
             launch_profiles.CAPUD_PPO_PROFILE
         ),
         *launch_profiles.navigation_cli_args(
+            launch_profiles.CAPUD_PPO_PROFILE
+        ),
+        *launch_profiles.reward_cli_args(
             launch_profiles.CAPUD_PPO_PROFILE
         ),
         "--device",
@@ -324,6 +336,7 @@ def _e3_job(
     command += [
         *launch_profiles.sinr_behavior_cli_args(profile),
         *launch_profiles.navigation_cli_args(profile),
+        *launch_profiles.reward_cli_args(profile),
     ]
     if blind:
         command.append("--a2g_blind")
@@ -383,7 +396,7 @@ def build_jobs(
     device: str = "cpu",
 ) -> list[Job]:
     base = (
-        ROOT / "journal_results" / "e5-official-v2" / "components"
+        ROOT / "journal_results" / "e5-official-v8-absolute-heading" / "components"
         if base is None
         else Path(base)
     )
@@ -672,7 +685,7 @@ def main() -> None:
     output_root = (
         ROOT
         / "journal_results"
-        / "e5-official-v6-map-aware"
+        / "e5-official-v8-absolute-heading"
         / "components"
         / args.machine
     )

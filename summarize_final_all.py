@@ -18,19 +18,17 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_ROOTS = (
-    ROOT / "journal_results" / "e5-official-v2",
+    ROOT / "journal_results" / "e5-official-v8-absolute-heading",
 )
 LEVELS = {"low", "medium", "high"}
 GROUPS = {"E1", "E2", "E3", "E4A", "E4B", "E5"}
 E5_PIPELINE_IDS = {
     "drm_ho",
     "distance_tsp_ca_td3",
-    "communication_tsp_ca_td3",
     "mco_astar_eeap_pso",
     "eega_td3",
     "capud_g2a_tsp_ppo",
     "sa_d3qn",
-    "wu_astar_pso",
 }
 CSV_COLUMNS = (
     "group",
@@ -190,7 +188,10 @@ def _infer_group_and_method(run_dir: Path, config: dict) -> tuple[str, str]:
     group = config.get("group")
     group_index = None
     lower_parts = [part.lower() for part in parts]
-    if "e5-official-v2" in lower_parts:
+    if "e5-official-v8-absolute-heading" in lower_parts:
+        group = "E5"
+        group_index = lower_parts.index("e5-official-v8-absolute-heading")
+    elif "e5-official-v2" in lower_parts:
         group = "E5"
         group_index = lower_parts.index("e5-official-v2")
     elif "v6-e5" in lower_parts:
@@ -261,7 +262,7 @@ def inspect_run(run_dir: Path) -> dict:
     if (
         valid
         and group == "E5"
-        and algorithm not in (None, "mco_deterministic", "wu_astar_pso")
+        and algorithm != "mco_deterministic"
     ):
         try:
             profile = launch_profiles.get_profile_for_run_config(config)
@@ -511,7 +512,12 @@ def main() -> None:
     parser.add_argument(
         "--output-root",
         type=Path,
-        default=ROOT / "journal_results" / "e5-official-v2" / "summary",
+        default=(
+            ROOT
+            / "journal_results"
+            / "e5-official-v8-absolute-heading"
+            / "summary"
+        ),
     )
     args = parser.parse_args()
     roots = tuple(args.root) if args.root else DEFAULT_ROOTS

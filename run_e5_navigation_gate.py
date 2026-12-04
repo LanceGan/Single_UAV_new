@@ -1,4 +1,4 @@
-"""Run a bounded low-load navigation gate before formal E5 training."""
+"""Run bounded final-six learning gates before formal E5 training."""
 
 from __future__ import annotations
 
@@ -34,12 +34,11 @@ from simulation_protocol import PROTOCOL
 GATE_EPISODES = 100
 GATE_EVAL_INTERVAL = 5
 GATE_ROOT = (
-    ROOT / "journal_results" / "e5-official-v6-map-aware" / "full-mission-gates-v1"
+    ROOT / "journal_results" / "e5-official-v8-absolute-heading" / "full-mission-gates-v1"
 )
-ORDERS_PATH = ROOT / "journal_results" / "e5-official-v6-map-aware" / "orders.json"
+ORDERS_PATH = ROOT / "journal_results" / "e5-official-v8-absolute-heading" / "orders.json"
 GATE_PIPELINES = (
     "drm_ho",
-    "communication_tsp_ca_td3",
     "distance_tsp_ca_td3",
     "eega_td3",
     "capud_g2a_tsp_ppo",

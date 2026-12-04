@@ -32,6 +32,8 @@ def _config(profile):
         "rollback_on_regression": profile.rollback_on_regression,
         "progress_weight": profile.progress_weight,
         "outage_risk_weight": profile.outage_risk_weight,
+        "contiguous_outage_weight": profile.contiguous_outage_weight,
+        "a2g_potential_weight": profile.a2g_potential_weight,
         "upload_delay_weight": profile.upload_delay_weight,
         "upload_rate_weight": profile.upload_rate_weight,
         "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
@@ -88,7 +90,7 @@ def _write_run(tmp_path, profile):
 
 
 def test_default_summary_root_is_official_e5_output():
-    assert summary.DEFAULT_OUTPUT_ROOT.name == "e5-official-v6-map-aware"
+    assert summary.DEFAULT_OUTPUT_ROOT.name == "e5-official-v8-absolute-heading"
 
 
 def test_e5_summary_accepts_best_effort_eval_best(tmp_path):

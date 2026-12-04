@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 import final_sequences as seq
@@ -29,6 +30,12 @@ def test_final_priga_is_reproducible_and_has_no_exact_fallback():
     assert first_meta["exact_fallback_used"] is False
     assert first_meta["population"] == 8
     assert first_meta["generations"] == 15
+    assert "full-route maximum contiguous" in first_meta["formula"]
+    assert first_meta["qos_enforced_by"].startswith("trajectory evaluation")
+    assert first_meta["cumulative_outage_used_in_p1"] is False
+    assert first_meta["route_contiguous_outage_proxy_s"] >= 0.0
+    assert first_meta["upload_weight"] == pytest.approx(5.0)
+    assert first_meta["contiguous_outage_weight"] == pytest.approx(8.0)
 
 
 def test_each_load_level_produces_a_legal_priga_order():
@@ -41,3 +48,94 @@ def test_each_load_level_produces_a_legal_priga_order():
         assert meta["exact_fallback_used"] is False
         orders[level] = order
     assert len(orders) == 3
+
+
+def test_priga_outage_features_count_full_binary_slots():
+    class PiecewiseMap:
+        @staticmethod
+        def a2g_nominal_rate_mb_s(_point):
+            return 10.0
+
+        @staticmethod
+        def g2a_probability(point):
+            local_x = float(point[0]) % 100.0
+            if local_x < 30.0:
+                return 0.8
+            if local_x < 60.0:
+                return 0.2
+            return 0.6
+
+    features = seq._sample_edge_features(
+        PiecewiseMap(),
+        np.asarray([[0.0, 0.0], [100.0, 0.0]], dtype=float),
+        sample_spacing_m=2.0,
+    )
+
+    # 51 geometrically spaced samples over 100 m give 0.1 s per sample.
+    # The second outage run contains 21 samples, separated from the first by
+    # one recovered sample.
+    assert features["outage_risk_s"][0, 1] == pytest.approx(3.5)
+    assert features["outage_peak_s"][0, 1] == pytest.approx(2.1)
+
+
+def test_priga_route_cmax_connects_outage_across_inspection_points():
+    class AllOutageMap:
+        @staticmethod
+        def a2g_nominal_rate_mb_s(_point):
+            return 10.0
+
+        @staticmethod
+        def g2a_probability(_point):
+            return 1.0
+
+    features = seq._sample_edge_features(
+        AllOutageMap(),
+        np.asarray(
+            [[0.0, 0.0], [20.0, 0.0], [40.0, 0.0]],
+            dtype=float,
+        ),
+        sample_spacing_m=2.0,
+    )
+
+    assert features["outage_peak_s"][0, 1] == pytest.approx(1.0)
+    assert seq._route_contiguous_outage_s((1,), features) == pytest.approx(2.0)
+
+
+def test_priga_cost_uses_continuous_peak_not_cumulative_exposure(monkeypatch):
+    class PiecewiseMap:
+        @staticmethod
+        def a2g_nominal_rate_mb_s(_point):
+            return 10.0
+
+        @staticmethod
+        def g2a_probability(point):
+            local_x = float(point[0]) % 100.0
+            if local_x < 30.0:
+                return 0.8
+            if local_x < 60.0:
+                return 0.2
+            return 0.6
+
+    nodes_m = np.column_stack(
+        (np.arange(10, dtype=float) * 100.0, np.zeros(10, dtype=float))
+    )
+    payloads = np.zeros(8, dtype=float)
+    payloads[0] = 10.0
+    monkeypatch.setattr(
+        seq,
+        "_payloads",
+        lambda _level: ("test", payloads.copy()),
+    )
+    monkeypatch.setattr(seq, "final_nodes_km", lambda: nodes_m / 1000.0)
+    monkeypatch.setattr(seq, "FinalRadioMaps", lambda _directory: PiecewiseMap())
+    seq._weighted_matrices.cache_clear()
+    try:
+        _, features, cost, _, _ = seq._weighted_matrices("test")
+    finally:
+        seq._weighted_matrices.cache_clear()
+
+    # Base edge cost uses flight plus five times upload time.
+    assert cost[1, 2] == pytest.approx(10.0)
+    assert cost[1, 2] != pytest.approx(
+        5.0 + 1.0 + features["outage_risk_s"][1, 2]
+    )

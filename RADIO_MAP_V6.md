@@ -132,5 +132,5 @@ python3 plot_radio_maps_v6.py \
   --directory results/radio_maps_v6_b10_dense
 ```
 
-This pair is the active map for `paper-final-v3-b10-dense`. The previous pair
+This pair is the active map for `paper-final-v4-final-six`. The previous pair
 under `results/radio_maps_v6_b10` is retained only as historical provenance.

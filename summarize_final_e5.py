@@ -19,7 +19,9 @@ from run_final_e5 import (
 from simulation_protocol import PROTOCOL
 
 
-DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v6-map-aware"
+DEFAULT_OUTPUT_ROOT = (
+    ROOT / "journal_results" / "e5-official-v8-absolute-heading"
+)
 
 
 def _commit() -> str:
@@ -55,7 +57,7 @@ def _read_result(
             "status": "invalid_protocol",
             "source_path": str(directory),
         }
-    if pipeline.trainer not in ("deterministic_mco", "wu_astar_pso"):
+    if pipeline.trainer != "deterministic_mco":
         profile = pipeline_profile(pipeline)
         if not launch_profiles.run_config_matches_profile(config, profile):
             return {

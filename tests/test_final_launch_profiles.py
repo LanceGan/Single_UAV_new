@@ -40,6 +40,8 @@ def _config(profile):
         "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
         "progress_weight": profile.progress_weight,
         "outage_risk_weight": profile.outage_risk_weight,
+        "contiguous_outage_weight": profile.contiguous_outage_weight,
+        "a2g_potential_weight": profile.a2g_potential_weight,
         "upload_delay_weight": profile.upload_delay_weight,
         "upload_rate_weight": profile.upload_rate_weight,
         "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
@@ -104,7 +106,7 @@ def test_all_e5_learning_profiles_round_trip():
 
 
 def test_profiles_isolate_a2g_knowledge():
-    assert profiles.CA_TD3_PROFILE.state_dim == 24
+    assert profiles.CA_TD3_PROFILE.state_dim == 14
     assert not profiles.CA_TD3_PROFILE.a2g_blind
     assert profiles.CA_TD3_PROFILE.variant == "AB"
     assert profiles.CA_TD3_PROFILE.map_neighborhood_steps == 5
@@ -133,6 +135,46 @@ def test_all_profiles_disable_navigation_pretraining():
         assert profile.safe_navigation_pretraining is False
         assert profile.teacher == "none"
         assert profile.guide_prob == 0.0
+
+
+def test_all_profiles_freeze_common_reward_and_disable_rollback():
+    for profile in profiles.PROFILES.values():
+        assert profile.progress_weight == 4.0
+        assert profile.outage_risk_weight == 20.0
+        assert profile.contiguous_outage_weight == 100.0
+        assert profile.upload_delay_weight == 10.0
+        assert profile.rollback_on_regression is False
+    assert profiles.CA_TD3_PROFILE.a2g_potential_weight == 10.0
+    assert profiles.CA_TD3_PROFILE.upload_rate_weight == 5.0
+    assert profiles.CA_TD3_REPAIR_PROFILE.a2g_potential_weight == 0.0
+    assert profiles.CA_TD3_REPAIR_PROFILE.upload_rate_weight == 5.0
+    for profile in (
+        profiles.EEGA_TD3_PROFILE,
+        profiles.CAPUD_PPO_PROFILE,
+        profiles.SA_D3QN_PROFILE,
+    ):
+        assert profile.a2g_potential_weight == 0.0
+        assert profile.upload_rate_weight == 0.0
+
+
+def test_capud_profile_uses_common_navigation_interface():
+    profile = profiles.CAPUD_PPO_PROFILE
+    assert profile.heading_representation == "absolute"
+    assert profile.heading_residual_limit_deg is None
+    assert profile.navigation_speed_floor_mps == 5.0
+    assert profile.navigation_goal_radius_m == 10.0
+
+
+def test_final_learning_profiles_use_unrestricted_absolute_headings():
+    for profile in (
+        profiles.CA_TD3_PROFILE,
+        profiles.CA_TD3_REPAIR_PROFILE,
+        profiles.EEGA_TD3_REPAIR_PROFILE,
+        profiles.CAPUD_PPO_PROFILE,
+    ):
+        assert profile.heading_representation == "absolute"
+        assert profile.heading_residual_limit_deg is None
+    assert profiles.SA_D3QN_REPAIR_PROFILE.navigation_heading_limit_deg == 180.0
 
 
 def test_d3qn_profile_uses_standard_epsilon_decay_and_no_demo_teacher():
@@ -192,7 +234,7 @@ def test_target_bearing_actor_round_trips_through_evaluation_loader(tmp_path):
             1.0,
             10.0,
             0.2,
-            *([0.5] * 16),
+                *([0.5] * 6),
         ]],
         dtype=torch.float32,
     )

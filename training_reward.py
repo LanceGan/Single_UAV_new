@@ -4,11 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from evaluation_protocol import data_rate_mb_s
+
 
 @dataclass(frozen=True)
 class TrainingRewardConfig:
     progress_weight: float = 4.0
     outage_risk_weight: float = 20.0
+    contiguous_outage_weight: float = 0.0
+    a2g_potential_weight: float = 0.0
     upload_delay_weight: float = 10.0
     upload_rate_weight: float = 5.0
     upload_rate_reference_mb_s: float = 10.0
@@ -27,6 +31,12 @@ def reward_config_from_args(args) -> TrainingRewardConfig:
         outage_risk_weight=float(
             getattr(args, "outage_risk_weight", 20.0)
         ),
+        contiguous_outage_weight=float(
+            getattr(args, "contiguous_outage_weight", 0.0)
+        ),
+        a2g_potential_weight=float(
+            getattr(args, "a2g_potential_weight", 0.0)
+        ),
         upload_delay_weight=float(
             getattr(args, "upload_delay_weight", 10.0)
         ),
@@ -41,7 +51,12 @@ def reward_config_from_args(args) -> TrainingRewardConfig:
     return config
 
 
-def apply_training_reward_shaping(world, config: TrainingRewardConfig) -> float:
+def apply_training_reward_shaping(
+    world,
+    config: TrainingRewardConfig,
+    *,
+    previous_a2g_snr_db=None,
+) -> float:
     """Add dense map behavior terms without changing the evaluation objective."""
     config.validate()
     delta_t = float(getattr(world, "delta_T", 0.1))
@@ -53,6 +68,28 @@ def apply_training_reward_shaping(world, config: TrainingRewardConfig) -> float:
         * max(0.0, min(1.0, outage_probability))
         * delta_t
     )
+    contiguous_outage_s = float(
+        getattr(world, "current_contiguous_outage_s", 0.0)
+    )
+    outage_limit_s = float(
+        getattr(
+            world,
+            "state_outage_max_s",
+            getattr(world, "outage_max_s", 0.0),
+        )
+    )
+    is_outage = outage_probability >= float(
+        getattr(world, "outage_probability_threshold", 1.0)
+    )
+    contiguous_outage_risk_s = 0.0
+    if is_outage and outage_limit_s > 0.0 and contiguous_outage_s > 0.0:
+        normalized_usage = contiguous_outage_s / outage_limit_s
+        contiguous_outage_risk_s = (
+            -config.contiguous_outage_weight
+            * normalized_usage
+            * normalized_usage
+            * delta_t
+        )
 
     pending_upload = bool(
         not getattr(world, "transmit", True)
@@ -71,12 +108,37 @@ def apply_training_reward_shaping(world, config: TrainingRewardConfig) -> float:
         upload_rate_s = (
             config.upload_rate_weight * normalized_rate * delta_t
         )
+    a2g_potential_s = 0.0
+    if (
+        config.a2g_potential_weight > 0.0
+        and pending_upload
+        and not bool(getattr(world, "a2g_blind", True))
+        and previous_a2g_snr_db is not None
+    ):
+        bandwidth_mhz = float(getattr(world, "BandWidth", 10.0))
+        reference_rate = config.upload_rate_reference_mb_s
+        previous_rate = data_rate_mb_s(
+            float(previous_a2g_snr_db),
+            bandwidth_mhz,
+        )
+        current_rate = data_rate_mb_s(
+            float(getattr(world, "current_a2g_snr", 0.0)),
+            bandwidth_mhz,
+        )
+        potential_delta = (
+            current_rate - previous_rate
+        ) / reference_rate
+        a2g_potential_s = (
+            config.a2g_potential_weight * potential_delta
+        )
 
     total = 0.0
     for name, value in (
         ("map_outage_risk", outage_risk_s),
+        ("contiguous_outage_risk", contiguous_outage_risk_s),
         ("upload_delay", upload_delay_s),
         ("map_upload_rate", upload_rate_s),
+        ("a2g_potential", a2g_potential_s),
     ):
         if value:
             total += float(world.add_scaled_term(name, value))

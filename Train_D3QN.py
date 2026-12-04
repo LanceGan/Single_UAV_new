@@ -97,6 +97,8 @@ def create_parser():
     parser.add_argument("--gamma", type=float, default=0.995)
     parser.add_argument("--progress_weight", type=float, default=4.0)
     parser.add_argument("--outage_risk_weight", type=float, default=20.0)
+    parser.add_argument("--contiguous_outage_weight", type=float, default=0.0)
+    parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
     parser.add_argument("--upload_delay_weight", type=float, default=10.0)
     parser.add_argument("--upload_rate_weight", type=float, default=5.0)
     parser.add_argument(
@@ -248,8 +250,6 @@ def checkpoint_paths(run_dir):
 
 def navigation_action_mask(state, codec, heading_limit_deg):
     limit = math.radians(float(heading_limit_deg))
-    if limit >= math.pi:
-        return np.arange(len(codec), dtype=int)
     target_bearing = math.atan2(float(state[3]), float(state[2]))
     valid = []
     for index in range(1, len(codec)):
@@ -260,7 +260,7 @@ def navigation_action_mask(state, codec, heading_limit_deg):
                 math.cos(float(heading) - target_bearing),
             )
         )
-        if error <= limit:
+        if limit >= math.pi or error <= limit:
             valid.append(index)
     return np.asarray(valid, dtype=int)
 
@@ -662,6 +662,14 @@ def run_training(
             "progress_weight": float(training_reward_config.progress_weight),
             "outage_risk_weight": float(
                 training_reward_config.outage_risk_weight
+            ),
+            "contiguous_outage_weight": float(
+                training_reward_config.contiguous_outage_weight
+            ),
+            "a2g_potential_weight": (
+                0.0
+                if a2g_blind
+                else float(training_reward_config.a2g_potential_weight)
             ),
             "upload_delay_weight": float(
                 training_reward_config.upload_delay_weight

@@ -129,6 +129,8 @@ def create_parser():
     )
     parser.add_argument("--progress_weight", type=float, default=4.0)
     parser.add_argument("--outage_risk_weight", type=float, default=20.0)
+    parser.add_argument("--contiguous_outage_weight", type=float, default=0.0)
+    parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
     parser.add_argument("--upload_delay_weight", type=float, default=10.0)
     parser.add_argument("--upload_rate_weight", type=float, default=5.0)
     parser.add_argument(
@@ -639,7 +641,7 @@ if args.preflight_only:
     "qos_constraint": "max_contiguous_outage",
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
-    "reward_schema": "v6-dense-map: -(T+tau) + weighted progress + dense G2A outage risk + upload waiting + optional A2G rate bonus + milestones; x0.01",
+    "reward_schema": "v6-dense-map: -(T+tau) + weighted progress + dense G2A outage risk + optional quadratic contiguous-outage barrier + upload waiting + optional A2G rate bonus + optional A2G mean-rate potential + milestones; x0.01",
     "progress_schema": World.PROGRESS_SCHEMA,
     "heading_representation": args.heading_representation,
     "heading_residual_limit_deg": args.heading_residual_limit_deg,
@@ -667,6 +669,12 @@ if args.preflight_only:
         "infeasible_penalty": float(world.INFEASIBLE_PENALTY),
         "reward_scale": float(world.REWARD_SCALE),
         "outage_risk_weight": float(training_reward_config.outage_risk_weight),
+        "contiguous_outage_weight": float(
+            training_reward_config.contiguous_outage_weight
+        ),
+        "a2g_potential_weight": float(
+            training_reward_config.a2g_potential_weight
+        ),
         "upload_delay_weight": float(training_reward_config.upload_delay_weight),
         "upload_rate_weight": float(training_reward_config.upload_rate_weight),
         "upload_rate_reference_mb_s": float(
@@ -999,8 +1007,13 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
             else selected_speed * 100 / delta_t
         )
         
+        previous_a2g_snr_db = float(world.current_a2g_snr)
         s_, r, done, t, terminal = world.step_inside(a, s, t)
-        r += apply_training_reward_shaping(world, training_reward_config)
+        r += apply_training_reward_shaping(
+            world,
+            training_reward_config,
+            previous_a2g_snr_db=previous_a2g_snr_db,
+        )
         sum_reward += r
         data_total += world.last_uploaded_data
         replay_buffer.add(s, a, r, s_, replay_terminal_mask(done), demo=guided_episode)

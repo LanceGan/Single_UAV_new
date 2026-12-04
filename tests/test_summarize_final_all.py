@@ -62,6 +62,8 @@ def _config(algorithm="td3"):
             "rollback_on_regression": profile.rollback_on_regression,
             "progress_weight": profile.progress_weight,
             "outage_risk_weight": profile.outage_risk_weight,
+            "contiguous_outage_weight": profile.contiguous_outage_weight,
+            "a2g_potential_weight": profile.a2g_potential_weight,
             "upload_delay_weight": profile.upload_delay_weight,
             "upload_rate_weight": profile.upload_rate_weight,
             "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
@@ -145,7 +147,10 @@ def test_inspect_rejects_wrong_step_distance(tmp_path):
 
 def test_default_roots_use_official_e5_output_only():
     roots = {str(path) for path in summary.DEFAULT_ROOTS}
-    assert any(path.endswith("journal_results/e5-official-v2") for path in roots)
+    assert any(
+        path.endswith("journal_results/e5-official-v8-absolute-heading")
+        for path in roots
+    )
     assert not any(path.endswith("journal_results/v6-e5") for path in roots)
 
 

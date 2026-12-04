@@ -8,21 +8,18 @@ from run_final_mco import FinalGridGraph
 import final_sequences
 from final_launch_profiles import PROFILE_VERSION
 from simulation_protocol import PROTOCOL
-from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
 
 
-def test_final_e5_has_final_eight_pipelines():
-    assert len(matrix.PIPELINES) == 8
+def test_final_e5_has_final_six_pipelines():
+    assert len(matrix.PIPELINES) == 6
     ids = {pipeline.pipeline_id for pipeline in matrix.PIPELINES}
     assert ids == {
         "drm_ho",
         "distance_tsp_ca_td3",
-        "communication_tsp_ca_td3",
         "mco_astar_eeap_pso",
         "eega_td3",
         "capud_g2a_tsp_ppo",
         "sa_d3qn",
-        "wu_astar_pso",
     }
     assert not any("transformer" in value.lower() for value in ids)
     assert "weighted_tsp_td3" not in ids
@@ -36,7 +33,7 @@ def test_final_e5_has_final_eight_pipelines():
     assert capud.a2g_blind is True
 
 
-def test_default_e5_selection_contains_all_eight_self_contained_pipelines():
+def test_default_e5_selection_contains_all_six_self_contained_pipelines():
     selected = {pipeline.pipeline_id for pipeline in matrix.select_pipelines()}
     assert selected == {pipeline.pipeline_id for pipeline in matrix.PIPELINES}
     assert selected == {
@@ -85,26 +82,26 @@ def test_explicit_e5_selection_can_select_one_self_contained_pipeline():
     assert selected == {"drm_ho"}
 
 
-def test_wu_e5_pipeline_leaves_order_and_search_to_wu_runner(tmp_path):
+def test_mco_e5_pipeline_uses_frozen_order_and_deterministic_runner(tmp_path):
     pipeline = next(
         item for item in matrix.PIPELINES
-        if item.pipeline_id == "wu_astar_pso"
+        if item.pipeline_id == "mco_astar_eeap_pso"
     )
+    order = [1, 2, 3, 4, 5, 6, 7, 8]
     command = matrix.build_command(
         pipeline=pipeline,
         level="low",
-        order=None,
+        order=order,
         output=matrix.run_dir(tmp_path, pipeline, "low"),
         base=tmp_path / pipeline.pipeline_id,
         python="python3",
     )
-    assert command[1].endswith("run_wu_astar_pso.py")
+    assert command[1].endswith("run_final_mco.py")
     assert "--level" in command
-    assert command[command.index("--constraint_mode") + 1] == "p3_budget"
-    assert command[command.index("--p_threshold_dbm") + 1] == str(
-        WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
+    assert command[command.index("--order") + 1] == "1,2,3,4,5,6,7,8"
+    assert command[command.index("--output") + 1] == str(
+        matrix.run_dir(tmp_path, pipeline, "low")
     )
-    assert str(tmp_path / pipeline.pipeline_id) in command
 
 
 def test_mco_final_grid_edge_is_exactly_one_world_move():
@@ -112,6 +109,12 @@ def test_mco_final_grid_edge_is_exactly_one_world_move():
     assert graph.spacing == 0.02
     assert graph.nx == graph.ny == 1001
     assert len(graph.positions) == 1001 * 1001
+    center = 500 * graph.nx + 500
+    assert len(graph.neighbors[center]) == 8
+    diagonal = center + graph.nx + 1
+    assert len(graph.transition_samples(center, diagonal)) == 2
+    cardinal = center + 1
+    assert len(graph.transition_samples(center, cardinal)) == 1
 
 
 def _learning_config(profile, pipeline, order, level="low"):
@@ -167,6 +170,8 @@ def _learning_config(profile, pipeline, order, level="low"):
         "navigation_heading_limit_deg": profile.navigation_heading_limit_deg,
         "progress_weight": profile.progress_weight,
         "outage_risk_weight": profile.outage_risk_weight,
+        "contiguous_outage_weight": profile.contiguous_outage_weight,
+        "a2g_potential_weight": profile.a2g_potential_weight,
         "upload_delay_weight": profile.upload_delay_weight,
         "upload_rate_weight": profile.upload_rate_weight,
         "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
@@ -278,8 +283,8 @@ def test_ca_td3_matrix_command_records_frozen_parameters(tmp_path):
     assert "--guide_min_prob 0" in text
     assert "--bc_weight 0" in text
     assert "--order 1,2,3,4,5,6,7,8" in text
-    assert "--heading_representation target_bearing_residual" in text
-    assert "--heading_residual_limit_deg 30" in text
+    assert "--heading_representation absolute" in text
+    assert "--heading_residual_limit_deg" not in text
     assert "--target_bearing_pretrain_updates 0" in text
     assert "--target_bearing_pretrain_samples 0" in text
     assert "--target_bearing_anchor_weight 0" in text
@@ -287,6 +292,8 @@ def test_ca_td3_matrix_command_records_frozen_parameters(tmp_path):
     assert "--map_neighborhood_steps 5" in text
     assert "--progress_weight 4" in text
     assert "--outage_risk_weight 20" in text
+    assert "--contiguous_outage_weight 100" in text
+    assert "--a2g_potential_weight 10" in text
     assert "--upload_delay_weight 10" in text
     assert "--upload_rate_weight 5" in text
     assert "--acceptance_radius_m 10" in text
@@ -329,18 +336,21 @@ def test_eega_td3_is_g2a_only_and_uses_no_teacher_pretraining(tmp_path):
     assert command[command.index("--guide_prob") + 1] == "0"
     assert command[command.index("--guide_min_prob") + 1] == "0"
     assert command[command.index("--bc_weight") + 1] == "0"
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
+    assert command[command.index("--heading_representation") + 1] == "absolute"
+    assert "--heading_residual_limit_deg" not in command
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
     assert "--safe_navigation_pretraining" not in command
-    assert "--rollback_on_regression" in command
+    assert "--rollback_on_regression" not in command
 
 
 def test_capud_ppo_uses_seven_dimensional_navigation_pretraining(tmp_path):
     _, command = _learning_command("capud_g2a_tsp_ppo", tmp_path)
     assert command[1].endswith("Train_CAPUD.py")
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
+    assert command[command.index("--heading_representation") + 1] == "absolute"
+    assert "--heading_residual_limit_deg" not in command
+    assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert "--a2g_blind" not in command
@@ -355,10 +365,10 @@ def test_sa_d3qn_uses_standard_epsilon_and_no_mapguide_pretraining(tmp_path):
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--learning_rate") + 1] == "0.0001"
-    assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
+    assert command[command.index("--navigation_heading_limit_deg") + 1] == "180"
     assert command[command.index("--mapguide_navigation_pretrain_trajectories") + 1] == "0"
     assert command[command.index("--mapguide_navigation_pretrain_updates") + 1] == "0"
-    assert "--rollback_on_regression" in command
+    assert "--rollback_on_regression" not in command
     assert command[command.index("--epsilon_start") + 1] == "1"
     assert command[command.index("--epsilon_end") + 1] == "0.05"
     assert command[command.index("--epsilon_decay_steps") + 1] == "300000"
@@ -368,11 +378,7 @@ def test_jobs_manifest_records_profile_and_never_skips_learning_commands(tmp_pat
     orders = {
         pipeline.pipeline_id: {
             "low": {
-                "order": (
-                    None
-                    if pipeline.trainer == "wu_astar_pso"
-                    else [1, 2, 3, 4, 5, 6, 7, 8]
-                )
+                "order": [1, 2, 3, 4, 5, 6, 7, 8]
             }
         }
         for pipeline in matrix.PIPELINES
@@ -383,7 +389,7 @@ def test_jobs_manifest_records_profile_and_never_skips_learning_commands(tmp_pat
         "python3",
         levels=("low",),
     )
-    assert len(jobs) == 8
+    assert len(jobs) == 6
     assert all(job["command"] for job in jobs)
     for job in jobs:
         if job["launch_profile"] is None:
@@ -395,8 +401,8 @@ def test_jobs_manifest_records_profile_and_never_skips_learning_commands(tmp_pat
 def test_final_yang_order_uses_final_20_mps_speed():
     expected = {
         "low": [1, 2, 7, 3, 4, 5, 6, 8],
-        "medium": [1, 2, 7, 3, 5, 4, 6, 8],
-        "high": [2, 7, 3, 4, 5, 1, 6, 8],
+            "medium": [2, 7, 3, 4, 5, 1, 6, 8],
+            "high": [5, 4, 3, 7, 2, 1, 6, 8],
     }
     for level, order in expected.items():
         actual, meta = final_sequences.yang_final(level, seed=PROTOCOL.training_seed)
@@ -529,14 +535,14 @@ def test_e5_completion_rejects_old_d3qn_mapguide_pretraining(tmp_path):
     assert not matrix._is_complete(run, pipeline, "low", order)
 
 
-def test_e5_completion_rejects_capud_with_absolute_heading(tmp_path):
+def test_e5_completion_rejects_capud_with_restricted_heading(tmp_path):
     pipeline = next(
         item for item in matrix.PIPELINES if item.pipeline_id == "capud_g2a_tsp_ppo"
     )
     order = [1, 2, 3, 4, 5, 6, 7, 8]
     run = tmp_path / "old-capud"
     config = _write_learning_run(run, pipeline, order)
-    config["heading_representation"] = "absolute"
+    config["heading_representation"] = "target_bearing_residual"
     (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
     assert not matrix._is_complete(run, pipeline, "low", order)
 

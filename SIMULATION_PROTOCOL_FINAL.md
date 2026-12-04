@@ -1,7 +1,7 @@
 # P3 双 Radio Map 仿真协议总结
 
-> - 更新时间：2026-12-01
-> - 状态：参数协议已冻结，正式代码入口使用 `simulation_protocol.py`
+> - 更新时间：2026-12-04
+> - 状态：最终六方法参数协议已冻结，正式代码入口使用 `simulation_protocol.py`
 > - 适用分支：`feat/sumulation_final`
 > - 说明：本文汇总当前已经确认的仿真设置和代码实施清单。旧实验结果只作 provenance，不能与新协议结果混表。
 
@@ -209,16 +209,27 @@ A2G 假设：
 
 ## 10. 连续中断与 QoS
 
-连续时间定义以论文为主：
+最长连续中断的正式定义以论文为主。先由中断概率阈值得到二值中断指示：
 
 ```text
-对于当前连续中断区间 [a_j,b_j):
-    C(t) = integral_{a_j..t} P_out(q(tau)) dtau
-    如果 P_out(q(t)) < kappa_out，则 C(t) = 0
+对于时隙 n：
+    z[n] = 1, 如果 P_out[n] >= kappa_out
+    z[n] = 0, 否则
 
-C_max = max_t C(t)
-约束：C_max <= T_out_max
+当前连续中断计数：
+    c[n+1] = c[n] + delta_t, 如果 z[n+1] = 1
+    c[n+1] = 0,              如果 z[n+1] = 0
+
+最长连续中断：
+    T_out^cont = max_n c[n]
+
+QoS 约束：
+    T_out^cont <= T_out_max
 ```
+
+`P_out` 只用于产生二值中断指示，不能再作为连续时长的增量。
+`sum(P_out * delta_t)` 可以作为累计期望中断暴露的辅助诊断，但它不是
+论文定义的 `T_out^cont`，也不能用于 QoS 可行性判定。
 
 参数：
 
@@ -238,7 +249,7 @@ C_max = max_t C(t)
 
 ```text
 若 P_out[n] >= 0.5:
-    C[n+1] = C[n] + P_out[n] * 0.1
+    C[n+1] = C[n] + 0.1
 否则:
     C[n+1] = 0
 ```
@@ -256,22 +267,24 @@ C_max = max_t C(t)
 | 单时隙最大位移 | 2 m |
 | World 最大速度 | 0.2 World/s |
 | World 最大动作距离 | 0.02 World |
-| 巡检验收半径 | 5 m |
-| 到达判定 | 轨迹线段与半径 5 m 圆盘相交 |
+| 巡检验收半径 | 10 m |
+| 到达判定 | 端点进入半径 10 m 圆盘（endpoint） |
 
-正式动作空间采用论文定义：
+最终动作空间采用论文定义：
 
 ```text
 action = [速度, 绝对航向角]
 ```
 
-当前历史代码仍使用：
+正式代码统一使用：
 
 ```text
-action = [相对目标航向, 位移距离]
+action = [速度, 绝对航向角]
 ```
 
-正式重跑实现必须改为 `[速度, 绝对航向角]`，包括actor输出、动作裁剪、环境运动学、MapGuide示范和D3QN离散动作解码。
+连续策略直接输出绝对航向，不再限制相对目标方位。目标相对向量只作为状态
+输入并配合 progress reward 负责导航。D3QN 使用离散的
+`[速度, 绝对航向角]`，远目标仅屏蔽 hover。
 
 ## 12. World 中瞬时 A2G 传输
 
@@ -332,40 +345,54 @@ C_bar_ij =
     1/T_ij * integral_0^T_ij R_bar(q_ij(t)) dt
 ```
 
-边权：
+每个参考航段先在 0.1 s 时隙上得到二值中断序列：
 
 ```text
-psi_ij =
-    d_ij / 20
-    + I_i / C_bar_ij
-    + t_out_ij
+z_ij[n] = 1{P_out(q_ij[n]) >= kappa_out}
 ```
 
-G2A 中断风险项：
+单条航段的连续中断诊断，取该航段内最长的一段连续中断：
 
 ```text
-t_out_ij =
-    integral P_out(t) * 1{P_out(t) >= kappa_out} dt
+c_ij[n+1] = c_ij[n] + delta_t, 如果 z_ij[n+1] = 1
+c_ij[n+1] = 0,                 如果 z_ij[n+1] = 0
+
+t_out_ij^cont = max_n c_ij[n]
 ```
 
-其中 `t_out_ij` 沿整条参考边累计，不按链路恢复事件清零。
+PRIGA 在评估一个完整候选顺序时，会把相邻航段的二值中断序列首尾
+拼接，并跨巡检点保留连续计数器，得到整条参考路线的
+`T_out^cont(O) = max_n c[n]`。
+
+P1 为：
+
+```text
+base(O) = sum_ij (d_ij / 20 + 5 * I_i / C_bar_ij)
+
+P1: min_O
+    base(O) + 8 * T_out^cont(O)
+```
+
+PRIGA 只负责巡检顺序，不在 P1 中施加
+`T_out^cont <= 5 s` 的完整任务硬约束。硬 QoS 在 CA-TD3 执行出的
+完整轨迹上验证。累计中断暴露只保留为诊断量，不作为 P1 目标。
 
 ## 14. Payload 设置
 
 | 档位 | 八个巡检点数据量 MB | 总量 |
 |---|---|---:|
 | Low | `[60,75,45,55,60,45,55,55]` | 450 MB |
-| Medium | `[120,150,90,110,120,90,110,110]` | 900 MB |
-| High | `[165,170,210,200,195,180,190,190]` | 1500 MB |
+| Medium | `[150,180,150,90,100,80,75,75]` | 900 MB |
+| High | `[255,77,250,73,207,48,318,272]` | 1500 MB |
 
 ## 15. PRIGA 超参数
 
 | 参数 | 设置 |
 |---|---:|
-| population | 25 |
+| population | 50 |
 | generations | 500 |
 | parent ratio | 20% |
-| selection | roulette wheel |
+| selection | rank-based roulette wheel |
 | crossover | two-point permutation |
 | mutation | segment reversal |
 | mutation probability | 0.05 |
@@ -406,40 +433,32 @@ t_out_ij =
 
 ### CA-TD3 的实际训练方式
 
-论文中称为 CA-TD3，但训练实现保持旧代码的 demonstration-assisted TD3：
+CA-TD3 沿用历史代码中的 TD3 训练入口名 `td3_bc`，但
+`paper-final-v4-final-six` 正式协议不启用任何示范或预训练：
 
 - base agent：TD3；
-- 训练入口：`td3_bc`；
-- 教师：MapGuide；
-- 整回合示范：初始概率0.5，前400回合并入；
-- 示范概率下限：0.5；
-- BC损失：权重1.0，前600回合衰减到0.25；
-- replay batch中示范样本比例：0.25；
-- 不使用单独离线预训练阶段；
-- 评价阶段使用确定性actor，不使用MapGuide和探索噪声。
-
-统一覆盖 `training_config.py` 的默认示范下限，正式重跑固定使用：
-
-```text
-guide_min_prob = 0.5
-```
+- 动作：`[速度, 绝对航向]`，不限制目标方位锥；
+- teacher：`none`；
+- MapGuide、BC、target-bearing pretraining、anchor：全部关闭；
+- 目标距离大于 10 m 时，连续执行器速度下限为 5 m/s；
+- 评价阶段使用确定性 actor，不使用探索噪声；
+- 每个 run 保留正 episode 的 `eval_best`。
 
 ## 17. 最终端到端基线集合
 
-最终保持8个端到端框架：
+最终正式 E5 主实验保持6个端到端框架：
 
 1. DRM-HO（PRIGA + CA-TD3）；
 2. Distance-TSP + CA-TD3；
-3. Communication-oriented TSP + CA-TD3；
-4. MCO-A* + EEAP-PSO；
-5. EEGA + TD3；
-6. Weighted-TSP + TD3（按当前场景适配）；
-7. SA-D3QN；
-8. DRL-SA。
+3. MCO-A* + EEAP-PSO；
+4. EEGA + TD3；
+5. CAPUD（G2A-aware TSP + CAPUD-inspired PPO）；
+6. SA-D3QN。
 
 其中：
 
-- DRL-SA保留，不用Wu et al. 2026替换；
+- Communication-oriented TSP 保留为组件实验，不进入正式端到端主表；
+- Wu et al. A* + PSO 保留为历史适配结果，不进入正式端到端主表；
 - MCO-A*必须完整实现EEAP-PSO订单优化，不能继续使用“固定PRIGA顺序”的历史适配替代完整pipeline；
 - Transformer-based方法仅写入Related Work，不作为端到端实验基线。
 
@@ -448,8 +467,9 @@ guide_min_prob = 0.5
 - 正式 Radio Map 已按 5 m、10000 pilot + 10000 independent evaluation、12°下倾角、G2A 0 dB 门限生成；
 - 正式查询接口对线性概率/线性平均 SNR 做双线性插值；
 - World 的正式模式按 0.1 s 独立抽取 A2G 瞬时衰落并执行 `[速度,绝对航向]` 动作；
-- 连续中断按 `P_out * Δt` 累计，并以 5 m 线段-圆盘相交判定到点；
+- 连续中断按二值中断指示累计：当时隙 `P_out >= 0.5` 时增加一个完整 `Δt`，离开中断区后归零；`Cmax` 取整条轨迹的最长连续中断；
+- 到点判定统一为：轨迹终点与巡检点距离不超过 10 m；
 - PRIGA 正式入口不使用 exact fallback；
-- E5 正式矩阵使用八种完整 pipeline，其中 MCO-A* 必须与 EEAP-PSO 组合。
+- E5 正式矩阵使用六种完整 pipeline，其中 MCO-A* 必须与 EEAP-PSO 组合。
 
 旧论文表格和旧 V5 数值不能继续使用。正式实验需要在统一新协议下全部重新训练和评价。

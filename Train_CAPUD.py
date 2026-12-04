@@ -119,6 +119,8 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--objective_w2", type=float, default=0.5)
     parser.add_argument("--progress_weight", type=float, default=4.0)
     parser.add_argument("--outage_risk_weight", type=float, default=20.0)
+    parser.add_argument("--contiguous_outage_weight", type=float, default=0.0)
+    parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
     parser.add_argument("--upload_delay_weight", type=float, default=10.0)
     parser.add_argument("--upload_rate_weight", type=float, default=5.0)
     parser.add_argument(
@@ -135,7 +137,17 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--heading_residual_limit_deg",
         type=float,
-        default=20.0,
+        default=30.0,
+    )
+    parser.add_argument(
+        "--navigation_speed_floor_mps",
+        type=float,
+        default=0.0,
+    )
+    parser.add_argument(
+        "--navigation_goal_radius_m",
+        type=float,
+        default=10.0,
     )
     parser.add_argument(
         "--target_bearing_pretrain_updates",
@@ -260,6 +272,16 @@ def _validate_required_cli(args) -> None:
         raise ValueError("CAPUD final runner requires variant baseline")
     if not 0.0 < float(args.heading_residual_limit_deg) <= 180.0:
         raise ValueError("heading residual limit must be in (0, 180]")
+    if not (
+        0.0
+        <= float(args.navigation_speed_floor_mps)
+        <= PROTOCOL.speed_max_mps
+    ):
+        raise ValueError(
+            "navigation_speed_floor_mps must be in [0, max speed]"
+        )
+    if float(args.navigation_goal_radius_m) <= 0.0:
+        raise ValueError("navigation_goal_radius_m must be positive")
     if int(args.target_bearing_pretrain_updates) < 0:
         raise ValueError("target-bearing pretraining updates must be non-negative")
     if (
@@ -345,6 +367,8 @@ def create_agent(args, state_dim):
         heading_residual_limit_rad=math.radians(
             args.heading_residual_limit_deg
         ),
+        navigation_speed_floor_mps=float(args.navigation_speed_floor_mps),
+        navigation_goal_radius_m=float(args.navigation_goal_radius_m),
     )
     # CAPUDPPOAgent intentionally keeps its public wrapper small.  Replace the
     # wrapped PPO with the fully parameterized policy required by the formal CLI.
@@ -370,6 +394,8 @@ def create_agent(args, state_dim):
         heading_residual_limit_rad=math.radians(
             args.heading_residual_limit_deg
         ),
+        navigation_speed_floor_mps=float(args.navigation_speed_floor_mps),
+        navigation_goal_radius_m=float(args.navigation_goal_radius_m),
     )
     return wrapper
 
@@ -577,6 +603,8 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
         "bc_min_weight": 0.0,
         "demo_fraction": 0.0,
         "a2g_blind": True,
+        "navigation_speed_floor_mps": float(args.navigation_speed_floor_mps),
+        "navigation_goal_radius_m": float(args.navigation_goal_radius_m),
         "state_dim": int(state_dim),
         "state_schema": A2G_BLIND_STATE_SCHEMA,
         "variant": "baseline",
@@ -615,6 +643,10 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             "outage_risk_weight": float(
                 training_reward_config.outage_risk_weight
             ),
+            "contiguous_outage_weight": float(
+                training_reward_config.contiguous_outage_weight
+            ),
+            "a2g_potential_weight": 0.0,
             "upload_delay_weight": float(
                 training_reward_config.upload_delay_weight
             ),

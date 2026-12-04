@@ -50,6 +50,8 @@ class PPOAgent:
         action_order="legacy",
         heading_representation="absolute",
         heading_residual_limit_rad=math.pi,
+        navigation_speed_floor_mps=0.0,
+        navigation_goal_radius_m=10.0,
     ):
         if action_order not in ("legacy", "final"):
             raise ValueError("action_order must be 'legacy' or 'final'")
@@ -68,6 +70,20 @@ class PPOAgent:
         self.action_order = action_order
         self.heading_representation = heading_representation
         self.heading_residual_limit_rad = heading_residual_limit_rad
+        self.navigation_speed_floor_mps = float(
+            navigation_speed_floor_mps
+        )
+        self.navigation_goal_radius_m = float(navigation_goal_radius_m)
+        if (
+            self.navigation_speed_floor_mps < 0.0
+            or self.navigation_speed_floor_mps
+            > float(torch.as_tensor(max_action).reshape(-1)[0])
+        ):
+            raise ValueError(
+                "navigation_speed_floor_mps must be in [0, max speed]"
+            )
+        if self.navigation_goal_radius_m <= 0.0:
+            raise ValueError("navigation_goal_radius_m must be positive")
         self.device = torch.device(
             device or ("cuda" if torch.cuda.is_available() else "cpu")
         )
@@ -91,15 +107,27 @@ class PPOAgent:
                 net_width,
                 max_action,
                 heading_residual_limit_rad=heading_residual_limit_rad,
+                navigation_speed_floor_mps=self.navigation_speed_floor_mps,
+                navigation_goal_radius_m=self.navigation_goal_radius_m,
             ).to(self.device)
         else:
             actor_class = FinalActor if action_order == "final" else Actor
-            self.actor = actor_class(
-                state_dim,
-                action_dim,
-                net_width,
-                max_action,
-            ).to(self.device)
+            if actor_class is FinalActor:
+                self.actor = FinalActor(
+                    state_dim,
+                    action_dim,
+                    net_width,
+                    max_action,
+                    navigation_speed_floor_mps=self.navigation_speed_floor_mps,
+                    navigation_goal_radius_m=self.navigation_goal_radius_m,
+                ).to(self.device)
+            else:
+                self.actor = actor_class(
+                    state_dim,
+                    action_dim,
+                    net_width,
+                    max_action,
+                ).to(self.device)
         self.value = ValueNetwork(state_dim, net_width).to(self.device)
         self.log_std = nn.Parameter(
             torch.tensor([-1.4, -1.5], dtype=torch.float32, device=self.device)
@@ -164,6 +192,28 @@ class PPOAgent:
         tanh_raw = torch.tanh(raw)
         if self.action_order == "final":
             speed = (tanh_raw[:, :1] + 1.0) * 0.5 * self.max_action[0]
+            if (
+                self.navigation_speed_floor_mps > 0.0
+                and states is not None
+            ):
+                target_distance_m = (
+                    torch.sqrt(
+                        states[:, 2].square() + states[:, 3].square()
+                    ).unsqueeze(1)
+                    * 2000.0
+                )
+                speed = torch.where(
+                    target_distance_m > self.navigation_goal_radius_m,
+                    torch.maximum(
+                        speed,
+                        torch.as_tensor(
+                            self.navigation_speed_floor_mps,
+                            dtype=speed.dtype,
+                            device=speed.device,
+                        ),
+                    ),
+                    speed,
+                )
             if self.heading_representation == "target_bearing_residual":
                 if states is None:
                     raise ValueError(

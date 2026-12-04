@@ -142,6 +142,8 @@ def replay(
         qos_enforcement="continue",
         bandwidth_mhz=PROTOCOL.bandwidth_mhz,
         protocol_mode="final",
+        acceptance_radius_override_m=PROTOCOL.acceptance_radius_m,
+        arrival_mode=PROTOCOL.arrival_mode,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         state, step = world.reset()
@@ -224,6 +226,8 @@ def replay(
         "trajectory_steps": int(step),
         "boundary_clips": int(world.boundary_clip_count),
         "map_hashes": _hashes(),
+        "acceptance_radius_m": PROTOCOL.acceptance_radius_m,
+        "arrival_mode": PROTOCOL.arrival_mode,
         "planning_a2g": False,
         "path_frozen_before_evaluation": True,
         "upload_policy": (
@@ -349,6 +353,8 @@ def run_level(
                 "dist_max": PROTOCOL.world_speed_max,
                 "delta_t_s": PROTOCOL.delta_t_s,
                 "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
+                "acceptance_radius_m": PROTOCOL.acceptance_radius_m,
+                "arrival_mode": PROTOCOL.arrival_mode,
                 "objective": objective,
                 "planning_a2g": False,
                 "planning_rate_source": planning_rate_source,

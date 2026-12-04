@@ -1,4 +1,4 @@
-"""Merge and audit the six-DRL, three-load short-run gate summaries."""
+"""Merge and audit the five-learning, three-load E5 short-run gate."""
 
 from __future__ import annotations
 
@@ -12,16 +12,15 @@ from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_OUTPUT_ROOT = ROOT / "journal_results" / "e5-official-v6-map-aware"
+DEFAULT_OUTPUT_ROOT = (
+    ROOT / "journal_results" / "e5-official-v8-absolute-heading"
+)
 DEFAULT_SOURCES = (
     DEFAULT_OUTPUT_ROOT / "full-mission-gates-v1" / "gate_summary.json",
-    DEFAULT_OUTPUT_ROOT / "capud-g2a-tsp-gates-v1" / "gate_summary.json",
-    DEFAULT_OUTPUT_ROOT / "remaining-five-mid-high-gates-v1" / "gate_summary.json",
 )
 LEVELS = ("low", "medium", "high")
 PIPELINES = (
     "drm_ho",
-    "communication_tsp_ca_td3",
     "distance_tsp_ca_td3",
     "eega_td3",
     "capud_g2a_tsp_ppo",
@@ -108,7 +107,11 @@ def _audit_record(job_id: str, result: dict | None) -> dict:
     transmission_delay = result.get("eval_best_transmission_delay_s")
     objective = (
         float(task_time) + float(transmission_delay)
-        if task_time is not None and transmission_delay is not None
+        if (
+            navigation_complete
+            and task_time is not None
+            and transmission_delay is not None
+        )
         else None
     )
     return {
@@ -168,7 +171,7 @@ def build_summary(paths: tuple[Path, ...]) -> dict:
             ],
         }
     criteria = {
-        "all_18_runs_complete": all(
+        "all_15_runs_complete": all(
             record["episodes_complete"] for record in records
         ),
         "all_outputs_valid": all(
@@ -185,7 +188,7 @@ def build_summary(paths: tuple[Path, ...]) -> dict:
         "qos_failures_are_retained": True,
     }
     return {
-        "schema": "e5-six-drl-short-run-audit-v1",
+        "schema": "e5-five-learning-short-run-audit-v2",
         "protocol_version": PROTOCOL.version,
         "expected_jobs": len(EXPECTED_JOBS),
         "present_jobs": sum(
@@ -197,7 +200,8 @@ def build_summary(paths: tuple[Path, ...]) -> dict:
         "pipeline_audit": per_pipeline,
         "records": records,
         "notes": [
-            "Only the six learning pipelines are audited here.",
+            "Only the five learning pipelines are audited here.",
+            "MCO-A* + EEAP-PSO is deterministic and is validated separately.",
             "QoS-infeasible outcomes are retained and do not block formal training.",
             "A navigation regression in the final checkpoint does not invalidate an earlier complete eval_best.",
             "Formal results must use a fresh output root and must not reuse short-run checkpoints.",

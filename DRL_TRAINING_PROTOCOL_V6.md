@@ -1,4 +1,8 @@
-# DRL training protocol v6
+# DRL training protocol v6 (superseded)
+
+> This document is retained as historical provenance. The active protocol is
+> `DRL_TRAINING_PROTOCOL_V8.md`, profile version
+> `e5-official-v8-absolute-heading`.
 
 This document freezes the six learning pipelines in the dense B10 E5 matrix.
 The `e5-official-v6-map-aware` DRM-HO navigation gate passed for all three

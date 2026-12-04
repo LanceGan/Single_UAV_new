@@ -1,10 +1,9 @@
 """MCO-A* trajectory baseline adapted to the World simulation.
 
-The implemented search follows the load-bearing idea of the MCO-A* baseline
-from Cao et al.: the state contains both position and the current contiguous
-G2A outage duration, and transitions exceeding the outage budget are pruned.
-The original grid is adapted to the active World lattice. The final protocol
-uses a 2 m step on a 0.1 s time slot so planner and replay use identical moves.
+The implemented search follows the load-bearing MCO-A* formulation: the state
+contains both position and the current contiguous G2A outage streak, and states
+exceeding the outage budget are pruned. The original grid is adapted to the
+active World eight-neighbour lattice.
 
 The source method does not model uplink offloading.  For integration into the
 inspection task, this module therefore pairs its trajectory search with an
@@ -65,6 +64,12 @@ class MCOAStarPlanner:
             raise ValueError("outage_by_node must align with graph positions")
         if self.qos_slots < 0:
             raise ValueError("qos_slots must be non-negative")
+
+    def _transition_samples(self, node: int, destination: int):
+        sample_fn = getattr(self.graph, "transition_samples", None)
+        if sample_fn is None:
+            return (self.graph.positions[int(destination)],)
+        return sample_fn(node, destination)
 
     def _heuristic(self, node: int, goal_node: int) -> int:
         distance = float(np.linalg.norm(
@@ -145,18 +150,30 @@ class MCOAStarPlanner:
                     generated,
                     time.monotonic() - started,
                     True,
-                    "shortest feasible trajectory on the adapted 25 m lattice",
+                    "shortest feasible trajectory on the adapted lattice",
                 )
 
             expansions += 1
             for destination in self.graph.neighbors[node]:
                 if destination in blocked and destination != start_node:
                     continue
-                next_streak = streak + 1 if self.outage_by_node[destination] else 0
+                transition_samples = self._transition_samples(
+                    node,
+                    destination,
+                )
+                outage_fn = getattr(self.graph, "is_outage_at", None)
+                next_streak = streak
+                for sample in transition_samples:
+                    is_outage = (
+                        bool(outage_fn(sample))
+                        if outage_fn is not None
+                        else bool(self.outage_by_node[destination])
+                    )
+                    next_streak = next_streak + 1 if is_outage else 0
                 if next_streak > self.qos_slots:
                     continue
                 next_state = (int(destination), next_streak)
-                next_cost = cost + 1
+                next_cost = cost + len(transition_samples)
                 if next_cost >= best_cost.get(next_state, 1 << 60):
                     continue
                 best_cost[next_state] = next_cost
@@ -178,7 +195,6 @@ class MCOAStarPlanner:
             time.monotonic() - started, False,
             "all feasible states were exhausted",
         )
-
 
 class MCOAStarGuide:
     """Deterministic fixed-order guide using adapted MCO-A* trajectories."""
@@ -370,7 +386,7 @@ class MCOAStarGuide:
             "target_node": target_node,
             "goal_node": int(result.node_path[-1]),
             "path_nodes": len(result.node_path),
-            "path_steps": len(result.node_path) - 1,
+            "path_steps": int(result.cost_slots),
             "outage_streak_end_slots": result.outage_streak_slots_path[-1],
             "status": result.status,
         })

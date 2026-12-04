@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v6-map-aware"
+PROFILE_VERSION = "e5-official-v8-absolute-heading"
 
 
 @dataclass(frozen=True)
@@ -54,8 +54,10 @@ class LaunchProfile:
     mapguide_navigation_pretrain_updates: int | None = None
     progress_weight: float = 4.0
     outage_risk_weight: float = 20.0
+    contiguous_outage_weight: float = 100.0
+    a2g_potential_weight: float = 0.0
     upload_delay_weight: float = 10.0
-    upload_rate_weight: float = 5.0
+    upload_rate_weight: float = 0.0
     upload_rate_reference_mb_s: float = 10.0
 
 
@@ -63,9 +65,9 @@ CA_TD3_PROFILE = LaunchProfile(
     name="ca_td3",
     algorithm="td3_bc",
     a2g_blind=False,
-    state_dim=24,
-    heading_representation="target_bearing_residual",
-    heading_residual_limit_deg=30.0,
+    state_dim=14,
+    heading_representation="absolute",
+    heading_residual_limit_deg=None,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
@@ -73,6 +75,8 @@ CA_TD3_PROFILE = LaunchProfile(
     map_neighborhood_steps=5,
     navigation_speed_floor_mps=5.0,
     navigation_goal_radius_m=10.0,
+    a2g_potential_weight=10.0,
+    upload_rate_weight=5.0,
 )
 
 EEGA_TD3_PROFILE = LaunchProfile(
@@ -80,12 +84,14 @@ EEGA_TD3_PROFILE = LaunchProfile(
     algorithm="td3",
     a2g_blind=True,
     state_dim=7,
-    heading_representation="target_bearing_residual",
-    heading_residual_limit_deg=30.0,
+    heading_representation="absolute",
+    heading_residual_limit_deg=None,
     target_bearing_pretrain_updates=0,
-    target_bearing_pretrain_samples=40_000,
+    target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
     teacher="none",
+    contiguous_outage_weight=100.0,
+    upload_rate_weight=0.0,
 )
 
 CAPUD_PPO_PROFILE = LaunchProfile(
@@ -93,11 +99,15 @@ CAPUD_PPO_PROFILE = LaunchProfile(
     algorithm="ppo",
     a2g_blind=True,
     state_dim=7,
-    heading_representation="target_bearing_residual",
-    heading_residual_limit_deg=20.0,
+    heading_representation="absolute",
+    heading_residual_limit_deg=None,
     target_bearing_pretrain_updates=0,
-    target_bearing_pretrain_samples=40_000,
+    target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
+    navigation_speed_floor_mps=5.0,
+    navigation_goal_radius_m=10.0,
+    contiguous_outage_weight=100.0,
+    upload_rate_weight=0.0,
 )
 
 SA_D3QN_PROFILE = LaunchProfile(
@@ -108,7 +118,7 @@ SA_D3QN_PROFILE = LaunchProfile(
     heading_representation=None,
     heading_residual_limit_deg=None,
     target_bearing_pretrain_updates=0,
-    target_bearing_pretrain_samples=40_000,
+    target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
     teacher="none",
     n_step=10,
@@ -122,6 +132,8 @@ SA_D3QN_PROFILE = LaunchProfile(
     mapguide_navigation_pretrain_updates=0,
     learning_rate=1e-4,
     navigation_heading_limit_deg=180.0,
+    contiguous_outage_weight=100.0,
+    upload_rate_weight=0.0,
 )
 
 CA_TD3_REPAIR_PROFILE = replace(
@@ -130,40 +142,48 @@ CA_TD3_REPAIR_PROFILE = replace(
     state_dim=8,
     variant="baseline",
     map_neighborhood_steps=1,
-    heading_residual_limit_deg=30.0,
+    heading_residual_limit_deg=None,
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
+    target_bearing_pretrain_samples=0,
     navigation_speed_floor_mps=5.0,
     navigation_goal_radius_m=10.0,
     safe_navigation_pretraining=False,
+    a2g_potential_weight=0.0,
+    upload_rate_weight=5.0,
     actor_learning_rate=1e-4,
     critic_learning_rate=1e-3,
     actor_update_frequency=1,
-    rollback_on_regression=True,
+    rollback_on_regression=False,
 )
 
 EEGA_TD3_REPAIR_PROFILE = replace(
     EEGA_TD3_PROFILE,
     name="eega_td3_repair",
-    heading_residual_limit_deg=30.0,
+    heading_residual_limit_deg=None,
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
+    target_bearing_pretrain_samples=0,
     navigation_speed_floor_mps=5.0,
     navigation_goal_radius_m=10.0,
     safe_navigation_pretraining=False,
+    contiguous_outage_weight=100.0,
+    upload_rate_weight=0.0,
     actor_learning_rate=1e-4,
     critic_learning_rate=1e-3,
     actor_update_frequency=1,
-    rollback_on_regression=True,
+    rollback_on_regression=False,
 )
 
 SA_D3QN_REPAIR_PROFILE = replace(
     SA_D3QN_PROFILE,
     name="sa_d3qn_repair",
     target_bearing_anchor_weight=0.0,
-    navigation_heading_limit_deg=30.0,
-    rollback_on_regression=True,
+    navigation_heading_limit_deg=180.0,
+    rollback_on_regression=False,
     learning_rate=1e-4,
+    contiguous_outage_weight=100.0,
+    upload_rate_weight=0.0,
 )
 
 PROFILES = {
@@ -172,7 +192,6 @@ PROFILES = {
         CA_TD3_PROFILE,
         EEGA_TD3_PROFILE,
         CAPUD_PPO_PROFILE,
-        SA_D3QN_PROFILE,
         CA_TD3_REPAIR_PROFILE,
         EEGA_TD3_REPAIR_PROFILE,
         SA_D3QN_REPAIR_PROFILE,
@@ -184,7 +203,7 @@ PROFILE_BY_ALGORITHM = {
         CA_TD3_PROFILE,
         EEGA_TD3_PROFILE,
         CAPUD_PPO_PROFILE,
-        SA_D3QN_PROFILE,
+        SA_D3QN_REPAIR_PROFILE,
     )
 }
 
@@ -252,13 +271,15 @@ def navigation_cli_args(profile: LaunchProfile | str) -> list[str]:
     args: list[str] = []
     if profile.heading_representation is not None:
         args.extend(
-            [
-                "--heading_representation",
-                profile.heading_representation,
-                "--heading_residual_limit_deg",
-                _number(profile.heading_residual_limit_deg),
-            ]
+            ["--heading_representation", profile.heading_representation]
         )
+        if profile.heading_residual_limit_deg is not None:
+            args.extend(
+                [
+                    "--heading_residual_limit_deg",
+                    _number(profile.heading_residual_limit_deg),
+                ]
+            )
     args.extend(
         [
             "--target_bearing_pretrain_updates",
@@ -293,6 +314,10 @@ def reward_cli_args(profile: LaunchProfile | str) -> list[str]:
         _number(profile.progress_weight),
         "--outage_risk_weight",
         _number(profile.outage_risk_weight),
+        "--contiguous_outage_weight",
+        _number(profile.contiguous_outage_weight),
+        "--a2g_potential_weight",
+        _number(profile.a2g_potential_weight),
         "--upload_delay_weight",
         _number(profile.upload_delay_weight),
         "--upload_rate_weight",
@@ -345,7 +370,9 @@ def sinr_behavior_cli_args(profile: LaunchProfile | str) -> list[str]:
     return args
 
 
-def d3qn_behavior_cli_args(profile: LaunchProfile | str = SA_D3QN_PROFILE) -> list[str]:
+def d3qn_behavior_cli_args(
+    profile: LaunchProfile | str = SA_D3QN_REPAIR_PROFILE,
+) -> list[str]:
     if isinstance(profile, str):
         profile = get_profile(profile)
     if profile.algorithm != "d3qn":
@@ -461,6 +488,8 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
     for key in (
         "progress_weight",
         "outage_risk_weight",
+        "contiguous_outage_weight",
+        "a2g_potential_weight",
         "upload_delay_weight",
         "upload_rate_weight",
         "upload_rate_reference_mb_s",

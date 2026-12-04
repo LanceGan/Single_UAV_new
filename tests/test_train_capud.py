@@ -136,7 +136,12 @@ def test_parser_defaults_freeze_final_capud_protocol():
     assert args.order is None
     assert args.variant == "baseline"
     assert args.heading_representation == "absolute"
+    assert args.heading_residual_limit_deg == 30.0
     assert args.target_bearing_pretrain_updates == 0
+    assert args.contiguous_outage_weight == 0.0
+    assert args.a2g_potential_weight == 0.0
+    assert args.navigation_speed_floor_mps == 0.0
+    assert args.navigation_goal_radius_m == 10.0
 
 
 def test_runner_rejects_mapguide_and_nonfinal_protocol():

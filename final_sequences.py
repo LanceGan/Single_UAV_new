@@ -26,6 +26,8 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 SPEED_MPS = PROTOCOL.speed_max_mps
+PRIGA_UPLOAD_WEIGHT = 5.0
+PRIGA_CONTIGUOUS_OUTAGE_WEIGHT = 8.0
 
 
 def final_nodes_km() -> np.ndarray:
@@ -81,6 +83,10 @@ def _sample_edge_features(
     mean_rate = np.zeros((count, count), dtype=float)
     outage_risk = np.zeros((count, count), dtype=float)
     outage_peak = np.zeros((count, count), dtype=float)
+    outage_step_count = np.zeros((count, count), dtype=int)
+    outage_first_run = np.zeros((count, count), dtype=int)
+    outage_last_run = np.zeros((count, count), dtype=int)
+    outage_max_run = np.zeros((count, count), dtype=int)
     for source in range(count):
         for target in range(count):
             if source == target:
@@ -100,29 +106,84 @@ def _sample_edge_features(
                 [maps.g2a_probability(point) for point in points],
                 dtype=float,
             )
-            slot_s = distance[source, target] / SPEED_MPS / max(samples - 1, 1)
+            outage_mask = (
+                probabilities[1:]
+                >= PROTOCOL.outage_probability_threshold
+            )
+            run_lengths = []
+            current_run = 0
+            for is_outage in outage_mask:
+                if is_outage:
+                    current_run += 1
+                elif current_run:
+                    run_lengths.append(current_run)
+                    current_run = 0
+            if current_run:
+                run_lengths.append(current_run)
+
+            max_run = max(run_lengths, default=0)
+            step_count = int(outage_mask.size)
+            first_run = (
+                int(run_lengths[0])
+                if outage_mask.size and outage_mask[0]
+                else 0
+            )
+            last_run = (
+                int(run_lengths[-1])
+                if outage_mask.size and outage_mask[-1]
+                else 0
+            )
             mean_rate[source, target] = max(float(np.mean(rates)), 1e-12)
             outage_risk[source, target] = float(
-                np.sum(
-                    probabilities
-                    * (probabilities >= PROTOCOL.outage_probability_threshold)
-                    * slot_s
-                )
+                int(np.sum(outage_mask)) * PROTOCOL.delta_t_s
             )
-            current = peak = 0.0
-            for probability in probabilities:
-                if probability >= PROTOCOL.outage_probability_threshold:
-                    current += float(probability) * slot_s
-                    peak = max(peak, current)
-                else:
-                    current = 0.0
-            outage_peak[source, target] = peak
+            outage_peak[source, target] = (
+                max_run * PROTOCOL.delta_t_s
+            )
+            outage_step_count[source, target] = step_count
+            outage_first_run[source, target] = first_run
+            outage_last_run[source, target] = last_run
+            outage_max_run[source, target] = max_run
     return {
         "distance_m": distance,
         "mean_rate_mb_s": mean_rate,
         "outage_risk_s": outage_risk,
         "outage_peak_s": outage_peak,
+        "outage_step_count": outage_step_count,
+        "outage_first_run_steps": outage_first_run,
+        "outage_last_run_steps": outage_last_run,
+        "outage_max_run_steps": outage_max_run,
     }
+
+
+def _route_contiguous_outage_s(order, features) -> float:
+    """Maximum binary outage run for the entire connected reference route."""
+    count = features["outage_step_count"].shape[0]
+    route = (0, *map(int, order), count - 1)
+    current = 0
+    peak = 0
+    for source, target in zip(route, route[1:]):
+        step_count = int(features["outage_step_count"][source, target])
+        if step_count <= 0:
+            continue
+        first_run = int(features["outage_first_run_steps"][source, target])
+        last_run = int(features["outage_last_run_steps"][source, target])
+        max_run = int(features["outage_max_run_steps"][source, target])
+        if first_run == step_count:
+            current += step_count
+            peak = max(peak, current)
+            continue
+        peak = max(peak, current + first_run, max_run)
+        current = last_run
+    return float(peak * PROTOCOL.delta_t_s)
+
+
+def _priga_objective(order, base_matrix, features) -> float:
+    return float(
+        _path_cost(base_matrix, order)
+        + PRIGA_CONTIGUOUS_OUTAGE_WEIGHT
+        * _route_contiguous_outage_s(order, features)
+    )
 
 
 @lru_cache(maxsize=3)
@@ -136,7 +197,7 @@ def _weighted_matrices(level: str):
     upload = node_payloads[:, None] / np.maximum(
         features["mean_rate_mb_s"], 1e-12
     )
-    priga = flight + upload + features["outage_risk_s"]
+    priga = flight + PRIGA_UPLOAD_WEIGHT * upload
     communication = upload + features["outage_risk_s"] + 1e-6 * flight
     weighted = flight + upload + 0.5 * features["outage_risk_s"]
     np.fill_diagonal(priga, 0.0)
@@ -177,20 +238,38 @@ def solve_final_priga(
 ):
     """Pure best-so-far PRIGA; no exact-enumeration fallback is ever used."""
     level, _ = _payloads(level_or_payloads)
-    _, _, cost_matrix, _, _ = _weighted_matrices(level)
+    _, features, base_matrix, _, _ = _weighted_matrices(level)
     rng = np.random.default_rng(int(seed))
     nodes = list(range(1, 9))
     population_list = [list(rng.permutation(nodes)) for _ in range(int(population))]
     best_order = list(population_list[0])
-    best_cost = _path_cost(cost_matrix, best_order)
+    best_cost = _priga_objective(best_order, base_matrix, features)
     history = []
     for generation in range(1, int(generations) + 1):
-        ranked = sorted(population_list, key=lambda order: _path_cost(cost_matrix, order))
-        costs = [_path_cost(cost_matrix, order) for order in ranked]
+        ranked = sorted(
+            population_list,
+            key=lambda order: _priga_objective(
+                order,
+                base_matrix,
+                features,
+            ),
+        )
+        costs = [
+            _priga_objective(order, base_matrix, features)
+            for order in ranked
+        ]
         if costs[0] < best_cost:
             best_order, best_cost = list(ranked[0]), float(costs[0])
         parent_count = max(2, int(round(len(ranked) * PROTOCOL.priga_parent_ratio)))
-        parents = _roulette_select(ranked, costs, parent_count, rng)
+        # Cost values are in hundreds of seconds. Inverse raw-cost roulette is
+        # nearly uniform at this scale, so use deterministic rank pressure.
+        selection_costs = np.arange(1, len(ranked) + 1, dtype=float)
+        parents = _roulette_select(
+            ranked,
+            selection_costs,
+            parent_count,
+            rng,
+        )
         next_population = [list(best_order)]
         while len(next_population) < len(population_list):
             parent_a = parents[int(rng.integers(parent_count))]
@@ -204,6 +283,8 @@ def solve_final_priga(
             history.append(
                 {"generation": generation, "best_cost": float(best_cost)}
             )
+    base_cost = _path_cost(base_matrix, best_order)
+    route_cmax = _route_contiguous_outage_s(best_order, features)
     return [int(node) for node in best_order], {
         "method": "PRIGA (pure GA, best-so-far)",
         "seed": int(seed),
@@ -211,10 +292,24 @@ def solve_final_priga(
         "generations": int(generations),
         "parent_ratio": PROTOCOL.priga_parent_ratio,
         "mutation_probability": PROTOCOL.priga_mutation_probability,
-        "selection": "roulette",
+        "selection": "rank-based roulette",
         "crossover": "two-point permutation",
         "mutation": "segment reversal",
+        "formula": (
+            "flight time + 5 * departure-payload/A2G mean rate + "
+            "weighted full-route maximum contiguous G2A outage duration"
+        ),
+        "qos_enforced_by": (
+            "trajectory evaluation on the complete executed mission"
+        ),
         "best_cost": float(best_cost),
+        "base_flight_upload_proxy_s": float(base_cost),
+        "route_contiguous_outage_proxy_s": float(route_cmax),
+        "upload_weight": float(PRIGA_UPLOAD_WEIGHT),
+        "contiguous_outage_weight": float(
+            PRIGA_CONTIGUOUS_OUTAGE_WEIGHT
+        ),
+        "cumulative_outage_used_in_p1": False,
         "exact_fallback_used": False,
         "uses_g2a": True,
         "uses_a2g": True,

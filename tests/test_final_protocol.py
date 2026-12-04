@@ -44,6 +44,8 @@ def test_frozen_protocol_values_and_payload_conservation():
     assert PROTOCOL.mission_horizon_s == 1000.0
     assert PROTOCOL.speed_max_mps == 20.0
     assert PROTOCOL.world_speed_max == 0.02
+    assert PROTOCOL.acceptance_radius_m == 10.0
+    assert PROTOCOL.arrival_mode == "endpoint"
     assert PROTOCOL.outage_budget_s == 5.0
     assert PROTOCOL.g2a_sinr_threshold_db == 0.0
     assert PROTOCOL.downtilt_deg == 12.0
@@ -52,6 +54,30 @@ def test_frozen_protocol_values_and_payload_conservation():
         450.0,
         900.0,
         1500.0,
+    ]
+    assert PROTOCOL.payloads("medium").tolist() == [
+        150.0,
+        180.0,
+        150.0,
+        90.0,
+        100.0,
+        80.0,
+        75.0,
+        75.0,
+    ]
+    assert not np.allclose(
+        PROTOCOL.payloads("medium"),
+        2.0 * PROTOCOL.payloads("low"),
+    )
+    assert PROTOCOL.payloads("high").tolist() == [
+        255.0,
+        77.0,
+        250.0,
+        73.0,
+        207.0,
+        48.0,
+        318.0,
+        272.0,
     ]
 
 
@@ -141,19 +167,27 @@ def test_endpoint_arrival_accepts_endpoint_inside_acceptance_radius():
     ) <= world.distance
 
 
-def test_continuous_outage_integrates_probability_and_resets_current_value():
+def test_contiguous_outage_counts_full_binary_slots_and_resets_on_recovery():
     world = _final_world()
     state, step = world.reset()
     probabilities = iter((0.8, 0.6, 0.4))
     world.get_g2a_outage_probability = lambda location: next(probabilities)
 
     state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
-    assert world.current_contiguous_outage_s == pytest.approx(0.08)
+    assert world.current_contiguous_outage_s == pytest.approx(
+        PROTOCOL.delta_t_s
+    )
     state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
-    assert world.current_contiguous_outage_s == pytest.approx(0.14)
+    assert world.current_contiguous_outage_s == pytest.approx(
+        2.0 * PROTOCOL.delta_t_s
+    )
     state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
     assert world.current_contiguous_outage_s == 0.0
-    assert world.max_contiguous_outage_s == pytest.approx(0.14)
+    assert world.max_contiguous_outage_s == pytest.approx(
+        2.0 * PROTOCOL.delta_t_s
+    )
+    # The cumulative probability integral remains a separate diagnostic.
+    assert world.out_time == pytest.approx((0.8 + 0.6 + 0.4) * PROTOCOL.delta_t_s)
 
 
 def test_upload_uses_instantaneous_rate_and_never_exceeds_remaining_payload():

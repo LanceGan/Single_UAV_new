@@ -151,3 +151,29 @@ def test_capud_agent_supports_bounded_target_bearing_residual_heading():
     assert 0.0 <= executed[0] <= PROTOCOL.speed_max_mps
     assert -math.pi <= executed[1] <= math.pi
     assert metadata["latent_action"] == pytest.approx(latent.tolist())
+
+
+def test_capud_navigation_speed_floor_applies_only_outside_goal_radius():
+    upper = PROTOCOL.action_bounds()[1]
+    agent = CAPUDPPOAgent(
+        state_dim=8,
+        max_action=upper,
+        net_width=16,
+        seed=3,
+        device="cpu",
+        heading_representation="target_bearing_residual",
+        heading_residual_limit_rad=math.radians(30.0),
+        navigation_speed_floor_mps=5.0,
+        navigation_goal_radius_m=10.0,
+    )
+    far_state = torch.zeros(1, 8)
+    far_state[0, 2] = 0.2
+    near_state = torch.zeros(1, 8)
+    near_state[0, 2] = 0.004
+    raw = torch.tensor([[-20.0, 0.0]])
+
+    far_action = agent.policy._bounded_action(raw, far_state)[0].numpy()
+    near_action = agent.policy._bounded_action(raw, near_state)[0].numpy()
+
+    assert far_action[0] >= 5.0
+    assert near_action[0] < 5.0

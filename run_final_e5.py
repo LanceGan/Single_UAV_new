@@ -1,4 +1,4 @@
-"""Plan and execute the frozen eight-pipeline E5 comparison.
+"""Plan and execute the frozen six-pipeline E5 comparison.
 
 The runner is resumable: a completed run is skipped only when its final
 ``eval_history.json`` and ``training_history.npz`` exist and its
@@ -26,12 +26,9 @@ import numpy as np
 
 import final_launch_profiles as launch_profiles
 from simulation_protocol import PROTOCOL
-from wu_dual_radio import WU_P3_ADAPTED_RSRP_THRESHOLD_DBM
-
-
 ROOT = Path(__file__).resolve().parent
 LEVELS = ("low", "medium", "high")
-ORDER_CACHE_SCHEMA = "final-orders-v2"
+ORDER_CACHE_SCHEMA = "final-orders-v3-final-six"
 
 
 def _sha256_bytes(payload: bytes) -> str:
@@ -49,8 +46,6 @@ def order_source_fingerprint() -> str:
         ROOT / "run_final_e5.py",
         ROOT / "final_launch_profiles.py",
         ROOT / "final_sequences.py",
-        ROOT / "run_wu_astar_pso.py",
-        ROOT / "wu_dual_radio.py",
         ROOT / "sequence_optimizers.py",
         ROOT / "simulation_protocol.py",
         ROOT / "journal" / "final_radio_maps.py",
@@ -146,13 +141,6 @@ PIPELINES = (
         "ca_td3",
     ),
     Pipeline(
-        "communication_tsp_ca_td3",
-        "Communication-oriented TSP + CA-TD3",
-        "communication_tsp",
-        "CA-TD3",
-        "ca_td3",
-    ),
-    Pipeline(
         "mco_astar_eeap_pso",
         "MCO-A* + EEAP-PSO",
         "mco_astar_eeap_pso",
@@ -183,13 +171,6 @@ PIPELINES = (
         "d3qn",
         a2g_blind=True,
     ),
-    Pipeline(
-        "wu_astar_pso",
-        "Wu et al. A* + PSO",
-        "wu_astar_pso",
-        "Wu A*",
-        "wu_astar_pso",
-    ),
 )
 # Compatibility name retained for summary tooling. No official E5 pipeline is
 # borrowed from E1/E3 anymore.
@@ -198,10 +179,7 @@ SHARED_PIPELINE_IDS = frozenset()
 def pipeline_profile(pipeline: Pipeline):
     if pipeline.pipeline_id == "drm_ho":
         return launch_profiles.CA_TD3_PROFILE
-    if pipeline.pipeline_id in (
-        "distance_tsp_ca_td3",
-        "communication_tsp_ca_td3",
-    ):
+    if pipeline.pipeline_id == "distance_tsp_ca_td3":
         return launch_profiles.CA_TD3_REPAIR_PROFILE
     if pipeline.pipeline_id == "eega_td3":
         return launch_profiles.EEGA_TD3_REPAIR_PROFILE
@@ -263,20 +241,6 @@ def solve_orders(output_root: Path, levels=LEVELS) -> dict[str, dict[str, object
                 return cached_orders
             orders = cached_orders
     for pipeline in PIPELINES:
-        if pipeline.order_method == "wu_astar_pso":
-            pipeline_orders = orders.setdefault(pipeline.pipeline_id, {})
-            for level in levels:
-                pipeline_orders.setdefault(
-                    level,
-                    {
-                        "order": None,
-                        "meta": {
-                            "method": "Wu A*-PSO task order",
-                            "external_solver": True,
-                        },
-                    },
-                )
-            continue
         solver = _final_sequence_solver(pipeline.order_method)
         pipeline_orders = orders.setdefault(pipeline.pipeline_id, {})
         for level in levels:
@@ -319,7 +283,7 @@ def run_dir(
     del component_root
     if pipeline.trainer == "d3qn":
         return output_root / pipeline.pipeline_id / level / "d3qn"
-    if pipeline.trainer in ("deterministic_mco", "wu_astar_pso"):
+    if pipeline.trainer == "deterministic_mco":
         return output_root / pipeline.pipeline_id / level
     profile = pipeline_profile(pipeline)
     if pipeline.trainer == "capud_ppo":
@@ -374,21 +338,15 @@ def _is_complete(
 
     if pipeline is None or level is None:
         return False
-    if order is None and pipeline.trainer != "wu_astar_pso":
+    if order is None:
         return False
 
-    deterministic = pipeline.trainer in (
-        "deterministic_mco",
-        "wu_astar_pso",
-    )
+    deterministic = pipeline.trainer == "deterministic_mco"
     expected_episodes = (
         0 if deterministic else PROTOCOL.training_episodes
     )
     expected_algorithm = (
-        {
-            "deterministic_mco": "mco_deterministic",
-            "wu_astar_pso": "wu_astar_pso",
-        }[pipeline.trainer]
+        {"deterministic_mco": "mco_deterministic"}[pipeline.trainer]
         if deterministic
         else pipeline_profile(pipeline).algorithm
     )
@@ -405,14 +363,7 @@ def _is_complete(
     )
     protocol = config.get("protocol") or {}
     stored_order = config.get("order")
-    if pipeline.trainer == "wu_astar_pso":
-        order_ok = (
-            isinstance(stored_order, list)
-            and sorted(int(node) for node in stored_order)
-            == list(range(1, 9))
-        )
-    else:
-        order_ok = stored_order == list(order or ())
+    order_ok = stored_order == list(order or ())
     common_ok = (
         config.get("protocol_mode") == "final"
         and config.get("protocol_version") == PROTOCOL.version
@@ -439,6 +390,11 @@ def _is_complete(
         and _float_close(protocol.get("delta_t_s"), PROTOCOL.delta_t_s)
         and int(protocol.get("horizon_steps", -1)) == PROTOCOL.horizon_steps
         and _float_close(protocol.get("speed_max_mps"), PROTOCOL.speed_max_mps)
+        and _float_close(
+            protocol.get("acceptance_radius_m"),
+            PROTOCOL.acceptance_radius_m,
+        )
+        and protocol.get("arrival_mode") == PROTOCOL.arrival_mode
         and _float_close(protocol.get("bandwidth_mhz"), PROTOCOL.bandwidth_mhz)
         and _float_close(protocol.get("outage_budget_s"), PROTOCOL.outage_budget_s)
         and (deterministic or config.get("device") == (device or "cpu"))
@@ -453,28 +409,15 @@ def _is_complete(
             and bool(eval_payload.get("eval_best"))
             and bool(eval_payload.get("history"))
         )
-        if pipeline.trainer == "wu_astar_pso":
-            training_ok = training_ok and (
-                config.get("objective") == "energy"
-                and config.get("planning_rate_source") == "none"
-                and config.get("planning_a2g") is False
-                and config.get("path_frozen_before_evaluation") is True
-                and config.get("constraint_mode") == "p3_budget"
-                and _float_close(
-                    (config.get("map_settings") or {}).get(
-                        "p_threshold_dbm"
-                    ),
-                    WU_P3_ADAPTED_RSRP_THRESHOLD_DBM,
-                )
-                and (config.get("map_settings") or {}).get(
-                    "association"
-                )
-                == "dual_quality"
-            )
         if pipeline.trainer == "deterministic_mco":
             training_ok = training_ok and (
                 config.get("planning_a2g") is False
                 and config.get("path_frozen_before_evaluation") is True
+                and _float_close(
+                    config.get("acceptance_radius_m"),
+                    PROTOCOL.acceptance_radius_m,
+                )
+                and config.get("arrival_mode") == "endpoint"
             )
     else:
         required_arrays = ("episode_rewards", "episode_guided")
@@ -518,23 +461,6 @@ def build_command(
     python: str,
     device: str = "cpu",
 ) -> list[str]:
-    if pipeline.trainer == "wu_astar_pso":
-        return [
-            python,
-            str(ROOT / "run_wu_astar_pso.py"),
-            "--level",
-            level,
-            "--objective",
-            "energy",
-            "--planning_rate_source",
-            "none",
-            "--constraint_mode",
-            "p3_budget",
-            "--p_threshold_dbm",
-            str(WU_P3_ADAPTED_RSRP_THRESHOLD_DBM),
-            "--output_root",
-            str(base),
-        ]
     if order is None:
         raise ValueError(f"{pipeline.pipeline_id} requires a frozen order")
     order_arg = ",".join(str(node) for node in order)
@@ -671,8 +597,7 @@ def jobs_for(
             )
             learning_profile = (
                 None
-                if pipeline.trainer
-                in ("deterministic_mco", "wu_astar_pso")
+                if pipeline.trainer == "deterministic_mco"
                 else pipeline_profile(pipeline)
             )
             jobs.append(
@@ -751,7 +676,7 @@ def main():
     parser.add_argument(
         "--output_root",
         type=Path,
-        default=ROOT / "journal_results" / "e5-official-v6-map-aware",
+        default=ROOT / "journal_results" / "e5-official-v8-absolute-heading",
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
     parser.add_argument(
@@ -771,7 +696,7 @@ def main():
     parser.add_argument(
         "--include-shared",
         action="store_true",
-        help="Deprecated compatibility flag; all eight pipelines are now self-contained.",
+        help="Deprecated compatibility flag; all final-six pipelines are self-contained.",
     )
     parser.add_argument(
         "--component-root",

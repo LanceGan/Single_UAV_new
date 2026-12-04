@@ -1,13 +1,18 @@
 # Final v6 experiment matrix and three-machine execution plan
 
+> **Historical plan.** The active E5 matrix is defined by
+> `E5_FINAL_SIX_ASSIGNMENT.md` and profile
+> `e5-official-v8-absolute-heading`.
+
 > **Superseded for E5:** the final launch assignment is now
-> `E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`, using profile `e5-official-v1` and
-> output root `journal_results/e5-official-v2`. The E5 table below is historical
-> and must not be launched. Official E5 is self-contained and does not reuse
-> old E1/E3 actors. `Weighted-TSP+TD3` and `DRL-SA` have been replaced by
-> `Distance-TSP + CAPUD-inspired PPO` and `Wu et al. A*+PSO`, respectively. E1 must use
-> `Train_CAPUD.py` for the CAPUD baseline, not ordinary PPO labelled as a
-> literature algorithm.
+> `E5_FORMAL_TRAINING_PLAN_V8.md`, using profile
+> `e5-official-v8-absolute-heading` and output root
+> `journal_results/e5-official-v8-absolute-heading`. The E5 table below is
+> historical and must not be launched. Official E5 is self-contained and does
+> not reuse old E1/E3 actors. The formal main table now contains six pipelines:
+> DRM-HO, Distance-TSP + CA-TD3, MCO-A* + EEAP-PSO, EEGA + TD3, CAPUD, and
+> SA-D3QN. E1 must use `Train_CAPUD.py` for the CAPUD baseline, not ordinary
+> PPO labelled as a literature algorithm.
 
 > Date: 2026-12-01  
 > Branch: `feat/sumulation_final`  

@@ -27,6 +27,7 @@ class World(object):
     VARIANTS = ("baseline", "A", "AB")
     BASE_STATE_DIM = 8
     NEIGHBOR_DIRECTIONS = 8
+    MAP_GUIDANCE_FEATURE_DIM = 6
     STALL_DISTANCE = 1e-3  # slots moving less than this count as motionless
     QOS_ENFORCEMENT_MODES = ("hard", "continue")
     ARRIVAL_MODES = ("segment", "endpoint")
@@ -90,8 +91,15 @@ class World(object):
         self.reward_a2g_aware = not self.a2g_blind
         if self.a2g_blind and self.map_neighborhood:
             raise ValueError("a2g_blind is not supported with the AB map-neighborhood variant")
-        self.state_dim = (self.BASE_STATE_DIM - (1 if self.a2g_blind else 0)
-                          + (2 * self.NEIGHBOR_DIRECTIONS if self.map_neighborhood else 0))
+        self.state_dim = (
+            self.BASE_STATE_DIM
+            - (1 if self.a2g_blind else 0)
+            + (
+                self.MAP_GUIDANCE_FEATURE_DIM
+                if self.map_neighborhood
+                else 0
+            )
+        )
         self.length = length # 区域大小
         self.width = width
         if progress_weight is not None:
@@ -359,8 +367,9 @@ class World(object):
         s[6] = np.clip((self.current_a2g_snr - self.a2g_snr_min) / snr_span, 0.0, 1.0)
         s[7] = np.clip(self.current_g2a_outage_probability, 0.0, 1.0)
         if self.map_neighborhood:
-            # Ring of candidates at a fixed action horizon, starting at the
-            # target bearing and turning counter-clockwise.
+            # Sample a fixed-horizon ring and expose only its two actionable
+            # extrema: best A2G direction/quality and safest G2A direction/
+            # quality. Unit vectors avoid angle-wrap discontinuities.
             bearing = self.target_bearing(target_loc)
             lookahead_world = (
                 (
@@ -371,6 +380,9 @@ class World(object):
                 if self.protocol_mode == "final"
                 else self.dist_max
             ) * self.map_neighborhood_steps
+            a2g_values = []
+            g2a_values = []
+            directions = []
             for k in range(self.NEIGHBOR_DIRECTIONS):
                 angle = bearing + 2 * math.pi * k / self.NEIGHBOR_DIRECTIONS
                 point = np.array([[
@@ -378,8 +390,31 @@ class World(object):
                     uav.y + lookahead_world * math.sin(angle),
                 ]])
                 point = np.clip(point, [self.min_x, self.min_y], [self.max_x, self.max_y])
-                s[8 + k] = np.clip((self.get_date_rate_A2G(point) - self.a2g_snr_min) / snr_span, 0.0, 1.0)
-                s[8 + self.NEIGHBOR_DIRECTIONS + k] = np.clip(self.get_g2a_outage_probability(point), 0.0, 1.0)
+                a2g_values.append(
+                    np.clip(
+                        (
+                            self.get_date_rate_A2G(point)
+                            - self.a2g_snr_min
+                        )
+                        / snr_span,
+                        0.0,
+                        1.0,
+                    )
+                )
+                g2a_values.append(
+                    np.clip(
+                        self.get_g2a_outage_probability(point),
+                        0.0,
+                        1.0,
+                    )
+                )
+                directions.append((math.cos(angle), math.sin(angle)))
+            best_a2g = int(np.argmax(a2g_values))
+            safest_g2a = int(np.argmin(g2a_values))
+            s[8:10] = directions[best_a2g]
+            s[10] = a2g_values[best_a2g]
+            s[11:13] = directions[safest_g2a]
+            s[13] = g2a_values[safest_g2a]
         return s
 
     def action_to_absolute(self, action):
@@ -848,9 +883,12 @@ class World(object):
         self.current_g2a_sinr = self.get_date_rate_G2A(location)
         self.current_g2a_outage_probability = self.get_g2a_outage_probability(location)
         outage_probability = float(self.current_g2a_outage_probability)
+        # The paper defines contiguous outage from the binary outage indicator:
+        # every outage slot contributes one full delta_t, independently of the
+        # magnitude of its outage probability above the classification threshold.
         self.out_time += outage_probability * self.delta_T
         if outage_probability >= self.outage_probability_threshold:
-            self.current_contiguous_outage_s += outage_probability * self.delta_T
+            self.current_contiguous_outage_s += self.delta_T
             self.max_contiguous_outage_s = max(
                 self.max_contiguous_outage_s,
                 self.current_contiguous_outage_s,

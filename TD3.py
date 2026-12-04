@@ -120,9 +120,19 @@ class TD3(object):
 			).to(self.device)
 		else:
 			actor_class = FinalActor if action_order == "final" else Actor
-			self.actor = actor_class(
-				state_dim, action_dim, net_width, max_action
-			).to(self.device)
+			if actor_class is FinalActor:
+				self.actor = FinalActor(
+					state_dim,
+					action_dim,
+					net_width,
+					max_action,
+					navigation_speed_floor_mps=navigation_speed_floor_mps,
+					navigation_goal_radius_m=navigation_goal_radius_m,
+				).to(self.device)
+			else:
+				self.actor = actor_class(
+					state_dim, action_dim, net_width, max_action
+				).to(self.device)
 		self.actor_optimizer = torch.optim.Adam(self.actor.parameters(), lr=a_lr)
 		self.actor_target = copy.deepcopy(self.actor)
 

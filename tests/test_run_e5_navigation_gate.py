@@ -16,7 +16,7 @@ def _orders():
     }
 
 
-def test_gate_builds_six_low_load_100_episode_jobs():
+def test_gate_builds_five_low_load_100_episode_jobs():
     jobs = gate.build_jobs(python="python3", orders=_orders())
 
     assert [job.pipeline_id for job in jobs] == list(gate.GATE_PIPELINES)
@@ -29,7 +29,7 @@ def test_gate_builds_six_low_load_100_episode_jobs():
             PROTOCOL.horizon_steps
         )
         assert "full-mission-gates-v1" in job.output.parts
-        assert "e5-official-v6-map-aware" in job.output.parts
+        assert "e5-official-v8-absolute-heading" in job.output.parts
 
 
 def test_gate_commands_preserve_blind_profiles():
@@ -38,10 +38,6 @@ def test_gate_commands_preserve_blind_profiles():
         for job in gate.build_jobs(python="python3", orders=_orders())
     }
 
-    assert (
-        "--a2g_blind"
-        not in jobs["communication_tsp_ca_td3"].command
-    )
     assert "--a2g_blind" not in jobs["distance_tsp_ca_td3"].command
     assert "--a2g_blind" in jobs["eega_td3"].command
     assert "--a2g_blind" in jobs["sa_d3qn"].command

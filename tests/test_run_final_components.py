@@ -63,10 +63,9 @@ def test_e1_capud_is_a_clean_final_baseline(monkeypatch, tmp_path):
 
     assert command[command.index("--teacher") + 1] == "none"
     assert command[command.index("--variant") + 1] == "baseline"
-    assert command[command.index("--heading_representation") + 1] == (
-        "target_bearing_residual"
-    )
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
+    assert command[command.index("--heading_representation") + 1] == "absolute"
+    assert "--heading_residual_limit_deg" not in command
+    assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert job.actual_run_dir.name == "ppo"
@@ -80,10 +79,8 @@ def test_e1_ca_uses_dual_map_lookahead_without_pretraining(monkeypatch, tmp_path
     )
     command = list(job.command)
 
-    assert command[command.index("--heading_representation") + 1] == (
-        "target_bearing_residual"
-    )
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
+    assert command[command.index("--heading_representation") + 1] == "absolute"
+    assert "--heading_residual_limit_deg" not in command
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_pretrain_samples") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
@@ -109,8 +106,8 @@ def test_e1_d3qn_drops_old_mapguide_pretraining(monkeypatch, tmp_path):
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--learning_rate") + 1] == "0.0001"
-    assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
-    assert "--rollback_on_regression" in command
+    assert command[command.index("--navigation_heading_limit_deg") + 1] == "180"
+    assert "--rollback_on_regression" not in command
     assert command[command.index("--epsilon_start") + 1] == "1"
     assert command[command.index("--epsilon_end") + 1] == "0.05"
     assert "--a2g_blind" in command
@@ -211,6 +208,8 @@ def _valid_config(job):
         "arrival_mode": profile.arrival_mode,
         "progress_weight": profile.progress_weight,
         "outage_risk_weight": profile.outage_risk_weight,
+        "contiguous_outage_weight": profile.contiguous_outage_weight,
+        "a2g_potential_weight": profile.a2g_potential_weight,
         "upload_delay_weight": profile.upload_delay_weight,
         "upload_rate_weight": profile.upload_rate_weight,
         "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,

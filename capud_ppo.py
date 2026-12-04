@@ -218,6 +218,8 @@ class CAPUDPPOAgent:
         adaptation=None,
         heading_representation="absolute",
         heading_residual_limit_rad=math.pi,
+        navigation_speed_floor_mps=0.0,
+        navigation_goal_radius_m=10.0,
     ):
         if action_order != "final":
             raise ValueError(
@@ -226,6 +228,10 @@ class CAPUDPPOAgent:
         self.adaptation = _config(adaptation)
         self.seed = int(seed)
         self.max_speed_mps = float(max_action[0])
+        self.navigation_speed_floor_mps = float(
+            navigation_speed_floor_mps
+        )
+        self.navigation_goal_radius_m = float(navigation_goal_radius_m)
         self.rng = np.random.default_rng(self.seed)
         self.policy = PPOAgent(
             state_dim=state_dim,
@@ -239,17 +245,35 @@ class CAPUDPPOAgent:
             action_order=action_order,
             heading_representation=heading_representation,
             heading_residual_limit_rad=heading_residual_limit_rad,
+            navigation_speed_floor_mps=self.navigation_speed_floor_mps,
+            navigation_goal_radius_m=self.navigation_goal_radius_m,
         )
+
+    def _apply_navigation_speed_floor(self, state, action):
+        executed = np.asarray(action, dtype=float).reshape(2).copy()
+        target_distance_m = (
+            math.hypot(float(state[2]), float(state[3])) * 2000.0
+        )
+        if (
+            self.navigation_speed_floor_mps > 0.0
+            and target_distance_m > self.navigation_goal_radius_m
+        ):
+            executed[0] = max(
+                executed[0],
+                self.navigation_speed_floor_mps,
+            )
+        return executed
 
     def sample_action(self, state, *, sinr_db=None, rng=None):
         """Sample a latent PPO action, then optionally perturb execution."""
         latent, log_prob, value = self.policy.sample_action(state)
         if sinr_db is None:
-            return latent, latent.copy(), log_prob, value, {
+            executed = self._apply_navigation_speed_floor(state, latent)
+            return latent, executed, log_prob, value, {
                 "zone": "disabled",
                 "applied": False,
                 "latent_action": latent.tolist(),
-                "executed_action": latent.tolist(),
+                "executed_action": executed.tolist(),
                 "gate_probability": 0.0,
                 "noise_scale": 0.0,
             }
@@ -260,6 +284,11 @@ class CAPUDPPOAgent:
             max_speed_mps=self.max_speed_mps,
             config=self.adaptation,
         )
+        executed = self._apply_navigation_speed_floor(state, executed)
+        metadata = {
+            **metadata,
+            "executed_action": executed.tolist(),
+        }
         return latent, executed, log_prob, value, metadata
 
     def deterministic_action(self, state):

@@ -35,8 +35,8 @@ def _write(path, results):
     path.write_text(
         json.dumps(
             {
-                "protocol_version": "paper-final-v3-b10-dense",
-                "launch_profile_version": "e5-official-v6-map-aware",
+                "protocol_version": PROTOCOL.version,
+                "launch_profile_version": "e5-official-v8-absolute-heading",
                 "results": results,
             }
         ),
@@ -45,7 +45,7 @@ def _write(path, results):
     return path
 
 
-def test_short_run_audit_marks_all_six_by_three_ready(tmp_path):
+def test_short_run_audit_marks_all_five_by_three_ready(tmp_path):
     first = _write(
         tmp_path / "first.json",
         [_result(job_id) for job_id in summary.EXPECTED_JOBS[::2]],
@@ -58,7 +58,7 @@ def test_short_run_audit_marks_all_six_by_three_ready(tmp_path):
     result = summary.build_summary((first, second))
 
     assert result["formal_training_ready"] is True
-    assert result["present_jobs"] == 18
+    assert result["present_jobs"] == 15
     assert all(
         item["full_mission_demonstrated"]
         for item in result["pipeline_audit"].values()
@@ -77,5 +77,24 @@ def test_short_run_audit_rejects_missing_or_invalid_job(tmp_path):
     result = summary.build_summary((source,))
 
     assert result["formal_training_ready"] is False
-    assert result["criteria"]["all_18_runs_complete"] is False
+    assert result["criteria"]["all_15_runs_complete"] is False
     assert result["criteria"]["all_outputs_valid"] is False
+
+
+def test_incomplete_timeout_does_not_become_a_completed_objective(tmp_path):
+    results = [_result(job_id) for job_id in summary.EXPECTED_JOBS]
+    results[0] = _result(
+        summary.EXPECTED_JOBS[0],
+        eval_best_mission_complete=False,
+        eval_best_visited=0,
+        eval_best_uploaded_mb=0.0,
+        eval_best_task_time_s=PROTOCOL.mission_horizon_s,
+        eval_best_transmission_delay_s=0.0,
+    )
+    source = _write(tmp_path / "gate.json", results)
+
+    result = summary.build_summary((source,))
+
+    record = result["records"][0]
+    assert record["navigation_complete"] is False
+    assert record["eval_best_objective_s"] is None
