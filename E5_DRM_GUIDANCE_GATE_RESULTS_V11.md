@@ -63,3 +63,17 @@ speedup.
 ```text
 501 passed, 14 skipped
 ```
+
+## Eval-best trajectory figures
+
+Actual deterministic trajectories were regenerated from each level's
+`eval_best` actor:
+
+```text
+journal_results/e5-drm-guidance-gate-v1/figures/
+```
+
+The overview contains A2G uplink SNR and G2A coverage probability columns for
+all three load levels. Six separate level/map figures are also provided.
+Rendered PDF collision audits report no failures or warnings, all text is at
+least 5 pt, and the panel-alignment gate passes.
