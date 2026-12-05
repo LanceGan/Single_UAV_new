@@ -5,7 +5,7 @@
     "g2a_sinr_threshold_db": 0,
     "map_grid_m": 5,
     "selection": "nearest safe point to each old point, plus two maximin-safety points",
-    "payload_selection": "Low unchanged; Medium independently concentrated on points 1, 2, and 6; High restored to the previous smooth profile"
+    "payload_selection": "Low and High unchanged; six-value Medium linearly mapped to eight balanced points"
   },
   "start": [
     262.0,
@@ -23,7 +23,7 @@
       "outage_probability": 0.0,
       "a2g_mean_snr_db": 27.61326274788312,
       "payload_low_mb": 60,
-      "payload_medium_mb": 200,
+      "payload_medium_mb": 120,
       "payload_high_mb": 165
     },
     {
@@ -33,7 +33,7 @@
       "outage_probability": 0.0356,
       "a2g_mean_snr_db": 18.646758917566796,
       "payload_low_mb": 75,
-      "payload_medium_mb": 180,
+      "payload_medium_mb": 125,
       "payload_high_mb": 170
     },
     {
@@ -43,7 +43,7 @@
       "outage_probability": 0.026,
       "a2g_mean_snr_db": 25.307150128868678,
       "payload_low_mb": 45,
-      "payload_medium_mb": 60,
+      "payload_medium_mb": 130,
       "payload_high_mb": 210
     },
     {
@@ -53,7 +53,7 @@
       "outage_probability": 0.0486,
       "a2g_mean_snr_db": 16.745541479520764,
       "payload_low_mb": 55,
-      "payload_medium_mb": 80,
+      "payload_medium_mb": 130,
       "payload_high_mb": 200
     },
     {
@@ -73,7 +73,7 @@
       "outage_probability": 0.028,
       "a2g_mean_snr_db": 23.91492628143263,
       "payload_low_mb": 45,
-      "payload_medium_mb": 190,
+      "payload_medium_mb": 90,
       "payload_high_mb": 180
     },
     {
@@ -83,7 +83,7 @@
       "outage_probability": 0.0,
       "a2g_mean_snr_db": 23.71655998536303,
       "payload_low_mb": 55,
-      "payload_medium_mb": 50,
+      "payload_medium_mb": 100,
       "payload_high_mb": 190
     },
     {
@@ -93,7 +93,7 @@
       "outage_probability": 0.0,
       "a2g_mean_snr_db": 19.99723831314453,
       "payload_low_mb": 55,
-      "payload_medium_mb": 50,
+      "payload_medium_mb": 115,
       "payload_high_mb": 190
     }
   ],

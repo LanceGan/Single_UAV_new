@@ -143,7 +143,7 @@ def test_priga_cost_uses_continuous_peak_not_cumulative_exposure(monkeypatch):
 
 def test_priga_accepts_an_explicit_custom_payload_vector():
     order, meta = seq.solve_final_priga(
-        (200.0, 180.0, 60.0, 80.0, 90.0, 190.0, 50.0, 50.0),
+        (120.0, 125.0, 130.0, 130.0, 90.0, 90.0, 100.0, 115.0),
         population=4,
         generations=1,
     )

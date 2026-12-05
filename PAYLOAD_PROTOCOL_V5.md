@@ -38,7 +38,7 @@ All three coefficients are 1:
 
 ## Generated order root
 
-`journal_results/e5-official-v5-normalized-priga-v1/orders.json`
+Superseded by `PAYLOAD_PROTOCOL_V6.md`.
 
 This payload change invalidates v4 result comparisons. Existing v4 results
 remain provenance only and must not be mixed with v5 results.

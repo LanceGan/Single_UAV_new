@@ -120,6 +120,7 @@ def test_profiles_isolate_a2g_knowledge():
         assert profile.variant == "baseline"
         assert profile.map_neighborhood_steps == 1
     for profile in (
+        profiles.CA_TD3_E5_BLIND_PROFILE,
         profiles.EEGA_TD3_PROFILE,
         profiles.CAPUD_PPO_PROFILE,
         profiles.SA_D3QN_PROFILE,
@@ -163,7 +164,8 @@ def test_profiles_freeze_reward_and_disable_rollback():
     assert profiles.CA_TD3_PROFILE.a2g_potential_weight == 10.0
     assert profiles.CA_TD3_PROFILE.upload_rate_weight == 5.0
     assert profiles.CA_TD3_REPAIR_PROFILE.a2g_potential_weight == 0.0
-    assert profiles.CA_TD3_REPAIR_PROFILE.upload_rate_weight == 5.0
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.a2g_potential_weight == 0.0
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.upload_rate_weight == 0.0
     for profile in (
         profiles.EEGA_TD3_PROFILE,
         profiles.CAPUD_PPO_PROFILE,
@@ -171,6 +173,14 @@ def test_profiles_freeze_reward_and_disable_rollback():
     ):
         assert profile.a2g_potential_weight == 0.0
         assert profile.upload_rate_weight == 0.0
+
+
+def test_e5_distance_pipeline_is_a2g_blind_without_changing_e3_visible_profile():
+    assert not profiles.CA_TD3_REPAIR_PROFILE.a2g_blind
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.a2g_blind
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.state_dim == 7
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.a2g_potential_weight == 0.0
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.upload_rate_weight == 0.0
 
 
 def test_capud_profile_uses_common_navigation_interface():

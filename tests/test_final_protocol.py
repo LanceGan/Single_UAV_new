@@ -56,14 +56,14 @@ def test_frozen_protocol_values_and_payload_conservation():
         1500.0,
     ]
     assert PROTOCOL.payloads("medium").tolist() == [
-        200.0,
-        180.0,
-        60.0,
-        80.0,
+        120.0,
+        125.0,
+        130.0,
+        130.0,
         90.0,
-        190.0,
-        50.0,
-        50.0,
+        90.0,
+        100.0,
+        115.0,
     ]
     assert not np.allclose(
         PROTOCOL.payloads("medium"),

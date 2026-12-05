@@ -176,6 +176,15 @@ CA_TD3_REPAIR_PROFILE = replace(
     rollback_on_regression=False,
 )
 
+CA_TD3_E5_BLIND_PROFILE = replace(
+    CA_TD3_REPAIR_PROFILE,
+    name="ca_td3_e5_blind",
+    a2g_blind=True,
+    state_dim=7,
+    a2g_potential_weight=0.0,
+    upload_rate_weight=0.0,
+)
+
 EEGA_TD3_REPAIR_PROFILE = replace(
     EEGA_TD3_PROFILE,
     name="eega_td3_repair",
@@ -214,6 +223,7 @@ PROFILES = {
         DRM_HO_PROFILE,
         CAPUD_PPO_PROFILE,
         CA_TD3_REPAIR_PROFILE,
+        CA_TD3_E5_BLIND_PROFILE,
         EEGA_TD3_REPAIR_PROFILE,
         SA_D3QN_REPAIR_PROFILE,
     )

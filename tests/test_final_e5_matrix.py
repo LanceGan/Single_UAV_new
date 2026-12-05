@@ -405,7 +405,7 @@ def test_jobs_manifest_records_profile_and_never_skips_learning_commands(tmp_pat
 def test_final_yang_order_uses_final_20_mps_speed():
     expected = {
         "low": [1, 2, 7, 3, 4, 5, 6, 8],
-                "medium": [1, 6, 8, 2, 7, 3, 5, 4],
+        "medium": [1, 2, 7, 3, 4, 5, 6, 8],
                 "high": [2, 7, 3, 4, 5, 1, 6, 8],
     }
     for level, order in expected.items():

@@ -29,7 +29,7 @@ def test_gate_builds_five_low_load_100_episode_jobs():
             PROTOCOL.horizon_steps
         )
         assert "full-mission-gates-v1" in job.output.parts
-        assert "e5-official-v5-normalized-priga-v1" in job.output.parts
+        assert "e5-official-v6-balanced-payloads-v1" in job.output.parts
 
 
 def test_gate_commands_preserve_blind_profiles():
@@ -38,7 +38,7 @@ def test_gate_commands_preserve_blind_profiles():
         for job in gate.build_jobs(python="python3", orders=_orders())
     }
 
-    assert "--a2g_blind" not in jobs["distance_tsp_ca_td3"].command
+    assert "--a2g_blind" in jobs["distance_tsp_ca_td3"].command
     assert "--a2g_blind" in jobs["eega_td3"].command
     assert "--a2g_blind" in jobs["sa_d3qn"].command
 

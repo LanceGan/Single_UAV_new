@@ -139,6 +139,7 @@ PIPELINES = (
         "distance_tsp",
         "CA-TD3",
         "ca_td3",
+        a2g_blind=True,
     ),
     Pipeline(
         "mco_astar_eeap_pso",
@@ -180,7 +181,7 @@ def pipeline_profile(pipeline: Pipeline):
     if pipeline.pipeline_id == "drm_ho":
         return launch_profiles.DRM_HO_PROFILE
     if pipeline.pipeline_id == "distance_tsp_ca_td3":
-        return launch_profiles.CA_TD3_REPAIR_PROFILE
+        return launch_profiles.CA_TD3_E5_BLIND_PROFILE
     if pipeline.pipeline_id == "eega_td3":
         return launch_profiles.EEGA_TD3_REPAIR_PROFILE
     if pipeline.pipeline_id == "capud_g2a_tsp_ppo":
@@ -486,7 +487,7 @@ def build_command(
     ]
     if pipeline.trainer == "ca_td3":
         profile = pipeline_profile(pipeline)
-        return [
+        command = [
             python,
             str(ROOT / "Train_SINR.py"),
             *common,
@@ -500,6 +501,9 @@ def build_command(
             "--device",
             device,
         ]
+        if pipeline.a2g_blind:
+            command.append("--a2g_blind")
+        return command
     if pipeline.trainer == "td3":
         profile = pipeline_profile(pipeline)
         command = [
@@ -679,7 +683,7 @@ def main():
         default=(
             ROOT
             / "journal_results"
-            / "e5-official-v5-normalized-priga-v1"
+            / "e5-official-v6-balanced-payloads-v1"
         ),
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))

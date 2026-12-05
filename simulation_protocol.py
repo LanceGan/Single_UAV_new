@@ -16,7 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b10_dense"
-PROTOCOL_VERSION = "paper-final-v5-independent-payloads"
+PROTOCOL_VERSION = "paper-final-v6-balanced-payloads"
 
 
 @dataclass(frozen=True)
@@ -147,7 +147,7 @@ def load_protocol(
             (1900.0, 100.0),
         ),
         "payload_low_mb": (60.0, 75.0, 45.0, 55.0, 60.0, 45.0, 55.0, 55.0),
-        "payload_medium_mb": (200.0, 180.0, 60.0, 80.0, 90.0, 190.0, 50.0, 50.0),
+        "payload_medium_mb": (120.0, 125.0, 130.0, 130.0, 90.0, 90.0, 100.0, 115.0),
         "payload_high_mb": (165.0, 170.0, 210.0, 200.0, 195.0, 180.0, 190.0, 190.0),
         "gbs_xyz_m": (
             (477.0, 456.0, 25.0),

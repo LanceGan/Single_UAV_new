@@ -1,5 +1,5 @@
 {
-  "selection_method": "accepted 8-point layout; restored the previous smooth High profile and introduced an independent Medium profile concentrated on points 1, 2, and 6 while preserving frozen level totals",
+  "selection_method": "accepted 8-point layout; Low and High unchanged; six-value Medium vector linearly mapped to eight points and rescaled to 900 MB for a balanced 90-130 MB profile",
   "inspection_points_m": {
     "1": [850.0, 435.0],
     "2": [555.0, 1145.0],
@@ -13,7 +13,7 @@
   "units": "MB",
   "vectors_mb": {
     "low": [60.0, 75.0, 45.0, 55.0, 60.0, 45.0, 55.0, 55.0],
-    "medium": [200.0, 180.0, 60.0, 80.0, 90.0, 190.0, 50.0, 50.0],
+    "medium": [120.0, 125.0, 130.0, 130.0, 90.0, 90.0, 100.0, 115.0],
     "high": [165.0, 170.0, 210.0, 200.0, 195.0, 180.0, 190.0, 190.0]
   },
   "totals_mb": {
