@@ -6,6 +6,7 @@ import torch
 
 from PPO import PPOAgent, generalized_advantage_estimate
 from Train_PPO import collect_mapguide_demonstrations, create_parser
+from simulation_protocol import PROTOCOL
 
 
 def _agent():
@@ -235,7 +236,7 @@ def test_generalized_advantage_matches_single_step_case():
 
 def test_ppo_parser_defaults_match_fixed_training_budget():
     args = create_parser().parse_args([])
-    assert args.episodes == 3000
+    assert args.episodes == PROTOCOL.training_episodes
     assert args.outage_max_s == 6.0
     assert args.sequence_method == "iga"
     assert args.teacher == "mapguide"

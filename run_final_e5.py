@@ -683,7 +683,7 @@ def main():
         default=(
             ROOT
             / "journal_results"
-            / "e5-official-v11-b2-medium700-payloads-v1"
+            / "e5-official-v12-b2-medium700-1000ep-v1"
         ),
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))

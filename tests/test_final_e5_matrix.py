@@ -279,7 +279,7 @@ def test_drm_ho_matrix_command_records_frozen_parameters(tmp_path):
     assert "--protocol_mode final" in text
     assert "--total_steps 10000" in text
     assert "--outage_max_s 5.0" in text
-    assert "--episodes 3000" in text
+    assert "--episodes 1000" in text
     assert "--teacher none" in text
     assert "--guide_min_prob 0" in text
     assert "--bc_weight 0" in text

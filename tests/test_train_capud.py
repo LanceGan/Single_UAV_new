@@ -125,7 +125,7 @@ def test_parser_defaults_freeze_final_capud_protocol():
     args = create_parser().parse_args([])
 
     assert args.protocol_mode == "final"
-    assert args.episodes == 3000
+    assert args.episodes == PROTOCOL.training_episodes
     assert args.total_steps == 10000
     assert args.outage_max_s == 5.0
     assert args.qos_enforcement == "continue"

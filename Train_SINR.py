@@ -68,7 +68,12 @@ def create_parser():
     parser.add_argument("--min_exploration", help="minimum exploration noise", type=float, default=0.2)
     parser.add_argument("--max_exploration", help="maximum exploration noise", type=float, default=0.6)
     parser.add_argument("--data_level", choices=["low", "medium", "high"], default="medium")
-    parser.add_argument("--episodes", help="training episode count", type=int, default=2000)
+    parser.add_argument(
+        "--episodes",
+        help="training episode count",
+        type=int,
+        default=PROTOCOL.training_episodes,
+    )
     parser.add_argument("--output_root", default="journal_results")
     parser.add_argument("--ga_iterations", type=int, default=500)
     parser.add_argument("--algorithm", choices=("td3", "td3_bc"), default="td3",

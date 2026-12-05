@@ -59,7 +59,7 @@ BASE_STATIONS = np.asarray(
 def create_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data_level", choices=("low", "medium", "high"), default="low")
-    parser.add_argument("--episodes", type=int, default=3000)
+    parser.add_argument("--episodes", type=int, default=PROTOCOL.training_episodes)
     parser.add_argument("--output_root", default="journal_results/v5-models/sac")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--eval_interval", type=int, default=25)

@@ -106,6 +106,7 @@ def test_five_step_final_lookahead_samples_ten_metres(monkeypatch):
         variant="AB",
         map_neighborhood_steps=5,
         qos_enforcement="continue",
+        bandwidth_mhz=PROTOCOL.bandwidth_mhz,
         protocol_mode="final",
     )
     world.reset()

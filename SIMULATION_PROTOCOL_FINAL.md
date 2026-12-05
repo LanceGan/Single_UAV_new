@@ -420,7 +420,7 @@ PRIGA 只负责巡检顺序，不在 P1 中施加
 
 | 参数 | 设置 |
 |---|---:|
-| training episodes | 3000 |
+| training episodes | 1000 |
 | steps per episode | 10000 |
 | actor hidden layers | 3 × 256 |
 | each critic hidden layers | 3 × 256 |

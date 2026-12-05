@@ -16,7 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b2_dense"
-PROTOCOL_VERSION = "paper-final-v11-b2-medium700-payloads"
+PROTOCOL_VERSION = "paper-final-v12-b2-medium700-1000ep"
 
 
 @dataclass(frozen=True)
@@ -176,7 +176,7 @@ def load_protocol(
         "map_evaluation_samples": 10000,
         "building_seed": 1,
         "training_seed": 1,
-        "training_episodes": 3000,
+        "training_episodes": 1000,
         "gamma": 0.999,
         "priga_population": 50,
         "priga_generations": 500,
