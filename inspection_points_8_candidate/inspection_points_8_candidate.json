@@ -5,7 +5,7 @@
     "g2a_sinr_threshold_db": 0,
     "map_grid_m": 5,
     "selection": "nearest safe point to each old point, plus two maximin-safety points",
-    "payload_selection": "User-specified Low=300 MB and Medium=706 MB vectors; High retained at 1000 MB"
+    "payload_selection": "User-specified Low=300 MB and Medium=700 MB vectors; High retained at 1000 MB"
   },
   "start": [
     262.0,
@@ -23,7 +23,7 @@
       "outage_probability": 0.0,
       "a2g_mean_snr_db": 27.61326274788312,
       "payload_low_mb": 42,
-      "payload_medium_mb": 93,
+      "payload_medium_mb": 92,
       "payload_high_mb": 102
     },
     {
@@ -33,7 +33,7 @@
       "outage_probability": 0.0356,
       "a2g_mean_snr_db": 18.646758917566796,
       "payload_low_mb": 57,
-      "payload_medium_mb": 98,
+      "payload_medium_mb": 97,
       "payload_high_mb": 108
     },
     {
@@ -43,7 +43,7 @@
       "outage_probability": 0.026,
       "a2g_mean_snr_db": 25.307150128868678,
       "payload_low_mb": 25,
-      "payload_medium_mb": 109,
+      "payload_medium_mb": 108,
       "payload_high_mb": 147
     },
     {
@@ -53,7 +53,7 @@
       "outage_probability": 0.0486,
       "a2g_mean_snr_db": 16.745541479520764,
       "payload_low_mb": 34,
-      "payload_medium_mb": 95,
+      "payload_medium_mb": 94,
       "payload_high_mb": 138
     },
     {
@@ -63,7 +63,7 @@
       "outage_probability": 0.0472,
       "a2g_mean_snr_db": 25.509553345924452,
       "payload_low_mb": 44,
-      "payload_medium_mb": 81,
+      "payload_medium_mb": 80,
       "payload_high_mb": 132
     },
     {
@@ -73,7 +73,7 @@
       "outage_probability": 0.028,
       "a2g_mean_snr_db": 23.91492628143263,
       "payload_low_mb": 23,
-      "payload_medium_mb": 72,
+      "payload_medium_mb": 71,
       "payload_high_mb": 118
     },
     {

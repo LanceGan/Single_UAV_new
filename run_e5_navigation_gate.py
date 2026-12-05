@@ -36,13 +36,13 @@ GATE_EVAL_INTERVAL = 5
 GATE_ROOT = (
     ROOT
     / "journal_results"
-    / "e5-official-v10-b2-adjusted-payloads-v1"
+    / "e5-official-v11-b2-medium700-payloads-v1"
     / "full-mission-gates-v1"
 )
 ORDERS_PATH = (
     ROOT
     / "journal_results"
-    / "e5-official-v10-b2-adjusted-payloads-v1"
+    / "e5-official-v11-b2-medium700-payloads-v1"
     / "orders.json"
 )
 GATE_PIPELINES = (

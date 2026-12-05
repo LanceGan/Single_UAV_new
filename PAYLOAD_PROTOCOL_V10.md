@@ -1,5 +1,7 @@
 # Payload protocol v10
 
+> Historical protocol. Superseded by `PAYLOAD_PROTOCOL_V11.md`.
+
 - Protocol: `paper-final-v10-b2-adjusted-payloads`
 - Bandwidth and radio maps: 2 MHz
 - Low and Medium use the user-specified adjusted integer vectors.
