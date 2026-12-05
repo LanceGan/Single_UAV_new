@@ -110,7 +110,7 @@ def test_e1_d3qn_drops_old_mapguide_pretraining(monkeypatch, tmp_path):
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--learning_rate") + 1] == "0.0001"
-    assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
+    assert command[command.index("--navigation_heading_limit_deg") + 1] == "45"
     assert "--rollback_on_regression" not in command
     assert command[command.index("--epsilon_start") + 1] == "1"
     assert command[command.index("--epsilon_end") + 1] == "0.05"

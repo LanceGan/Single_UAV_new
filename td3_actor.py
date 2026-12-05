@@ -152,6 +152,7 @@ class TargetBearingResidualActor(nn.Module):
         boundary_guard_margin_m=0.0,
         boundary_area_m=PROTOCOL.area_m,
         boundary_delta_t_s=PROTOCOL.delta_t_s,
+        zero_heading_residual_init=True,
     ):
         super().__init__()
         self.l1 = nn.Linear(state_dim, net_width)
@@ -167,6 +168,9 @@ class TargetBearingResidualActor(nn.Module):
         self.boundary_guard_margin_m = float(boundary_guard_margin_m)
         self.boundary_area_m = float(boundary_area_m)
         self.boundary_delta_t_s = float(boundary_delta_t_s)
+        self.zero_heading_residual_init = bool(
+            zero_heading_residual_init
+        )
         if not 0.0 < self.heading_residual_limit_rad <= math.pi:
             raise ValueError(
                 "heading_residual_limit_rad must be in (0, pi]"
@@ -181,8 +185,9 @@ class TargetBearingResidualActor(nn.Module):
             raise ValueError("boundary_guard_margin_m must be non-negative")
         if self.boundary_area_m <= 0.0 or self.boundary_delta_t_s <= 0.0:
             raise ValueError("boundary area and delta_t must be positive")
-        nn.init.zeros_(self.heading_residual_head.weight)
-        nn.init.zeros_(self.heading_residual_head.bias)
+        if self.zero_heading_residual_init:
+            nn.init.zeros_(self.heading_residual_head.weight)
+            nn.init.zeros_(self.heading_residual_head.bias)
 
     def forward(self, state):
         hidden = torch.tanh(self.l1(state))

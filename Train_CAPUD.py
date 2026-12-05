@@ -140,6 +140,11 @@ def create_parser() -> argparse.ArgumentParser:
         default=30.0,
     )
     parser.add_argument(
+        "--random_heading_residual_init",
+        action="store_true",
+        help="use random instead of zero initialization for the heading residual head",
+    )
+    parser.add_argument(
         "--navigation_speed_floor_mps",
         type=float,
         default=0.0,
@@ -369,6 +374,7 @@ def create_agent(args, state_dim):
         ),
         navigation_speed_floor_mps=float(args.navigation_speed_floor_mps),
         navigation_goal_radius_m=float(args.navigation_goal_radius_m),
+        zero_heading_residual_init=not args.random_heading_residual_init,
     )
     # CAPUDPPOAgent intentionally keeps its public wrapper small.  Replace the
     # wrapped PPO with the fully parameterized policy required by the formal CLI.
@@ -396,6 +402,7 @@ def create_agent(args, state_dim):
         ),
         navigation_speed_floor_mps=float(args.navigation_speed_floor_mps),
         navigation_goal_radius_m=float(args.navigation_goal_radius_m),
+        zero_heading_residual_init=not args.random_heading_residual_init,
     )
     return wrapper
 

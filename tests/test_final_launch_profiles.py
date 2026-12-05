@@ -11,7 +11,7 @@ from td3_actor import TargetBearingResidualActor
 def _config(profile):
     nested_name = (
         "navigation_pretraining"
-        if profile.name == "capud_ppo"
+        if profile.algorithm == "ppo"
         else "target_bearing_pretraining"
     )
     config = {
@@ -25,6 +25,7 @@ def _config(profile):
         ),
         "target_bearing_pretrain_samples": profile.target_bearing_pretrain_samples,
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+        "random_heading_residual_init": profile.random_heading_residual_init,
         "variant": profile.variant,
         "map_neighborhood_steps": profile.map_neighborhood_steps,
         "acceptance_radius_m": profile.acceptance_radius_m,
@@ -136,6 +137,8 @@ def test_drm_ho_removes_lookahead_and_strengthens_guidance():
     assert profile.map_neighborhood_steps == 1
     assert profile.heading_representation == "target_bearing_residual"
     assert profile.heading_residual_limit_deg == 30.0
+    assert profile.navigation_speed_floor_mps == 10.0
+    assert profile.random_heading_residual_init is False
     assert profile.outage_risk_weight == 40.0
     assert profile.contiguous_outage_weight == 200.0
     assert profile.a2g_potential_weight == 20.0
@@ -184,11 +187,12 @@ def test_e5_distance_pipeline_is_a2g_blind_without_changing_e3_visible_profile()
 
 
 def test_capud_profile_uses_common_navigation_interface():
-    profile = profiles.CAPUD_PPO_PROFILE
+    profile = profiles.CAPUD_PPO_E5_PROFILE
     assert profile.heading_representation == "target_bearing_residual"
-    assert profile.heading_residual_limit_deg == 30.0
-    assert profile.navigation_speed_floor_mps == 10.0
+    assert profile.heading_residual_limit_deg == 45.0
+    assert profile.navigation_speed_floor_mps == 5.0
     assert profile.navigation_goal_radius_m == 10.0
+    assert profile.random_heading_residual_init is True
 
 
 def test_final_learning_profiles_use_mixed_heading_parameterization():
@@ -200,15 +204,25 @@ def test_final_learning_profiles_use_mixed_heading_parameterization():
         "target_bearing_residual"
     )
     assert profiles.CA_TD3_REPAIR_PROFILE.heading_residual_limit_deg == 30.0
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.heading_representation == (
+        "target_bearing_residual"
+    )
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.heading_residual_limit_deg == 45.0
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.navigation_speed_floor_mps == 5.0
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.random_heading_residual_init
     assert profiles.EEGA_TD3_REPAIR_PROFILE.heading_representation == (
         "target_bearing_residual"
     )
-    assert profiles.EEGA_TD3_REPAIR_PROFILE.heading_residual_limit_deg == 30.0
-    assert profiles.CAPUD_PPO_PROFILE.heading_representation == (
+    assert profiles.EEGA_TD3_REPAIR_PROFILE.heading_residual_limit_deg == 45.0
+    assert profiles.EEGA_TD3_REPAIR_PROFILE.navigation_speed_floor_mps == 5.0
+    assert profiles.EEGA_TD3_REPAIR_PROFILE.random_heading_residual_init
+    assert profiles.CAPUD_PPO_E5_PROFILE.heading_representation == (
         "target_bearing_residual"
     )
-    assert profiles.CAPUD_PPO_PROFILE.heading_residual_limit_deg == 30.0
-    assert profiles.SA_D3QN_REPAIR_PROFILE.navigation_heading_limit_deg == 30.0
+    assert profiles.CAPUD_PPO_E5_PROFILE.heading_residual_limit_deg == 45.0
+    assert profiles.CAPUD_PPO_E5_PROFILE.navigation_speed_floor_mps == 5.0
+    assert profiles.CAPUD_PPO_E5_PROFILE.random_heading_residual_init
+    assert profiles.SA_D3QN_REPAIR_PROFILE.navigation_heading_limit_deg == 45.0
 
 
 def test_d3qn_profile_uses_standard_epsilon_decay_and_no_demo_teacher():

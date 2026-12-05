@@ -21,7 +21,7 @@ BORESIGHT = np.array([-120.,0.,120.])
 DEFAULT_CONFIG_PATH = (
     Path(__file__).resolve().parents[1]
     / 'configs'
-    / 'radio_map_v6_b10_dense.json'
+    / 'radio_map_v6_b2_dense.json'
 )
 
 @dataclass(frozen=True)
@@ -32,8 +32,8 @@ class Config:
     bs_height_m: float = 25.
     fc_dl_ghz: float = 2.
     fc_ul_ghz: float = 2.
-    bandwidth_dl_hz: float = 10e6
-    bandwidth_ul_hz: float = 10e6
+    bandwidth_dl_hz: float = 2e6
+    bandwidth_ul_hz: float = 2e6
     bs_sector_dbm: float = 46.
     uav_dbm: float = 20.
     nf_uav_db: float = 9.

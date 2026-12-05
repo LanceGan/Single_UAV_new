@@ -143,7 +143,7 @@ The proposed DRL-IGA demonstrates significant improvements:
 
 ### Communication Parameters:
 - Carrier frequency: 2 GHz
-- Bandwidth: 10 MHz (current final protocol; B20 runs are historical)
+- Bandwidth: 2 MHz (current final protocol; B10/B20 runs are historical)
 - UAV transmit power: 0.1 W
 - GBS sector transmit power: 46 dBm
 - Maximum continuous outage duration: 5 s for the active protocol
@@ -151,7 +151,7 @@ The proposed DRL-IGA demonstrates significant improvements:
 ### 0.1 s Re-evaluation
 
 The current refined protocol uses `delta_t = 0.1 s` for both integration and
-actor decisions, the same physical mission horizon, and 10 MHz bandwidth.
+actor decisions, the same physical mission horizon, and 2 MHz bandwidth.
 Upload rates are converted to MB/s using `B*log2(1+SINR)/8`. Summary files are
 under `journal_results/e5-official-v12-common-guidance/`. The paths containing `b20` are
 retained as historical 20 MHz provenance only.

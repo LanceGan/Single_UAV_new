@@ -96,6 +96,7 @@ class TD3(object):
 			actor_update_frequency=1,
 			boundary_heading_projection=False,
 			boundary_guard_margin_m=0.0,
+			zero_heading_residual_init=True,
 	):
 		if action_order not in ("legacy", "final"):
 			raise ValueError("action_order must be 'legacy' or 'final'")
@@ -130,6 +131,7 @@ class TD3(object):
 					navigation_goal_radius_m=navigation_goal_radius_m,
 					boundary_heading_projection=self.boundary_heading_projection,
 					boundary_guard_margin_m=self.boundary_guard_margin_m,
+					zero_heading_residual_init=zero_heading_residual_init,
 			).to(self.device)
 		else:
 			actor_class = FinalActor if action_order == "final" else Actor

@@ -51,6 +51,7 @@ def _config(algorithm="td3"):
                 profile.target_bearing_pretrain_samples
             ),
             "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+            "random_heading_residual_init": profile.random_heading_residual_init,
             "acceptance_radius_m": profile.acceptance_radius_m,
             "arrival_mode": profile.arrival_mode,
             "navigation_speed_floor_mps": profile.navigation_speed_floor_mps,

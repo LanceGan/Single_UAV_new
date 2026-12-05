@@ -52,6 +52,7 @@ class PPOAgent:
         heading_residual_limit_rad=math.pi,
         navigation_speed_floor_mps=0.0,
         navigation_goal_radius_m=10.0,
+        zero_heading_residual_init=True,
     ):
         if action_order not in ("legacy", "final"):
             raise ValueError("action_order must be 'legacy' or 'final'")
@@ -109,6 +110,7 @@ class PPOAgent:
                 heading_residual_limit_rad=heading_residual_limit_rad,
                 navigation_speed_floor_mps=self.navigation_speed_floor_mps,
                 navigation_goal_radius_m=self.navigation_goal_radius_m,
+                zero_heading_residual_init=zero_heading_residual_init,
             ).to(self.device)
         else:
             actor_class = FinalActor if action_order == "final" else Actor

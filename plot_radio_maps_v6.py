@@ -22,7 +22,7 @@ except ImportError:  # pragma: no cover - supplied through the figure skill
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b10_dense"
+DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b2_dense"
 
 
 def _style() -> None:
@@ -64,6 +64,10 @@ def _plot_map(
         values = np.asarray(payload[value_key], dtype=float)
         metadata = json.loads(str(payload["metadata_json"]))
     config = Config(**metadata["config"])
+    bandwidth_mhz = (
+        config.bandwidth_dl_hz if kind == "G2A" else config.bandwidth_ul_hz
+    ) / 1e6
+    title = f"{title} ({bandwidth_mhz:g} MHz)"
 
     figure, axis = plt.subplots(
         1,

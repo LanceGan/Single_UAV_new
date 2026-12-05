@@ -178,6 +178,12 @@ def create_parser():
         help="maximum absolute target-relative heading residual for the residual actor",
     )
     parser.add_argument(
+        "--random_heading_residual_init",
+        action="store_true",
+        help="use the layer's default random initialization instead of zeroing "
+             "the target-relative heading residual output",
+    )
+    parser.add_argument(
         "--navigation_speed_floor_mps",
         type=float,
         default=0.0,
@@ -604,6 +610,7 @@ world_kwargs = dict(
     qos_enforcement=args.qos_enforcement,
     acceptance_radius_override_m=args.acceptance_radius_m,
     arrival_mode=args.arrival_mode,
+    bandwidth_mhz=PROTOCOL.bandwidth_mhz if FINAL_PROTOCOL else 20.0,
 )
 if args.reward_profile == "progress4":
     world_kwargs.update(progress_weight=4.0)
@@ -799,6 +806,7 @@ kwargs = {
         "actor_update_frequency": args.actor_update_frequency,
         "boundary_heading_projection": args.boundary_heading_projection,
         "boundary_guard_margin_m": args.boundary_guard_margin_m,
+        "zero_heading_residual_init": not args.random_heading_residual_init,
 }
 model = TD3(**kwargs)
 model_path = str(output_paths["model_prefix"])

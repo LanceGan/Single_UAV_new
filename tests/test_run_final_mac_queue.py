@@ -97,7 +97,9 @@ def test_learning_jobs_use_the_frozen_profile(monkeypatch):
     assert eega_args[eega_args.index("--heading_representation") + 1] == (
         "target_bearing_residual"
     )
-    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "30"
+    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "45"
+    assert eega_args[eega_args.index("--navigation_speed_floor_mps") + 1] == "5"
+    assert "--random_heading_residual_init" in eega_args
     assert eega_args[eega_args.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert eega_args[eega_args.index("--target_bearing_anchor_weight") + 1] == "0"
     assert "--safe_navigation_pretraining" not in eega_args
@@ -162,6 +164,7 @@ def _write_completed_run(job, root):
         ),
         "target_bearing_pretrain_samples": profile.target_bearing_pretrain_samples,
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+        "random_heading_residual_init": profile.random_heading_residual_init,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
         "navigation_speed_floor_mps": profile.navigation_speed_floor_mps,

@@ -49,6 +49,9 @@ def test_frozen_protocol_values_and_payload_conservation():
     assert PROTOCOL.outage_budget_s == 5.0
     assert PROTOCOL.g2a_sinr_threshold_db == 0.0
     assert PROTOCOL.downtilt_deg == 12.0
+    assert PROTOCOL.bandwidth_mhz == 2.0
+    assert PROTOCOL.g2a_noise_dbm == pytest.approx(-101.9897)
+    assert PROTOCOL.a2g_noise_dbm == pytest.approx(-105.9897)
     assert len(PROTOCOL.inspection_xy_m) == 8
     assert [PROTOCOL.payloads(level).sum() for level in ("low", "medium", "high")] == [
         450.0,
@@ -111,7 +114,7 @@ def test_radio_map_config_cannot_drift_from_canonical_protocol():
     config_path = (
         Path(__file__).resolve().parents[1]
         / "configs"
-        / "radio_map_v6_b10_dense.json"
+        / "radio_map_v6_b2_dense.json"
     )
     config = json.loads(config_path.read_text(encoding="utf-8"))
     assert config["area_m"] == PROTOCOL.area_m

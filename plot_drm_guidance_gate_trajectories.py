@@ -34,7 +34,7 @@ DEFAULT_RUN_ROOT = (
     / "drm_ho"
     / "baseline"
 )
-DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b10_dense"
+DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b2_dense"
 DEFAULT_OUTPUT = (
     ROOT
     / "journal_results"

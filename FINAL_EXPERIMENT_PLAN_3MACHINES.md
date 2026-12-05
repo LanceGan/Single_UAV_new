@@ -32,7 +32,7 @@ Every reported run must use the same protocol:
 - `C_max <= 5 s`;
 - `qos_enforcement = continue`;
 - Low/Medium/High total payloads of `450/900/1500 MB`;
-- the frozen maps under `results/radio_maps_v6_b10_dense`;
+- the frozen maps under `results/radio_maps_v6_b2_dense`;
 - seed `1`;
 - deterministic guide-free `eval_best` evaluation;
 - full upload, all eight inspection points, and reaching the endpoint are

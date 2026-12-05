@@ -20,6 +20,7 @@ class LaunchProfile:
     target_bearing_pretrain_updates: int
     target_bearing_pretrain_samples: int
     target_bearing_anchor_weight: float
+    random_heading_residual_init: bool = False
     variant: str = "baseline"
     map_neighborhood_steps: int = 1
     acceptance_radius_m: float = 10.0
@@ -128,6 +129,14 @@ CAPUD_PPO_PROFILE = LaunchProfile(
     upload_rate_weight=0.0,
 )
 
+CAPUD_PPO_E5_PROFILE = replace(
+    CAPUD_PPO_PROFILE,
+    name="capud_ppo_e5_random_navigation",
+    heading_residual_limit_deg=45.0,
+    navigation_speed_floor_mps=5.0,
+    random_heading_residual_init=True,
+)
+
 SA_D3QN_PROFILE = LaunchProfile(
     name="sa_d3qn",
     algorithm="d3qn",
@@ -181,6 +190,9 @@ CA_TD3_E5_BLIND_PROFILE = replace(
     name="ca_td3_e5_blind",
     a2g_blind=True,
     state_dim=7,
+    heading_residual_limit_deg=45.0,
+    navigation_speed_floor_mps=5.0,
+    random_heading_residual_init=True,
     a2g_potential_weight=0.0,
     upload_rate_weight=0.0,
 )
@@ -188,11 +200,12 @@ CA_TD3_E5_BLIND_PROFILE = replace(
 EEGA_TD3_REPAIR_PROFILE = replace(
     EEGA_TD3_PROFILE,
     name="eega_td3_repair",
-    heading_residual_limit_deg=30.0,
+    heading_residual_limit_deg=45.0,
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
-    navigation_speed_floor_mps=10.0,
+    random_heading_residual_init=True,
+    navigation_speed_floor_mps=5.0,
     navigation_goal_radius_m=10.0,
     safe_navigation_pretraining=False,
     outage_risk_weight=40.0,
@@ -208,7 +221,7 @@ SA_D3QN_REPAIR_PROFILE = replace(
     SA_D3QN_PROFILE,
     name="sa_d3qn_repair",
     target_bearing_anchor_weight=0.0,
-    navigation_heading_limit_deg=30.0,
+    navigation_heading_limit_deg=45.0,
     rollback_on_regression=False,
     learning_rate=1e-4,
     outage_risk_weight=40.0,
@@ -224,6 +237,7 @@ PROFILES = {
         CAPUD_PPO_PROFILE,
         CA_TD3_REPAIR_PROFILE,
         CA_TD3_E5_BLIND_PROFILE,
+        CAPUD_PPO_E5_PROFILE,
         EEGA_TD3_REPAIR_PROFILE,
         SA_D3QN_REPAIR_PROFILE,
     )
@@ -398,6 +412,8 @@ def sinr_behavior_cli_args(profile: LaunchProfile | str) -> list[str]:
         args.append("--safe_navigation_pretraining")
     if profile.rollback_on_regression:
         args.append("--rollback_on_regression")
+    if profile.random_heading_residual_init:
+        args.append("--random_heading_residual_init")
     return args
 
 
@@ -450,12 +466,15 @@ def capud_behavior_cli_args(profile: LaunchProfile | str = CAPUD_PPO_PROFILE) ->
         profile = get_profile(profile)
     if profile.algorithm != "ppo":
         raise ValueError(f"{profile.name} is not a CAPUD profile")
-    return [
+    args = [
         "--teacher",
         "none",
         "--variant",
         "baseline",
     ]
+    if profile.random_heading_residual_init:
+        args.append("--random_heading_residual_init")
+    return args
 
 
 def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bool:
@@ -477,6 +496,12 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
     if not _close(config.get("acceptance_radius_m"), profile.acceptance_radius_m):
         return False
     if config.get("arrival_mode") != profile.arrival_mode:
+        return False
+    if (
+        profile.heading_representation is not None
+        and bool(config.get("random_heading_residual_init", False))
+        != profile.random_heading_residual_init
+    ):
         return False
     if (
         profile.heading_representation is not None
@@ -530,7 +555,7 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
 
     nested_name = (
         "navigation_pretraining"
-        if profile.name == CAPUD_PPO_PROFILE.name
+        if profile.algorithm == "ppo"
         else "target_bearing_pretraining"
     )
     nested = config.get(nested_name)

@@ -15,8 +15,8 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b10_dense"
-PROTOCOL_VERSION = "paper-final-v6-balanced-payloads"
+DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b2_dense"
+PROTOCOL_VERSION = "paper-final-v7-b2-balanced-payloads"
 
 
 @dataclass(frozen=True)
@@ -163,11 +163,11 @@ def load_protocol(
         "arrival_mode": "endpoint",
         "outage_probability_threshold": 0.5,
         "outage_budget_s": 5.0,
-        "bandwidth_mhz": 10.0,
+        "bandwidth_mhz": 2.0,
         "carrier_frequency_ghz": 2.0,
         "g2a_sinr_threshold_db": 0.0,
-        "g2a_noise_dbm": -95.0,
-        "a2g_noise_dbm": -99.0,
+        "g2a_noise_dbm": -101.9897,
+        "a2g_noise_dbm": -105.9897,
         "gbs_power_dbm": 46.0,
         "uav_power_dbm": 20.0,
         "downtilt_deg": 12.0,

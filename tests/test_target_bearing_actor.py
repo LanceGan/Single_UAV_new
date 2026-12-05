@@ -33,6 +33,19 @@ def test_residual_actor_starts_at_exact_target_bearing_and_emits_absolute_action
     assert torch.all(actions[:, 0] <= 20.0)
 
 
+def test_residual_actor_can_use_nonzero_random_heading_initialization():
+    torch.manual_seed(7)
+    actor = TargetBearingResidualActor(
+        8,
+        32,
+        torch.tensor([20.0, math.pi]),
+        zero_heading_residual_init=False,
+    )
+
+    assert torch.count_nonzero(actor.heading_residual_head.weight) > 0
+    assert torch.count_nonzero(actor.heading_residual_head.bias) > 0
+
+
 def test_residual_heading_limit_bounds_deviation_from_target_bearing():
     actor = TargetBearingResidualActor(
         8,

@@ -21,12 +21,19 @@ def run_preflight(level, output_dir=None, order=None, outage_max_s=100,
                   total_steps=1000, a2g_blind=False,
                   outage_probability_threshold=0.5,
                   qos_enforcement="hard", delta_t=0.5,
-                  bandwidth_mhz=DEFAULT_BANDWIDTH_MHZ,
+                  bandwidth_mhz=None,
                   protocol_mode="legacy",
                   allow_budget_override=False,
                   acceptance_radius_override_m=None,
                   arrival_mode="endpoint"):
     final = protocol_mode == "final"
+    bandwidth_mhz = (
+        PROTOCOL.bandwidth_mhz
+        if final and bandwidth_mhz is None
+        else DEFAULT_BANDWIDTH_MHZ
+        if bandwidth_mhz is None
+        else float(bandwidth_mhz)
+    )
     payloads = PROTOCOL.payloads(level) if final else load_fixed_payloads(level)
     with contextlib.redirect_stdout(io.StringIO()):
         if order is None:

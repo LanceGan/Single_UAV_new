@@ -185,7 +185,7 @@ def pipeline_profile(pipeline: Pipeline):
     if pipeline.pipeline_id == "eega_td3":
         return launch_profiles.EEGA_TD3_REPAIR_PROFILE
     if pipeline.pipeline_id == "capud_g2a_tsp_ppo":
-        return launch_profiles.CAPUD_PPO_PROFILE
+        return launch_profiles.CAPUD_PPO_E5_PROFILE
     if pipeline.pipeline_id == "sa_d3qn":
         return launch_profiles.SA_D3QN_REPAIR_PROFILE
     raise ValueError(
@@ -683,7 +683,7 @@ def main():
         default=(
             ROOT
             / "journal_results"
-            / "e5-official-v6-balanced-payloads-v1"
+            / "e5-official-v7-b2-balanced-payloads-v1"
         ),
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))

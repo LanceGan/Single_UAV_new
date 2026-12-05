@@ -120,7 +120,7 @@ def test_mco_final_grid_edge_is_exactly_one_world_move():
 def _learning_config(profile, pipeline, order, level="low"):
     nested_name = (
         "navigation_pretraining"
-        if profile.name == "capud_ppo"
+        if profile.algorithm == "ppo"
         else "target_bearing_pretraining"
     )
     config = {
@@ -157,6 +157,7 @@ def _learning_config(profile, pipeline, order, level="low"):
         ),
         "target_bearing_pretrain_samples": profile.target_bearing_pretrain_samples,
         "target_bearing_anchor_weight": profile.target_bearing_anchor_weight,
+        "random_heading_residual_init": profile.random_heading_residual_init,
         "acceptance_radius_m": profile.acceptance_radius_m,
         "arrival_mode": profile.arrival_mode,
         "navigation_speed_floor_mps": profile.navigation_speed_floor_mps,
@@ -339,10 +340,11 @@ def test_eega_td3_is_g2a_only_and_uses_no_teacher_pretraining(tmp_path):
     assert command[command.index("--heading_representation") + 1] == (
         "target_bearing_residual"
     )
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "45"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
-    assert command[command.index("--navigation_speed_floor_mps") + 1] == "10"
+    assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
+    assert "--random_heading_residual_init" in command
     assert "--safe_navigation_pretraining" not in command
     assert "--rollback_on_regression" not in command
 
@@ -353,8 +355,9 @@ def test_capud_ppo_uses_seven_dimensional_navigation_pretraining(tmp_path):
     assert command[command.index("--heading_representation") + 1] == (
         "target_bearing_residual"
     )
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
-    assert command[command.index("--navigation_speed_floor_mps") + 1] == "10"
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "45"
+    assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
+    assert "--random_heading_residual_init" in command
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert "--a2g_blind" not in command
@@ -369,7 +372,7 @@ def test_sa_d3qn_uses_standard_epsilon_and_no_mapguide_pretraining(tmp_path):
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--learning_rate") + 1] == "0.0001"
-    assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
+    assert command[command.index("--navigation_heading_limit_deg") + 1] == "45"
     assert command[command.index("--mapguide_navigation_pretrain_trajectories") + 1] == "0"
     assert command[command.index("--mapguide_navigation_pretrain_updates") + 1] == "0"
     assert "--rollback_on_regression" not in command
@@ -547,7 +550,9 @@ def test_e5_completion_accepts_capud_heading_cone(tmp_path):
     run = tmp_path / "old-capud"
     config = _write_learning_run(run, pipeline, order)
     config["heading_representation"] = "target_bearing_residual"
-    config["heading_residual_limit_deg"] = 30.0
+    config["heading_residual_limit_deg"] = 45.0
+    config["navigation_speed_floor_mps"] = 5.0
+    config["random_heading_residual_init"] = True
     (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
     assert matrix._is_complete(run, pipeline, "low", order)
 

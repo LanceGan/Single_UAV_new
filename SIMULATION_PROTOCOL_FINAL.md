@@ -87,11 +87,11 @@ LoS/NLoS 由显式建筑遮挡确定：
 | 参数 | 设置 |
 |---|---:|
 | 上下行载波频率 | 均为 2 GHz |
-| 上下行带宽 | 均为 10 MHz |
+| 上下行带宽 | 均为 2 MHz |
 | GBS 单扇区总功率 | 46 dBm = 39.81 W |
 | UAV 发射功率 | 20 dBm = 0.1 W |
-| G2A 噪声功率 | −95.00 dBm |
-| A2G 噪声功率 | −99.00 dBm |
+| G2A 噪声功率 | −101.99 dBm |
+| A2G 噪声功率 | −105.99 dBm |
 | G2A SINR 门限 | 0 dB |
 | LoS 小尺度衰落 | Rician，K=15 dB |
 | NLoS 小尺度衰落 | Rayleigh |
@@ -99,7 +99,7 @@ LoS/NLoS 由显式建筑遮挡确定：
 | 阴影衰落 | 暂不加入 |
 | 扇区间小尺度衰落 | 独立 |
 
-G2A噪声按10 MHz热噪声、UAV接收机NF 9 dB计算；A2G噪声按10 MHz热噪声、GBS接收机NF 5 dB计算。其余11个同频扇区仍作为G2A干扰。
+G2A噪声按2 MHz热噪声、UAV接收机NF 9 dB计算；A2G噪声按2 MHz热噪声、GBS接收机NF 5 dB计算。其余11个同频扇区仍作为G2A干扰。
 
 ## 6. 天线模型
 
@@ -184,7 +184,7 @@ A2G 假设：
 
 - 单 UAV；
 - 无其他同频上行 UAV 干扰；
-- 占用完整 10 MHz 上行带宽。
+- 占用完整 2 MHz 上行带宽。
 
 地图中的平均 SNR 是预构建的空间统计量，不是某一次瞬时衰落 realization。
 
@@ -448,17 +448,20 @@ CA-TD3 沿用历史代码中的 TD3 训练入口名 `td3_bc`，但
 - base agent：TD3；
 - 执行动作：`[速度, 绝对航向]`；
 - DRM-HO 使用 `variant=baseline`、8D 当前状态，不使用局部电磁地图前瞻；
-- DRM-HO、Distance、EEGA 与 CAPUD 统一使用 `±30°` target-bearing residual；
-- SA-D3QN 使用 `±30°` 目标方向离散动作掩码；
+- DRM-HO 使用 `±30°` target-bearing residual 和零航向残差初始化；
+- Distance、EEGA 与 CAPUD 使用 `±45°` target-bearing residual 和随机航向残差初始化；
+- SA-D3QN 使用 `±45°` 目标方向离散动作掩码；
 - 所有学习器统一使用 G2A outage risk `40` 与 contiguous outage `200`；
 - 完整任务且 `Cmax <= 5 s` 时获得 `+20` 的可行完成奖励；
 - 任务完整但 QoS 不合格时获得 `-20` 的完成惩罚；
-- 连续动作学习器在距巡检点大于 10 m 时最低巡航速度为 `10 m/s`；
+- DRM-HO 在距巡检点大于 10 m 时最低巡航速度为 `10 m/s`；
+- 其他连续动作基线在距巡检点大于 10 m 时最低巡航速度为 `5 m/s`；
 - DRM-HO 额外使用 A2G potential `20` 与 upload rate `10`；
 - 地图边界 50 m 内使用软惩罚，越界使用更强二次惩罚和固定事件惩罚。
 - teacher：`none`；
 - MapGuide、BC、target-bearing pretraining、anchor：全部关闭；
-- 目标距离大于 10 m 时，连续执行器速度下限为 10 m/s；
+- 目标距离大于 10 m 时，DRM-HO 连续执行器速度下限为 10 m/s，
+  其他连续基线为 5 m/s；
 - 评价阶段使用确定性 actor，不使用探索噪声；
 - 每个 run 保留正 episode 的 `eval_best`。
 

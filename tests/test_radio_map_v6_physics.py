@@ -14,12 +14,12 @@ class Tests(unittest.TestCase):
         self.assertAlmostEqual(float(dbm_to_w(46)),39.8107170553,8)
         self.assertAlmostEqual(
             10*np.log10(noise_w(self.c.bandwidth_ul_hz,9)*1000),
-            -95.0,
+            -101.98970004336019,
             8,
         )
         self.assertAlmostEqual(
             10*np.log10(noise_w(self.c.bandwidth_ul_hz,5)*1000),
-            -99.0,
+            -105.98970004336019,
             8,
         )
     def test_geometry(self):

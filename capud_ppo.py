@@ -220,6 +220,7 @@ class CAPUDPPOAgent:
         heading_residual_limit_rad=math.pi,
         navigation_speed_floor_mps=0.0,
         navigation_goal_radius_m=10.0,
+        zero_heading_residual_init=True,
     ):
         if action_order != "final":
             raise ValueError(
@@ -247,6 +248,7 @@ class CAPUDPPOAgent:
             heading_residual_limit_rad=heading_residual_limit_rad,
             navigation_speed_floor_mps=self.navigation_speed_floor_mps,
             navigation_goal_radius_m=self.navigation_goal_radius_m,
+            zero_heading_residual_init=zero_heading_residual_init,
         )
 
     def _apply_navigation_speed_floor(self, state, action):

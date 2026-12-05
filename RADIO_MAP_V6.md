@@ -3,12 +3,12 @@
 The frozen paper-parameter maps are generated from one configuration:
 
 ```text
-configs/radio_map_v6_b10_dense.json
+configs/radio_map_v6_b2_dense.json
 ```
 
 It fixes a flat `2000 m x 2000 m` scene, 600 non-overlapping buildings with
 explicit geometric LoS/NLoS decisions, RMa-AV conditional path-loss formulas,
-`2 GHz`, `10 MHz` in both directions, G2A SINR threshold `0 dB`, `12 deg` downtilt,
+`2 GHz`, `2 MHz` in both directions, G2A SINR threshold `0 dB`, `12 deg` downtilt,
 `10000` pilot draws, `10000` independent G2A evaluation draws, and a
 `401 x 401` map at `5 m` resolution.
 
@@ -18,15 +18,15 @@ Generation never overwrites an existing output directory:
 
 ```bash
 python3 generate_radio_maps_v6.py \
-  --config configs/radio_map_v6_b10_dense.json \
-  --outdir results/radio_maps_v6_b10_dense
+  --config configs/radio_map_v6_b2_dense.json \
+  --outdir results/radio_maps_v6_b2_dense
 ```
 
 The command writes:
 
 ```text
-results/radio_maps_v6_b10_dense/RadioMap_G2A.npz
-results/radio_maps_v6_b10_dense/RadioMap_A2G.npz
+results/radio_maps_v6_b2_dense/RadioMap_G2A.npz
+results/radio_maps_v6_b2_dense/RadioMap_A2G.npz
 ```
 
 Re-render publication figures from an existing validated pair without altering
@@ -34,7 +34,7 @@ the maps:
 
 ```bash
 python3 plot_radio_maps_v6.py \
-  --directory results/radio_maps_v6_b10_dense
+  --directory results/radio_maps_v6_b2_dense
 ```
 
 All map arrays use metres and `[y, x]` or `[y, x, sector]` axes. Sector
@@ -54,8 +54,8 @@ building-outline or GBS-marker clutter.
 ## Validate and query
 
 ```bash
-python3 validate_radio_maps_v6.py results/radio_maps_v6_b10_dense \
-  --expected-config configs/radio_map_v6_b10_dense.json
+python3 validate_radio_maps_v6.py results/radio_maps_v6_b2_dense \
+  --expected-config configs/radio_map_v6_b2_dense.json
 ```
 
 ```python
@@ -87,8 +87,8 @@ Out-of-map requests are clipped to the boundary and counted in
 The validated pair used by the rerun is:
 
 ```text
-results/radio_maps_v6_b10_dense/RadioMap_G2A.npz
-results/radio_maps_v6_b10_dense/RadioMap_A2G.npz
+results/radio_maps_v6_b2_dense/RadioMap_G2A.npz
+results/radio_maps_v6_b2_dense/RadioMap_A2G.npz
 ```
 
 Recorded SHA-256:
@@ -113,23 +113,23 @@ building-height range of `10–70 m`. It uses 600 non-overlapping square
 buildings, each approximately `40.82 m` on a side.
 
 ```text
-configs/radio_map_v6_b10_dense.json
-results/radio_maps_v6_b10_dense/
+configs/radio_map_v6_b2_dense.json
+results/radio_maps_v6_b2_dense/
 ```
 
 Generate, validate, and render with:
 
 ```bash
 python3 generate_radio_maps_v6.py \
-  --config configs/radio_map_v6_b10_dense.json \
-  --outdir results/radio_maps_v6_b10_dense
+  --config configs/radio_map_v6_b2_dense.json \
+  --outdir results/radio_maps_v6_b2_dense
 
-python3 validate_radio_maps_v6.py results/radio_maps_v6_b10_dense \
-  --expected-config configs/radio_map_v6_b10_dense.json
+python3 validate_radio_maps_v6.py results/radio_maps_v6_b2_dense \
+  --expected-config configs/radio_map_v6_b2_dense.json
 
 PYTHONPATH="$HOME/.codex/skills/nature-figure/scripts" \
 python3 plot_radio_maps_v6.py \
-  --directory results/radio_maps_v6_b10_dense
+  --directory results/radio_maps_v6_b2_dense
 ```
 
 This pair is the active map for `paper-final-v4-final-six`. The previous pair
