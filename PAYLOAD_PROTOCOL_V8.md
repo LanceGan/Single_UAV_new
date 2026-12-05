@@ -1,5 +1,7 @@
 # Payload protocol v8
 
+> Historical protocol. Superseded by `PAYLOAD_PROTOCOL_V9.md`.
+
 - Protocol: `paper-final-v8-b2-reduced-payloads`
 - Bandwidth and radio maps: 2 MHz
 - Total reductions from the preceding payload set:

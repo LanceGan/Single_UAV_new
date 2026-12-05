@@ -56,7 +56,7 @@ def test_frozen_protocol_values_and_payload_conservation():
     assert [PROTOCOL.payloads(level).sum() for level in ("low", "medium", "high")] == [
         300.0,
         700.0,
-        1080.0,
+        1000.0,
     ]
     assert PROTOCOL.payloads("low").tolist() == [
         42.0,
@@ -83,14 +83,14 @@ def test_frozen_protocol_values_and_payload_conservation():
         2.0 * PROTOCOL.payloads("low"),
     )
     assert PROTOCOL.payloads("high").tolist() == [
-        112.0,
-        118.0,
-        157.0,
-        148.0,
-        142.0,
-        128.0,
-        137.0,
+        102.0,
+        108.0,
+        147.0,
         138.0,
+        132.0,
+        118.0,
+        127.0,
+        128.0,
     ]
 
 

@@ -1,5 +1,5 @@
 {
-  "selection_method": "accepted 8-point layout; B2 payloads reduced by 18.75 MB/point (Low), 25 MB/point (Medium), and 52.5 MB/point (High), with integer adjustment preserving each reduced total exactly",
+  "selection_method": "accepted 8-point layout; High reduced by a further 10 MB per point to exactly 1000 MB; Low and Medium unchanged from v8",
   "inspection_points_m": {
     "1": [850.0, 435.0],
     "2": [555.0, 1145.0],
@@ -14,11 +14,11 @@
   "vectors_mb": {
     "low": [42.0, 57.0, 26.0, 36.0, 41.0, 26.0, 36.0, 36.0],
     "medium": [95.0, 100.0, 105.0, 105.0, 65.0, 65.0, 75.0, 90.0],
-    "high": [112.0, 118.0, 157.0, 148.0, 142.0, 128.0, 137.0, 138.0]
+    "high": [102.0, 108.0, 147.0, 138.0, 132.0, 118.0, 127.0, 128.0]
   },
   "totals_mb": {
     "low": 300.0,
     "medium": 700.0,
-    "high": 1080.0
+    "high": 1000.0
   }
 }
