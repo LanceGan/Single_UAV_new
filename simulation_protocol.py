@@ -16,7 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b2_dense"
-PROTOCOL_VERSION = "paper-final-v7-b2-balanced-payloads"
+PROTOCOL_VERSION = "paper-final-v8-b2-reduced-payloads"
 
 
 @dataclass(frozen=True)
@@ -104,7 +104,7 @@ class SimulationProtocol:
         n = len(self.inspection_xy_m)
         if n != 8:
             raise ValueError(f"final protocol requires 8 inspection points, got {n}")
-        for level, expected in (("low", 450.0), ("medium", 900.0), ("high", 1500.0)):
+        for level, expected in (("low", 300.0), ("medium", 700.0), ("high", 1080.0)):
             payload = self.payloads(level)
             if len(payload) != n:
                 raise ValueError(f"{level} payload has {len(payload)} entries, expected {n}")
@@ -146,9 +146,9 @@ def load_protocol(
             (100.0, 1900.0),
             (1900.0, 100.0),
         ),
-        "payload_low_mb": (60.0, 75.0, 45.0, 55.0, 60.0, 45.0, 55.0, 55.0),
-        "payload_medium_mb": (120.0, 125.0, 130.0, 130.0, 90.0, 90.0, 100.0, 115.0),
-        "payload_high_mb": (165.0, 170.0, 210.0, 200.0, 195.0, 180.0, 190.0, 190.0),
+        "payload_low_mb": (42.0, 57.0, 26.0, 36.0, 41.0, 26.0, 36.0, 36.0),
+        "payload_medium_mb": (95.0, 100.0, 105.0, 105.0, 65.0, 65.0, 75.0, 90.0),
+        "payload_high_mb": (112.0, 118.0, 157.0, 148.0, 142.0, 128.0, 137.0, 138.0),
         "gbs_xyz_m": (
             (477.0, 456.0, 25.0),
             (1489.0, 489.0, 25.0),

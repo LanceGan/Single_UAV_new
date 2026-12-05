@@ -5,7 +5,7 @@
     "g2a_sinr_threshold_db": 0,
     "map_grid_m": 5,
     "selection": "nearest safe point to each old point, plus two maximin-safety points",
-    "payload_selection": "Low and High unchanged; six-value Medium linearly mapped to eight balanced points"
+    "payload_selection": "B2 reduced payloads with deterministic integer adjustment preserving Low=300, Medium=700, High=1080 MB"
   },
   "start": [
     262.0,
@@ -22,9 +22,9 @@
       "y_m": 435.0,
       "outage_probability": 0.0,
       "a2g_mean_snr_db": 27.61326274788312,
-      "payload_low_mb": 60,
-      "payload_medium_mb": 120,
-      "payload_high_mb": 165
+      "payload_low_mb": 42,
+      "payload_medium_mb": 95,
+      "payload_high_mb": 112
     },
     {
       "id": 2,
@@ -32,9 +32,9 @@
       "y_m": 1145.0,
       "outage_probability": 0.0356,
       "a2g_mean_snr_db": 18.646758917566796,
-      "payload_low_mb": 75,
-      "payload_medium_mb": 125,
-      "payload_high_mb": 170
+      "payload_low_mb": 57,
+      "payload_medium_mb": 100,
+      "payload_high_mb": 118
     },
     {
       "id": 3,
@@ -42,9 +42,9 @@
       "y_m": 1795.0,
       "outage_probability": 0.026,
       "a2g_mean_snr_db": 25.307150128868678,
-      "payload_low_mb": 45,
-      "payload_medium_mb": 130,
-      "payload_high_mb": 210
+      "payload_low_mb": 26,
+      "payload_medium_mb": 105,
+      "payload_high_mb": 157
     },
     {
       "id": 4,
@@ -52,9 +52,9 @@
       "y_m": 1690.0,
       "outage_probability": 0.0486,
       "a2g_mean_snr_db": 16.745541479520764,
-      "payload_low_mb": 55,
-      "payload_medium_mb": 130,
-      "payload_high_mb": 200
+      "payload_low_mb": 36,
+      "payload_medium_mb": 105,
+      "payload_high_mb": 148
     },
     {
       "id": 5,
@@ -62,9 +62,9 @@
       "y_m": 1320.0,
       "outage_probability": 0.0472,
       "a2g_mean_snr_db": 25.509553345924452,
-      "payload_low_mb": 60,
-      "payload_medium_mb": 90,
-      "payload_high_mb": 195
+      "payload_low_mb": 41,
+      "payload_medium_mb": 65,
+      "payload_high_mb": 142
     },
     {
       "id": 6,
@@ -72,9 +72,9 @@
       "y_m": 665.0,
       "outage_probability": 0.028,
       "a2g_mean_snr_db": 23.91492628143263,
-      "payload_low_mb": 45,
-      "payload_medium_mb": 90,
-      "payload_high_mb": 180
+      "payload_low_mb": 26,
+      "payload_medium_mb": 65,
+      "payload_high_mb": 128
     },
     {
       "id": 7,
@@ -82,9 +82,9 @@
       "y_m": 1900.0,
       "outage_probability": 0.0,
       "a2g_mean_snr_db": 23.71655998536303,
-      "payload_low_mb": 55,
-      "payload_medium_mb": 100,
-      "payload_high_mb": 190
+      "payload_low_mb": 36,
+      "payload_medium_mb": 75,
+      "payload_high_mb": 137
     },
     {
       "id": 8,
@@ -92,9 +92,9 @@
       "y_m": 100.0,
       "outage_probability": 0.0,
       "a2g_mean_snr_db": 19.99723831314453,
-      "payload_low_mb": 55,
-      "payload_medium_mb": 115,
-      "payload_high_mb": 190
+      "payload_low_mb": 36,
+      "payload_medium_mb": 90,
+      "payload_high_mb": 138
     }
   ],
   "payload_totals_mb": {

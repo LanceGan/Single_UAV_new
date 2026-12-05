@@ -54,33 +54,43 @@ def test_frozen_protocol_values_and_payload_conservation():
     assert PROTOCOL.a2g_noise_dbm == pytest.approx(-105.9897)
     assert len(PROTOCOL.inspection_xy_m) == 8
     assert [PROTOCOL.payloads(level).sum() for level in ("low", "medium", "high")] == [
-        450.0,
-        900.0,
-        1500.0,
+        300.0,
+        700.0,
+        1080.0,
+    ]
+    assert PROTOCOL.payloads("low").tolist() == [
+        42.0,
+        57.0,
+        26.0,
+        36.0,
+        41.0,
+        26.0,
+        36.0,
+        36.0,
     ]
     assert PROTOCOL.payloads("medium").tolist() == [
-        120.0,
-        125.0,
-        130.0,
-        130.0,
-        90.0,
-        90.0,
+        95.0,
         100.0,
-        115.0,
+        105.0,
+        105.0,
+        65.0,
+        65.0,
+        75.0,
+        90.0,
     ]
     assert not np.allclose(
         PROTOCOL.payloads("medium"),
         2.0 * PROTOCOL.payloads("low"),
     )
     assert PROTOCOL.payloads("high").tolist() == [
-        165.0,
-        170.0,
-        210.0,
-        200.0,
-        195.0,
-        180.0,
-        190.0,
-        190.0,
+        112.0,
+        118.0,
+        157.0,
+        148.0,
+        142.0,
+        128.0,
+        137.0,
+        138.0,
     ]
 
 

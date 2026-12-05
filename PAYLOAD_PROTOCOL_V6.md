@@ -1,5 +1,8 @@
 # Payload protocol v6
 
+> Historical protocol. Superseded by `PAYLOAD_PROTOCOL_V8.md`; v6 payloads
+> must not be mixed with v8 results.
+
 - Protocol: `paper-final-v6-balanced-payloads`
 - Low and High: unchanged from v5
 - Medium: balanced six-to-eight-point interpolation
