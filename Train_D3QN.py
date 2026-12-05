@@ -654,9 +654,10 @@ def run_training(
         "a2g_blind": a2g_blind,
         "reward_schema": (
             "G2A-only task reward with dense G2A outage risk and upload waiting; "
-            "no A2G uplink-map shaping"
+            "conditional feasible-completion outcome reward; no A2G uplink-map shaping"
             if a2g_blind
-            else "dual-map task reward plus dense G2A risk and A2G upload-rate shaping"
+            else "dual-map task reward plus dense G2A risk, A2G upload-rate shaping, "
+            "and conditional feasible-completion outcome reward"
         ),
         "reward_parameters": {
             "progress_weight": float(training_reward_config.progress_weight),
@@ -687,6 +688,12 @@ def run_training(
             ),
             "boundary_soft_margin_m": float(World.BOUNDARY_SOFT_MARGIN_M),
             "boundary_soft_penalty_s": float(World.BOUNDARY_SOFT_PENALTY_S),
+            "feasible_completion_reward": float(
+                World.FEASIBLE_COMPLETION_REWARD
+            ),
+            "infeasible_completion_penalty": float(
+                World.INFEASIBLE_COMPLETION_PENALTY
+            ),
         },
         "total_steps": int(getattr(args, "total_steps", PROTOCOL.horizon_steps if final else 1000)),
         "qos_enforcement": str(getattr(args, "qos_enforcement", "hard")),

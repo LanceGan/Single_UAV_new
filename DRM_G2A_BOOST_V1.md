@@ -1,4 +1,7 @@
-# DRM-HO G2A guidance boost v1
+# DRM-HO G2A guidance boost v1 (cancelled)
+
+> This experiment was cancelled before completion. Its outputs remain
+> provenance only and must not be mixed with the conditional-completion run.
 
 This short-run experiment changes only the DRM-HO G2A reward guidance.
 

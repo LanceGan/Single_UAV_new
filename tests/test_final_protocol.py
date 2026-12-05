@@ -193,6 +193,71 @@ def test_endpoint_arrival_accepts_endpoint_inside_acceptance_radius():
     ) <= world.distance
 
 
+def _force_final_endpoint(world, *, max_contiguous_outage_s):
+    state, step = world.reset()
+    world.Traverse_order = len(world.Traverse)
+    world.target_loc = np.asarray(world.end_loc, dtype=float)
+    world.UAVs[0].x, world.UAVs[0].y = world.end_loc
+    world.transmit = True
+    world.data_size = 0.0
+    world.current_payload = 0.0
+    world.max_contiguous_outage_s = float(max_contiguous_outage_s)
+    world.qos_violated = world.max_contiguous_outage_s > world.outage_max_s
+    return state, step
+
+
+def test_feasible_complete_mission_gets_conditional_bonus(monkeypatch):
+    world = _final_world()
+    state, step = _force_final_endpoint(
+        world,
+        max_contiguous_outage_s=PROTOCOL.outage_budget_s,
+    )
+    monkeypatch.setattr(
+        world,
+        "get_g2a_outage_probability",
+        lambda _location: 0.0,
+    )
+
+    _, _, done, _, terminal = world.step_inside(
+        np.asarray([0.0, 0.0]),
+        state,
+        step,
+    )
+
+    assert done and terminal
+    terms = world.reward_summary()
+    assert terms["completion"] == pytest.approx(2.0)
+    assert terms["feasible_completion"] == pytest.approx(20.0)
+    assert terms["infeasible_completion"] == 0.0
+
+
+def test_complete_mission_with_qos_violation_gets_conditional_penalty(
+    monkeypatch,
+):
+    world = _final_world()
+    state, step = _force_final_endpoint(
+        world,
+        max_contiguous_outage_s=PROTOCOL.outage_budget_s + 0.1,
+    )
+    monkeypatch.setattr(
+        world,
+        "get_g2a_outage_probability",
+        lambda _location: 0.0,
+    )
+
+    _, _, done, _, terminal = world.step_inside(
+        np.asarray([0.0, 0.0]),
+        state,
+        step,
+    )
+
+    assert done and terminal
+    terms = world.reward_summary()
+    assert terms["completion"] == pytest.approx(2.0)
+    assert terms["feasible_completion"] == 0.0
+    assert terms["infeasible_completion"] == pytest.approx(-20.0)
+
+
 def test_contiguous_outage_counts_full_binary_slots_and_resets_on_recovery():
     world = _final_world()
     state, step = world.reset()

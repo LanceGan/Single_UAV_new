@@ -636,7 +636,8 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
         ),
         "reward_schema": (
             "G2A-only World task reward plus dense G2A outage-risk/upload "
-            "waiting shaping and CAPUD G2A SINR-zone auxiliary terms; no A2G map"
+            "waiting shaping, conditional feasible-completion outcome reward, "
+            "and CAPUD G2A SINR-zone auxiliary terms; no A2G map"
         ),
         "reward_parameters": {
             "progress_weight": float(training_reward_config.progress_weight),
@@ -659,6 +660,12 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             ),
             "boundary_soft_margin_m": float(World.BOUNDARY_SOFT_MARGIN_M),
             "boundary_soft_penalty_s": float(World.BOUNDARY_SOFT_PENALTY_S),
+            "feasible_completion_reward": float(
+                World.FEASIBLE_COMPLETION_REWARD
+            ),
+            "infeasible_completion_penalty": float(
+                World.INFEASIBLE_COMPLETION_PENALTY
+            ),
         },
         "demonstration": "none",
         "guide_schedule": "none",

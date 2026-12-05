@@ -677,7 +677,7 @@ if args.preflight_only:
     "qos_constraint": "max_contiguous_outage",
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
-    "reward_schema": "v6-dense-map: -(T+tau) + weighted progress + dense G2A outage risk + optional quadratic contiguous-outage barrier + upload waiting + optional A2G rate bonus + optional A2G mean-rate potential + milestones; x0.01",
+    "reward_schema": "v7-conditional-completion: v6 dense shaping + feasible-completion bonus vs complete-but-QoS-infeasible penalty; x0.01",
     "progress_schema": World.PROGRESS_SCHEMA,
     "heading_representation": args.heading_representation,
     "heading_residual_limit_deg": args.heading_residual_limit_deg,
@@ -704,6 +704,12 @@ if args.preflight_only:
         "arrival_reward": float(world.ARRIVAL_REWARD),
         "completion_reward": float(world.COMPLETION_REWARD),
         "infeasible_penalty": float(world.INFEASIBLE_PENALTY),
+        "feasible_completion_reward": float(
+            world.FEASIBLE_COMPLETION_REWARD
+        ),
+        "infeasible_completion_penalty": float(
+            world.INFEASIBLE_COMPLETION_PENALTY
+        ),
         "reward_scale": float(world.REWARD_SCALE),
         "outage_risk_weight": float(training_reward_config.outage_risk_weight),
         "contiguous_outage_weight": float(

@@ -509,7 +509,9 @@ def test_outage_slots_are_not_rewarded_per_slot(monkeypatch):
     assert world.out_time == world.delta_T
     assert reward == pytest.approx(sum(world.reward_summary().values()))
     assert set(world.reward_summary()) == {"time", "delay", "progress", "boundary", "idle", "upload", "arrival",
-                                            "completion", "incomplete_upload", "timeout", "qos"}
+                                            "completion", "feasible_completion",
+                                            "infeasible_completion", "incomplete_upload",
+                                            "timeout", "qos"}
 
 
 def test_zero_payload_point_needs_no_upload_and_never_divides_by_zero(monkeypatch):

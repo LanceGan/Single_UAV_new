@@ -20,6 +20,8 @@ class World(object):
     ARRIVAL_REWARD = 50.0      # reaching a waypoint with its upload complete
     COMPLETION_REWARD = 200.0
     INFEASIBLE_PENALTY = 1000.0  # QoS violation, timeout, or early arrival
+    FEASIBLE_COMPLETION_REWARD = 2000.0
+    INFEASIBLE_COMPLETION_PENALTY = 2000.0
     BOUNDARY_SCALE = 100.0
     BOUNDARY_EVENT_PENALTY_S = 2.0
     BOUNDARY_SOFT_MARGIN_M = 50.0
@@ -57,6 +59,8 @@ class World(object):
                  arrival_reward=None,
                  completion_reward=None,
                  infeasible_penalty=None,
+                 feasible_completion_reward=None,
+                 infeasible_completion_penalty=None,
                  acceptance_radius_override_m=None,
                  arrival_mode="segment"):
         if variant not in self.VARIANTS:
@@ -121,6 +125,14 @@ class World(object):
             self.COMPLETION_REWARD = float(completion_reward)
         if infeasible_penalty is not None:
             self.INFEASIBLE_PENALTY = float(infeasible_penalty)
+        if feasible_completion_reward is not None:
+            self.FEASIBLE_COMPLETION_REWARD = float(
+                feasible_completion_reward
+            )
+        if infeasible_completion_penalty is not None:
+            self.INFEASIBLE_COMPLETION_PENALTY = float(
+                infeasible_completion_penalty
+            )
         self.uav_num = uav_num  # 总的无人机数目
         if arrival_mode not in self.ARRIVAL_MODES:
             raise ValueError(
@@ -532,7 +544,9 @@ class World(object):
     @staticmethod
     def _empty_reward_terms():
         return {name: 0.0 for name in ("time", "delay", "progress", "boundary", "idle", "upload",
-                                       "arrival", "completion", "incomplete_upload", "timeout", "qos")}
+                                       "arrival", "completion", "feasible_completion",
+                                       "infeasible_completion", "incomplete_upload",
+                                       "timeout", "qos")}
 
     def add_reward_term(self, name, value):
         self.reward_term_totals[name] = self.reward_term_totals.get(name, 0.0) + value
@@ -1000,6 +1014,16 @@ class World(object):
                 self.terminal = True
                 done = True
                 reward += self.add_scaled_term("completion", self.COMPLETION_REWARD)
+                if self.max_contiguous_outage_s <= self.outage_max_s:
+                    reward += self.add_scaled_term(
+                        "feasible_completion",
+                        self.FEASIBLE_COMPLETION_REWARD,
+                    )
+                else:
+                    reward += self.add_scaled_term(
+                        "infeasible_completion",
+                        -self.INFEASIBLE_COMPLETION_PENALTY,
+                    )
             else:
                 reward += self.add_scaled_term("arrival", self.ARRIVAL_REWARD)
                 self.target_pre_loc = self.target_loc

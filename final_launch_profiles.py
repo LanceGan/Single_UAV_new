@@ -87,8 +87,8 @@ DRM_HO_PROFILE = replace(
     state_dim=8,
     variant="baseline",
     map_neighborhood_steps=1,
-    outage_risk_weight=80.0,
-    contiguous_outage_weight=400.0,
+    outage_risk_weight=40.0,
+    contiguous_outage_weight=200.0,
     a2g_potential_weight=20.0,
     upload_rate_weight=10.0,
 )

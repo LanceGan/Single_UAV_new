@@ -291,8 +291,8 @@ def test_drm_ho_matrix_command_records_frozen_parameters(tmp_path):
     assert "--variant baseline" in text
     assert "--map_neighborhood_steps 1" in text
     assert "--progress_weight 4" in text
-    assert "--outage_risk_weight 80" in text
-    assert "--contiguous_outage_weight 400" in text
+    assert "--outage_risk_weight 40" in text
+    assert "--contiguous_outage_weight 200" in text
     assert "--a2g_potential_weight 20" in text
     assert "--upload_delay_weight 10" in text
     assert "--upload_rate_weight 10" in text
