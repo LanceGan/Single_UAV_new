@@ -1,7 +1,7 @@
 # DRL training protocol v7 (superseded)
 
 > Historical look-ahead/action contract. Use
-> `DRL_TRAINING_PROTOCOL_V10.md` for the active heading-cone protocol.
+> `DRL_TRAINING_PROTOCOL_V11.md` for the active DRM-HO guidance protocol.
 
 - Profile version: `e5-official-v7-final-six`
 - Simulation protocol: `paper-final-v4-final-six`

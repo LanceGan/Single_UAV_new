@@ -62,10 +62,12 @@ def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
 def test_mac_queue_uses_the_official_e5_output_and_order_root():
     assert queue.OUTPUT_ROOT.parts[-3:] == (
         "journal_results",
-        "e5-official-v10-heading-cones",
+        "e5-official-v11-drm-guided-no-lookahead",
         "mac",
     )
-    assert queue.ORDERS_PATH.parent.name == "e5-official-v10-heading-cones"
+    assert queue.ORDERS_PATH.parent.name == (
+        "e5-official-v11-drm-guided-no-lookahead"
+    )
 
 
 def test_mco_jobs_use_frozen_orders_and_deterministic_runner(monkeypatch):

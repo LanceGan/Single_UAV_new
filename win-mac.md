@@ -1,9 +1,9 @@
 # Windows ↔ Mac 正式 E5 交接
 
 > **Historical launch instructions.** Use
-> `E5_FORMAL_TRAINING_PLAN_V10.md`,
+> `E5_FORMAL_TRAINING_PLAN_V11.md`,
 > `E5_FINAL_SIX_ASSIGNMENT.md`, and
-> `DRL_TRAINING_PROTOCOL_V10.md` for the active heading-cone protocol.
+> `DRL_TRAINING_PROTOCOL_V11.md` for the active DRM-HO guidance protocol.
 
 分支：`feat/final-mac`
 

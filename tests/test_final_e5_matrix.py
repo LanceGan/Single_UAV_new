@@ -264,7 +264,7 @@ def _write_learning_run(
     return config
 
 
-def test_ca_td3_matrix_command_records_frozen_parameters(tmp_path):
+def test_drm_ho_matrix_command_records_frozen_parameters(tmp_path):
     pipeline = next(item for item in matrix.PIPELINES if item.pipeline_id == "drm_ho")
     command = matrix.build_command(
         pipeline=pipeline,
@@ -288,14 +288,14 @@ def test_ca_td3_matrix_command_records_frozen_parameters(tmp_path):
     assert "--target_bearing_pretrain_updates 0" in text
     assert "--target_bearing_pretrain_samples 0" in text
     assert "--target_bearing_anchor_weight 0" in text
-    assert "--variant AB" in text
-    assert "--map_neighborhood_steps 5" in text
+    assert "--variant baseline" in text
+    assert "--map_neighborhood_steps 1" in text
     assert "--progress_weight 4" in text
-    assert "--outage_risk_weight 20" in text
-    assert "--contiguous_outage_weight 100" in text
-    assert "--a2g_potential_weight 10" in text
+    assert "--outage_risk_weight 40" in text
+    assert "--contiguous_outage_weight 200" in text
+    assert "--a2g_potential_weight 20" in text
     assert "--upload_delay_weight 10" in text
-    assert "--upload_rate_weight 5" in text
+    assert "--upload_rate_weight 10" in text
     assert "--acceptance_radius_m 10" in text
     assert "--arrival_mode endpoint" in text
 

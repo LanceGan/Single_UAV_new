@@ -148,7 +148,9 @@ def test_inspect_rejects_wrong_step_distance(tmp_path):
 def test_default_roots_use_official_e5_output_only():
     roots = {str(path) for path in summary.DEFAULT_ROOTS}
     assert any(
-        path.endswith("journal_results/e5-official-v10-heading-cones")
+        path.endswith(
+            "journal_results/e5-official-v11-drm-guided-no-lookahead"
+        )
         for path in roots
     )
     assert not any(path.endswith("journal_results/v6-e5") for path in roots)

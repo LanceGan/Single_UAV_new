@@ -178,7 +178,7 @@ SHARED_PIPELINE_IDS = frozenset()
 
 def pipeline_profile(pipeline: Pipeline):
     if pipeline.pipeline_id == "drm_ho":
-        return launch_profiles.CA_TD3_PROFILE
+        return launch_profiles.DRM_HO_PROFILE
     if pipeline.pipeline_id == "distance_tsp_ca_td3":
         return launch_profiles.CA_TD3_REPAIR_PROFILE
     if pipeline.pipeline_id == "eega_td3":
@@ -676,7 +676,7 @@ def main():
     parser.add_argument(
         "--output_root",
         type=Path,
-        default=ROOT / "journal_results" / "e5-official-v10-heading-cones",
+        default=ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead",
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
     parser.add_argument(

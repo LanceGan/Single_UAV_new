@@ -90,11 +90,13 @@ def _write_run(tmp_path, profile):
 
 
 def test_default_summary_root_is_official_e5_output():
-    assert summary.DEFAULT_OUTPUT_ROOT.name == "e5-official-v10-heading-cones"
+    assert summary.DEFAULT_OUTPUT_ROOT.name == (
+        "e5-official-v11-drm-guided-no-lookahead"
+    )
 
 
 def test_e5_summary_accepts_best_effort_eval_best(tmp_path):
-    pipeline, run, _ = _write_run(tmp_path, launch_profiles.CA_TD3_PROFILE)
+    pipeline, run, _ = _write_run(tmp_path, launch_profiles.DRM_HO_PROFILE)
 
     record = summary._read_result(pipeline, "low", tmp_path)
 
@@ -105,7 +107,7 @@ def test_e5_summary_accepts_best_effort_eval_best(tmp_path):
 
 
 def test_e5_summary_rejects_stale_launch_profile(tmp_path):
-    profile = launch_profiles.CA_TD3_PROFILE
+    profile = launch_profiles.DRM_HO_PROFILE
     pipeline, run, config = _write_run(tmp_path, profile)
     config["a2g_blind"] = True
     (run / "run_config.json").write_text(

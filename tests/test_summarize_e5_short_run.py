@@ -36,7 +36,9 @@ def _write(path, results):
         json.dumps(
             {
                 "protocol_version": PROTOCOL.version,
-                "launch_profile_version": "e5-official-v10-heading-cones",
+                "launch_profile_version": (
+                    "e5-official-v11-drm-guided-no-lookahead"
+                ),
                 "results": results,
             }
         ),

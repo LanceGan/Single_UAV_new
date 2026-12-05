@@ -1,4 +1,7 @@
-# E5 formal training plan v10
+# E5 formal training plan v10 (superseded)
+
+> Historical plan. The active DRM-HO guidance revision is
+> `E5_FORMAL_TRAINING_PLAN_V11.md`.
 
 - Branch: `feat/final-mac`
 - Protocol: `paper-final-v4-final-six`

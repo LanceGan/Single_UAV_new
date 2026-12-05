@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v10-heading-cones"
+PROFILE_VERSION = "e5-official-v11-drm-guided-no-lookahead"
 
 
 @dataclass(frozen=True)
@@ -77,6 +77,18 @@ CA_TD3_PROFILE = LaunchProfile(
     navigation_goal_radius_m=10.0,
     a2g_potential_weight=10.0,
     upload_rate_weight=5.0,
+)
+
+DRM_HO_PROFILE = replace(
+    CA_TD3_PROFILE,
+    name="drm_ho_no_lookahead_guidance",
+    state_dim=8,
+    variant="baseline",
+    map_neighborhood_steps=1,
+    outage_risk_weight=40.0,
+    contiguous_outage_weight=200.0,
+    a2g_potential_weight=20.0,
+    upload_rate_weight=10.0,
 )
 
 EEGA_TD3_PROFILE = LaunchProfile(
@@ -190,6 +202,7 @@ PROFILES = {
     profile.name: profile
     for profile in (
         CA_TD3_PROFILE,
+        DRM_HO_PROFILE,
         EEGA_TD3_PROFILE,
         CAPUD_PPO_PROFILE,
         CA_TD3_REPAIR_PROFILE,

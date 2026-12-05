@@ -1,4 +1,7 @@
-# DRL training protocol v10 - heading cones
+# DRL training protocol v10 - heading cones (superseded)
+
+> Historical protocol. The active DRM-HO guidance revision is
+> `DRL_TRAINING_PROTOCOL_V11.md`.
 
 - Profile version: `e5-official-v10-heading-cones`
 - Simulation protocol: `paper-final-v4-final-six`

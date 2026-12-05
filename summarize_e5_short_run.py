@@ -13,7 +13,7 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_OUTPUT_ROOT = (
-    ROOT / "journal_results" / "e5-official-v10-heading-cones"
+    ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead"
 )
 DEFAULT_SOURCES = (
     DEFAULT_OUTPUT_ROOT / "full-mission-gates-v1" / "gate_summary.json",

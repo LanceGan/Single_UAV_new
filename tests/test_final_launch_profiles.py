@@ -128,6 +128,19 @@ def test_profiles_isolate_a2g_knowledge():
         assert profile.a2g_blind
 
 
+def test_drm_ho_removes_lookahead_and_strengthens_guidance():
+    profile = profiles.DRM_HO_PROFILE
+    assert profile.state_dim == 8
+    assert profile.variant == "baseline"
+    assert profile.map_neighborhood_steps == 1
+    assert profile.heading_representation == "target_bearing_residual"
+    assert profile.heading_residual_limit_deg == 30.0
+    assert profile.outage_risk_weight == 40.0
+    assert profile.contiguous_outage_weight == 200.0
+    assert profile.a2g_potential_weight == 20.0
+    assert profile.upload_rate_weight == 10.0
+
+
 def test_all_profiles_disable_navigation_pretraining():
     for profile in profiles.PROFILES.values():
         assert profile.target_bearing_pretrain_updates == 0
@@ -137,13 +150,21 @@ def test_all_profiles_disable_navigation_pretraining():
         assert profile.guide_prob == 0.0
 
 
-def test_all_profiles_freeze_common_reward_and_disable_rollback():
+def test_profiles_freeze_reward_and_disable_rollback():
     for profile in profiles.PROFILES.values():
+        if profile is profiles.DRM_HO_PROFILE:
+            continue
         assert profile.progress_weight == 4.0
         assert profile.outage_risk_weight == 20.0
         assert profile.contiguous_outage_weight == 100.0
         assert profile.upload_delay_weight == 10.0
         assert profile.rollback_on_regression is False
+    assert profiles.DRM_HO_PROFILE.progress_weight == 4.0
+    assert profiles.DRM_HO_PROFILE.outage_risk_weight == 40.0
+    assert profiles.DRM_HO_PROFILE.contiguous_outage_weight == 200.0
+    assert profiles.DRM_HO_PROFILE.upload_delay_weight == 10.0
+    assert profiles.DRM_HO_PROFILE.a2g_potential_weight == 20.0
+    assert profiles.DRM_HO_PROFILE.upload_rate_weight == 10.0
     assert profiles.CA_TD3_PROFILE.a2g_potential_weight == 10.0
     assert profiles.CA_TD3_PROFILE.upload_rate_weight == 5.0
     assert profiles.CA_TD3_REPAIR_PROFILE.a2g_potential_weight == 0.0
