@@ -1,5 +1,5 @@
 {
-  "selection_method": "accepted 8-point layout; High reduced by a further 10 MB per point to exactly 1000 MB; Low and Medium unchanged from v8",
+  "selection_method": "accepted 8-point layout; user-specified Low and Medium integer vectors; High retained at 1000 MB",
   "inspection_points_m": {
     "1": [850.0, 435.0],
     "2": [555.0, 1145.0],
@@ -12,13 +12,13 @@
   },
   "units": "MB",
   "vectors_mb": {
-    "low": [42.0, 57.0, 26.0, 36.0, 41.0, 26.0, 36.0, 36.0],
-    "medium": [95.0, 100.0, 105.0, 105.0, 65.0, 65.0, 75.0, 90.0],
+    "low": [42.0, 57.0, 25.0, 34.0, 44.0, 23.0, 39.0, 36.0],
+    "medium": [93.0, 98.0, 109.0, 95.0, 81.0, 72.0, 75.0, 83.0],
     "high": [102.0, 108.0, 147.0, 138.0, 132.0, 118.0, 127.0, 128.0]
   },
   "totals_mb": {
     "low": 300.0,
-    "medium": 700.0,
+    "medium": 706.0,
     "high": 1000.0
   }
 }

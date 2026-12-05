@@ -1,5 +1,7 @@
 # Payload protocol v9
 
+> Historical protocol. Superseded by `PAYLOAD_PROTOCOL_V10.md`.
+
 - Protocol: `paper-final-v9-b2-high1000-payloads`
 - Bandwidth and radio maps: 2 MHz
 - Medium and Low retain the v8 integer payloads.
