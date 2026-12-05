@@ -26,8 +26,10 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 SPEED_MPS = PROTOCOL.speed_max_mps
-PRIGA_UPLOAD_WEIGHT = 5.0
-PRIGA_CONTIGUOUS_OUTAGE_WEIGHT = 8.0
+PRIGA_FLIGHT_WEIGHT = 1.0
+PRIGA_UPLOAD_WEIGHT = 1.0
+PRIGA_CONTIGUOUS_OUTAGE_WEIGHT = 1.0
+PRIGA_UPLOAD_REFERENCE_MBPS = 10.0
 
 
 def final_nodes_km() -> np.ndarray:
@@ -71,6 +73,22 @@ def _payloads(payloads_or_level) -> tuple[str, np.ndarray]:
 def _path_cost(matrix, order) -> float:
     route = (0, *map(int, order), matrix.shape[0] - 1)
     return float(sum(matrix[source, target] for source, target in zip(route, route[1:])))
+
+
+def _priga_reference_scales(payloads) -> tuple[float, float, float]:
+    nodes = final_nodes_km()
+    distances = distance_matrix_m(nodes)
+    inner = tuple(range(1, 9))
+    distance_tsp = min(
+        itertools.permutations(inner),
+        key=lambda order: _path_cost(distances, order),
+    )
+    flight_reference_s = _path_cost(distances, distance_tsp) / SPEED_MPS
+    upload_reference_s = float(np.sum(payloads)) / PRIGA_UPLOAD_REFERENCE_MBPS
+    outage_reference_s = float(PROTOCOL.outage_budget_s)
+    if min(flight_reference_s, upload_reference_s, outage_reference_s) <= 0.0:
+        raise ValueError("PRIGA normalization references must be positive")
+    return flight_reference_s, upload_reference_s, outage_reference_s
 
 
 def _sample_edge_features(
@@ -183,6 +201,7 @@ def _priga_objective(order, base_matrix, features) -> float:
         _path_cost(base_matrix, order)
         + PRIGA_CONTIGUOUS_OUTAGE_WEIGHT
         * _route_contiguous_outage_s(order, features)
+        / features["priga_outage_reference_s"]
     )
 
 
@@ -196,7 +215,16 @@ def _weighted_matrices_from_payloads(payloads):
     upload = node_payloads[:, None] / np.maximum(
         features["mean_rate_mb_s"], 1e-12
     )
-    priga = flight + PRIGA_UPLOAD_WEIGHT * upload
+    flight_reference_s, upload_reference_s, outage_reference_s = (
+        _priga_reference_scales(payloads)
+    )
+    priga = (
+        PRIGA_FLIGHT_WEIGHT * flight / flight_reference_s
+        + PRIGA_UPLOAD_WEIGHT * upload / upload_reference_s
+    )
+    features["priga_flight_reference_s"] = flight_reference_s
+    features["priga_upload_reference_s"] = upload_reference_s
+    features["priga_outage_reference_s"] = outage_reference_s
     communication = upload + features["outage_risk_s"] + 1e-6 * flight
     weighted = flight + upload + 0.5 * features["outage_risk_s"]
     np.fill_diagonal(priga, 0.0)
@@ -306,18 +334,29 @@ def solve_final_priga(
         "crossover": "two-point permutation",
         "mutation": "segment reversal",
         "formula": (
-            "flight time + 5 * departure-payload/A2G mean rate + "
-            "weighted full-route maximum contiguous G2A outage duration"
+            "flight time / distance-TSP reference time + "
+            "departure-payload/A2G mean rate / (total payload / 10 MB/s) + "
+            "full-route maximum contiguous G2A outage / outage budget"
         ),
         "qos_enforced_by": (
             "trajectory evaluation on the complete executed mission"
         ),
         "best_cost": float(best_cost),
-        "base_flight_upload_proxy_s": float(base_cost),
+        "normalized_flight_upload_proxy": float(base_cost),
         "route_contiguous_outage_proxy_s": float(route_cmax),
+        "flight_weight": float(PRIGA_FLIGHT_WEIGHT),
         "upload_weight": float(PRIGA_UPLOAD_WEIGHT),
         "contiguous_outage_weight": float(
             PRIGA_CONTIGUOUS_OUTAGE_WEIGHT
+        ),
+        "flight_reference_s": float(
+            features["priga_flight_reference_s"]
+        ),
+        "upload_reference_s": float(
+            features["priga_upload_reference_s"]
+        ),
+        "outage_reference_s": float(
+            features["priga_outage_reference_s"]
         ),
         "cumulative_outage_used_in_p1": False,
         "exact_fallback_used": False,

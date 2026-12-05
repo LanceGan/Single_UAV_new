@@ -34,8 +34,8 @@ def test_final_priga_is_reproducible_and_has_no_exact_fallback():
     assert first_meta["qos_enforced_by"].startswith("trajectory evaluation")
     assert first_meta["cumulative_outage_used_in_p1"] is False
     assert first_meta["route_contiguous_outage_proxy_s"] >= 0.0
-    assert first_meta["upload_weight"] == pytest.approx(5.0)
-    assert first_meta["contiguous_outage_weight"] == pytest.approx(8.0)
+    assert first_meta["upload_weight"] == pytest.approx(1.0)
+    assert first_meta["contiguous_outage_weight"] == pytest.approx(1.0)
 
 
 def test_each_load_level_produces_a_legal_priga_order():
@@ -134,8 +134,8 @@ def test_priga_cost_uses_continuous_peak_not_cumulative_exposure(monkeypatch):
     finally:
         seq._weighted_matrices.cache_clear()
 
-    # Base edge cost uses flight plus five times upload time.
-    assert cost[1, 2] == pytest.approx(10.0)
+    # Flight is normalized by the 900 m reference route and upload by 10 MB/s.
+    assert cost[1, 2] == pytest.approx(1.0 / 9.0 + 1.0)
     assert cost[1, 2] != pytest.approx(
         5.0 + 1.0 + features["outage_risk_s"][1, 2]
     )

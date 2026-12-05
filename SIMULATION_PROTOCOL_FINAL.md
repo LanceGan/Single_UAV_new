@@ -367,11 +367,20 @@ PRIGA 在评估一个完整候选顺序时，会把相邻航段的二值中断�
 P1 为：
 
 ```text
-base(O) = sum_ij (d_ij / 20 + 5 * I_i / C_bar_ij)
+T_ref = distance-TSP route length / 20
+U_ref = total_level_payload / 10 MB/s
+C_ref = 5 s
+
+base(O) =
+    (sum_ij d_ij / 20) / T_ref
+  + (sum_ij I_i / C_bar_ij) / U_ref
 
 P1: min_O
-    base(O) + 8 * T_out^cont(O)
+    base(O) + T_out^cont(O) / C_ref
 ```
+
+飞行时间、上传时间代理和最长连续中断在进入 P1 前分别按其物理参考
+量归一化。三项权重都为 1。
 
 PRIGA 只负责巡检顺序，不在 P1 中施加
 `T_out^cont <= 5 s` 的完整任务硬约束。硬 QoS 在 CA-TD3 执行出的

@@ -18,21 +18,27 @@ All values are MB per inspection point.
 Medium is intentionally not `2 * Low`; its dominant points are 1, 2, and 6.
 High is intentionally smooth and does not share Medium's hotspot pattern.
 
-## PRIGA orders
+## PRIGA orders with normalized equal weights
 
-The regenerated v5 orders are:
+The active PRIGA objective is:
+
+```text
+flight / distance-TSP reference time
++ upload proxy / (total payload / 10 MB/s)
++ contiguous outage / 5 s
+```
+
+All three coefficients are 1:
 
 | Level | DRM-HO / PRIGA order |
 |---|---|
-| Low | `[1,8,6,5,2,7,3,4]` |
-| Medium | `[2,7,3,5,4,1,6,8]` |
+| Low | `[1,8,6,5,3,2,7,4]` |
+| Medium | `[1,8,6,5,3,2,7,4]` |
 | High | `[1,8,6,5,3,2,7,4]` |
-
-All three DRM-HO orders are distinct.
 
 ## Generated order root
 
-`journal_results/e5-official-v5-independent-payloads-v3/orders.json`
+`journal_results/e5-official-v5-normalized-priga-v1/orders.json`
 
 This payload change invalidates v4 result comparisons. Existing v4 results
 remain provenance only and must not be mixed with v5 results.
