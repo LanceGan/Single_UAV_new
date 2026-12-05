@@ -128,6 +128,13 @@ def create_parser():
         help="diagnostic reward profile; current is the frozen formal profile",
     )
     parser.add_argument("--progress_weight", type=float, default=4.0)
+    parser.add_argument(
+        "--progress_speed_weight",
+        type=float,
+        default=0.0,
+        help="blend progress reward by current/max speed; 0 keeps the legacy "
+             "path-progress objective and 1 makes low-speed progress proportionally smaller",
+    )
     parser.add_argument("--outage_risk_weight", type=float, default=20.0)
     parser.add_argument("--contiguous_outage_weight", type=float, default=0.0)
     parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
@@ -470,6 +477,8 @@ if args.actor_learning_rate <= 0.0 or args.critic_learning_rate <= 0.0:
     parser.error("actor and critic learning rates must be positive")
 if args.actor_update_frequency <= 0:
     parser.error("--actor_update_frequency must be positive")
+if not 0.0 <= args.progress_speed_weight <= 1.0:
+    parser.error("--progress_speed_weight must be in [0, 1]")
 curriculum = build_curriculum(
     args.curriculum,
     args.episodes,
@@ -613,6 +622,9 @@ if FINAL_PROTOCOL:
 world = World(**world_kwargs)
 training_reward_config = reward_config_from_args(args)
 world.PROGRESS_WEIGHT = float(training_reward_config.progress_weight)
+world.PROGRESS_SPEED_WEIGHT = float(
+    training_reward_config.progress_speed_weight
+)
 s_dim = world.state_dim
 
 preflight = run_preflight(data_level, output_paths["root"] / "preflight", order=trave_order,
@@ -687,6 +699,7 @@ if args.preflight_only:
     "arrival_mode": args.arrival_mode,
     "reward_parameters": {
         "progress_weight": float(world.PROGRESS_WEIGHT),
+        "progress_speed_weight": float(world.PROGRESS_SPEED_WEIGHT),
         "boundary_scale": float(world.BOUNDARY_SCALE),
         "arrival_reward": float(world.ARRIVAL_REWARD),
         "completion_reward": float(world.COMPLETION_REWARD),

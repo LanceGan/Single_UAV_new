@@ -405,8 +405,8 @@ def test_jobs_manifest_records_profile_and_never_skips_learning_commands(tmp_pat
 def test_final_yang_order_uses_final_20_mps_speed():
     expected = {
         "low": [1, 2, 7, 3, 4, 5, 6, 8],
-            "medium": [2, 7, 3, 4, 5, 1, 6, 8],
-            "high": [5, 4, 3, 7, 2, 1, 6, 8],
+                "medium": [1, 6, 8, 2, 7, 3, 5, 4],
+                "high": [2, 7, 3, 4, 5, 1, 6, 8],
     }
     for level, order in expected.items():
         actual, meta = final_sequences.yang_final(level, seed=PROTOCOL.training_seed)

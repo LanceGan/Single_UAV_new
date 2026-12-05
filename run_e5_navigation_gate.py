@@ -34,15 +34,32 @@ from simulation_protocol import PROTOCOL
 GATE_EPISODES = 100
 GATE_EVAL_INTERVAL = 5
 GATE_ROOT = (
-    ROOT / "journal_results" / "e5-official-v12-common-guidance" / "full-mission-gates-v1"
+    ROOT
+    / "journal_results"
+    / "e5-official-v5-independent-payloads-v3"
+    / "full-mission-gates-v1"
 )
-ORDERS_PATH = ROOT / "journal_results" / "e5-official-v12-common-guidance" / "orders.json"
+ORDERS_PATH = (
+    ROOT
+    / "journal_results"
+    / "e5-official-v5-independent-payloads-v3"
+    / "orders.json"
+)
 GATE_PIPELINES = (
     "drm_ho",
     "distance_tsp_ca_td3",
     "eega_td3",
     "capud_g2a_tsp_ppo",
     "sa_d3qn",
+)
+BOUNDARY_SAFE_PIPELINES = (
+    "drm_ho",
+    "distance_tsp_ca_td3",
+    "eega_td3",
+)
+SPEED_AWARE_PROGRESS_PIPELINES = (
+    "drm_ho",
+    "distance_tsp_ca_td3",
 )
 
 
@@ -54,6 +71,9 @@ class GateJob:
     output: Path
     command: tuple[str, ...]
     launch_profile: str
+    boundary_heading_projection: bool = False
+    boundary_guard_margin_m: float = 0.0
+    progress_speed_weight: float = 0.0
 
 
 def _load_orders() -> dict:
@@ -100,9 +120,35 @@ def build_jobs(
     levels=("low",),
     gate_root: Path | None = None,
     orders=None,
+    boundary_safe_pipelines=(),
+    boundary_guard_margin_m: float = 0.0,
+    speed_aware_progress_pipelines=(),
+    progress_speed_weight: float = 0.0,
 ) -> list[GateJob]:
     gate_root = Path(GATE_ROOT if gate_root is None else gate_root)
     orders = _load_orders() if orders is None else orders
+    boundary_safe_pipelines = tuple(boundary_safe_pipelines)
+    unsupported = set(boundary_safe_pipelines) - set(BOUNDARY_SAFE_PIPELINES)
+    if unsupported:
+        raise ValueError(
+            "boundary projection is unsupported for: "
+            f"{sorted(unsupported)}"
+        )
+    if boundary_guard_margin_m < 0.0:
+        raise ValueError("boundary_guard_margin_m must be non-negative")
+    speed_aware_progress_pipelines = tuple(
+        speed_aware_progress_pipelines
+    )
+    unsupported_progress = set(speed_aware_progress_pipelines) - set(
+        SPEED_AWARE_PROGRESS_PIPELINES
+    )
+    if unsupported_progress:
+        raise ValueError(
+            "speed-aware progress is unsupported for: "
+            f"{sorted(unsupported_progress)}"
+        )
+    if not 0.0 <= progress_speed_weight <= 1.0:
+        raise ValueError("progress_speed_weight must be in [0, 1]")
     jobs = []
     for pipeline_id in pipelines:
         pipeline = _pipeline(pipeline_id)
@@ -132,6 +178,27 @@ def build_jobs(
                 "--eval_interval",
                 str(GATE_EVAL_INTERVAL),
             )
+            use_boundary_projection = (
+                pipeline_id in boundary_safe_pipelines
+            )
+            if use_boundary_projection:
+                command.extend(
+                    [
+                        "--boundary_heading_projection",
+                        "--boundary_guard_margin_m",
+                        str(boundary_guard_margin_m),
+                    ]
+                )
+            use_speed_aware_progress = (
+                pipeline_id in speed_aware_progress_pipelines
+            )
+            if use_speed_aware_progress:
+                command.extend(
+                    [
+                        "--progress_speed_weight",
+                        str(progress_speed_weight),
+                    ]
+                )
             jobs.append(
                 GateJob(
                     job_id=f"{pipeline_id}/{level}",
@@ -140,6 +207,17 @@ def build_jobs(
                     output=output,
                     command=tuple(command),
                     launch_profile=profile.name,
+                    boundary_heading_projection=use_boundary_projection,
+                    boundary_guard_margin_m=(
+                        float(boundary_guard_margin_m)
+                        if use_boundary_projection
+                        else 0.0
+                    ),
+                    progress_speed_weight=(
+                        float(progress_speed_weight)
+                        if use_speed_aware_progress
+                        else 0.0
+                    ),
                 )
             )
     return jobs
@@ -188,6 +266,9 @@ def inspect_result(job: GateJob, returncode: int, elapsed_s: float) -> dict:
         "pipeline_id": job.pipeline_id,
         "level": job.level,
         "launch_profile": job.launch_profile,
+        "boundary_heading_projection": job.boundary_heading_projection,
+        "boundary_guard_margin_m": job.boundary_guard_margin_m,
+        "progress_speed_weight": job.progress_speed_weight,
         "output": str(run),
         "returncode": int(returncode),
         "elapsed_s": float(elapsed_s),
@@ -206,6 +287,15 @@ def inspect_result(job: GateJob, returncode: int, elapsed_s: float) -> dict:
         config.get("protocol_version") != PROTOCOL.version
         or config.get("map_hashes") != _protocol_map_hashes()
         or int(config.get("episodes", -1)) != GATE_EPISODES
+        or bool(config.get("boundary_heading_projection", False))
+        != job.boundary_heading_projection
+        or (
+            job.boundary_heading_projection
+            and float(config.get("boundary_guard_margin_m", -1.0))
+            != job.boundary_guard_margin_m
+        )
+        or float(config.get("progress_speed_weight", 0.0))
+        != job.progress_speed_weight
         or not run_config_matches_profile(config, profile)
     ):
         result["gate_status"] = "invalid_protocol_or_profile"
@@ -322,6 +412,24 @@ def _write_summary(
         "levels": list(levels),
         "gate_root": str(gate_root.resolve()),
         "order_source_fingerprint": order_source_fingerprint(),
+        "boundary_heading_projection_pipelines": [
+            pipeline_id
+            for pipeline_id in GATE_PIPELINES
+            if any(
+                result.get("pipeline_id") == pipeline_id
+                and result.get("boundary_heading_projection")
+                for result in results
+            )
+        ],
+        "speed_aware_progress_pipelines": [
+            pipeline_id
+            for pipeline_id in GATE_PIPELINES
+            if any(
+                result.get("pipeline_id") == pipeline_id
+                and result.get("progress_speed_weight", 0.0) > 0.0
+                for result in results
+            )
+        ],
         "results": results,
     }
     (gate_root / "gate_summary.json").write_text(
@@ -336,6 +444,9 @@ def _write_summary(
         "max_visited",
         "latest_visited",
         "last_evaluated_episode",
+        "boundary_heading_projection",
+        "boundary_guard_margin_m",
+        "progress_speed_weight",
         "eval_best_episode",
         "eval_best_mission_complete",
         "eval_best_qos_feasible",
@@ -383,6 +494,27 @@ def main() -> None:
         type=Path,
         default=GATE_ROOT,
     )
+    parser.add_argument(
+        "--boundary-safe-pipeline",
+        action="append",
+        choices=BOUNDARY_SAFE_PIPELINES,
+        help="enable target-bearing boundary projection for a CA-TD3/TD3 pipeline",
+    )
+    parser.add_argument(
+        "--boundary-guard-margin-m",
+        type=float,
+        default=0.0,
+    )
+    parser.add_argument(
+        "--speed-aware-progress-pipeline",
+        action="append",
+        choices=SPEED_AWARE_PROGRESS_PIPELINES,
+    )
+    parser.add_argument(
+        "--progress-speed-weight",
+        type=float,
+        default=0.0,
+    )
     parser.add_argument("--parallel", type=int, default=4)
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--device", choices=("cpu", "cuda", "mps"), default="cpu")
@@ -400,6 +532,12 @@ def main() -> None:
         pipelines=selected,
         levels=selected_levels,
         gate_root=gate_root,
+        boundary_safe_pipelines=tuple(args.boundary_safe_pipeline or ()),
+        boundary_guard_margin_m=args.boundary_guard_margin_m,
+        speed_aware_progress_pipelines=tuple(
+            args.speed_aware_progress_pipeline or ()
+        ),
+        progress_speed_weight=args.progress_speed_weight,
     )
     manifest = {
         "schema": "e5-navigation-gate-manifest-v1",
@@ -411,6 +549,14 @@ def main() -> None:
         "device": args.device,
         "levels": list(selected_levels),
         "gate_root": str(gate_root),
+        "boundary_safe_pipelines": list(
+            args.boundary_safe_pipeline or ()
+        ),
+        "boundary_guard_margin_m": args.boundary_guard_margin_m,
+        "speed_aware_progress_pipelines": list(
+            args.speed_aware_progress_pipeline or ()
+        ),
+        "progress_speed_weight": args.progress_speed_weight,
         "jobs": [
             {
                 **asdict(job),

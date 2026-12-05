@@ -1,5 +1,5 @@
 {
-  "selection_method": "accepted 8-point layout; Medium uses an independent heterogeneous hotspot profile while preserving the frozen level totals",
+  "selection_method": "accepted 8-point layout; restored the previous smooth High profile and introduced an independent Medium profile concentrated on points 1, 2, and 6 while preserving frozen level totals",
   "inspection_points_m": {
     "1": [850.0, 435.0],
     "2": [555.0, 1145.0],
@@ -13,8 +13,8 @@
   "units": "MB",
   "vectors_mb": {
     "low": [60.0, 75.0, 45.0, 55.0, 60.0, 45.0, 55.0, 55.0],
-    "medium": [150.0, 180.0, 150.0, 90.0, 100.0, 80.0, 75.0, 75.0],
-    "high": [255.0, 77.0, 250.0, 73.0, 207.0, 48.0, 318.0, 272.0]
+    "medium": [200.0, 180.0, 60.0, 80.0, 90.0, 190.0, 50.0, 50.0],
+    "high": [165.0, 170.0, 210.0, 200.0, 195.0, 180.0, 190.0, 190.0]
   },
   "totals_mb": {
     "low": 450.0,

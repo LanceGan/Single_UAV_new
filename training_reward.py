@@ -10,6 +10,7 @@ from evaluation_protocol import data_rate_mb_s
 @dataclass(frozen=True)
 class TrainingRewardConfig:
     progress_weight: float = 4.0
+    progress_speed_weight: float = 0.0
     outage_risk_weight: float = 20.0
     contiguous_outage_weight: float = 0.0
     a2g_potential_weight: float = 0.0
@@ -21,6 +22,8 @@ class TrainingRewardConfig:
         values = tuple(self.__dict__.values())
         if any(float(value) < 0.0 for value in values):
             raise ValueError("training reward weights must be non-negative")
+        if not 0.0 <= self.progress_speed_weight <= 1.0:
+            raise ValueError("progress_speed_weight must be in [0, 1]")
         if self.upload_rate_reference_mb_s <= 0.0:
             raise ValueError("upload rate reference must be positive")
 
@@ -28,6 +31,9 @@ class TrainingRewardConfig:
 def reward_config_from_args(args) -> TrainingRewardConfig:
     config = TrainingRewardConfig(
         progress_weight=float(getattr(args, "progress_weight", 4.0)),
+        progress_speed_weight=float(
+            getattr(args, "progress_speed_weight", 0.0)
+        ),
         outage_risk_weight=float(
             getattr(args, "outage_risk_weight", 20.0)
         ),

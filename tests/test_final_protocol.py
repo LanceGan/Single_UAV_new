@@ -56,29 +56,55 @@ def test_frozen_protocol_values_and_payload_conservation():
         1500.0,
     ]
     assert PROTOCOL.payloads("medium").tolist() == [
-        150.0,
+        200.0,
         180.0,
-        150.0,
-        90.0,
-        100.0,
+        60.0,
         80.0,
-        75.0,
-        75.0,
+        90.0,
+        190.0,
+        50.0,
+        50.0,
     ]
     assert not np.allclose(
         PROTOCOL.payloads("medium"),
         2.0 * PROTOCOL.payloads("low"),
     )
     assert PROTOCOL.payloads("high").tolist() == [
-        255.0,
-        77.0,
-        250.0,
-        73.0,
-        207.0,
-        48.0,
-        318.0,
-        272.0,
+        165.0,
+        170.0,
+        210.0,
+        200.0,
+        195.0,
+        180.0,
+        190.0,
+        190.0,
     ]
+
+
+def test_speed_aware_progress_penalizes_floor_speed():
+    slow_world = _final_world()
+    slow_world.PROGRESS_WEIGHT = 4.0
+    slow_world.PROGRESS_SPEED_WEIGHT = 1.0
+    slow_world.get_reward(0.0, 1.0, False, speed_mps=10.0)
+
+    fast_world = _final_world()
+    fast_world.PROGRESS_WEIGHT = 4.0
+    fast_world.PROGRESS_SPEED_WEIGHT = 1.0
+    fast_world.get_reward(0.0, 1.0, False, speed_mps=20.0)
+
+    slow_progress = slow_world.reward_summary()["progress"]
+    fast_progress = fast_world.reward_summary()["progress"]
+    assert fast_progress == pytest.approx(2.0 * slow_progress)
+
+
+def test_medium_payloads_are_independent_of_low_and_high_profiles():
+    low = PROTOCOL.payloads("low")
+    medium = PROTOCOL.payloads("medium")
+    high = PROTOCOL.payloads("high")
+
+    assert not np.allclose(medium, 2.0 * low)
+    assert not np.array_equal(medium, high)
+    assert set(np.argsort(medium)[-3:]) != set(np.argsort(high)[-3:])
 
 
 def test_radio_map_config_cannot_drift_from_canonical_protocol():

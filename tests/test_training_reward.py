@@ -36,6 +36,7 @@ def test_reward_config_defaults_are_consistent_across_trainers():
     config = reward_config_from_args(SimpleNamespace())
     assert config == TrainingRewardConfig()
     assert config.progress_weight == 4.0
+    assert config.progress_speed_weight == 0.0
     assert config.outage_risk_weight == 20.0
     assert config.contiguous_outage_weight == 0.0
     assert config.a2g_potential_weight == 0.0

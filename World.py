@@ -25,6 +25,7 @@ class World(object):
     BOUNDARY_SOFT_MARGIN_M = 50.0
     BOUNDARY_SOFT_PENALTY_S = 2.0
     PROGRESS_WEIGHT = 2.0  # full-speed approach nets +dt per slot, hovering -dt
+    PROGRESS_SPEED_WEIGHT = 0.0
     # Ablation variants: baseline = absolute heading; A = heading relative to the
     # target bearing; AB = A plus dual-map samples on a target-frame ring.
     VARIANTS = ("baseline", "A", "AB")
@@ -51,6 +52,7 @@ class World(object):
                  allow_budget_override=False,
                  g2a_sector_override=None,
                  progress_weight=None,
+                 progress_speed_weight=None,
                  boundary_scale=None,
                  arrival_reward=None,
                  completion_reward=None,
@@ -107,6 +109,10 @@ class World(object):
         self.width = width
         if progress_weight is not None:
             self.PROGRESS_WEIGHT = float(progress_weight)
+        if progress_speed_weight is not None:
+            self.PROGRESS_SPEED_WEIGHT = float(progress_speed_weight)
+        if not 0.0 <= self.PROGRESS_SPEED_WEIGHT <= 1.0:
+            raise ValueError("progress_speed_weight must be in [0, 1]")
         if boundary_scale is not None:
             self.BOUNDARY_SCALE = float(boundary_scale)
         if arrival_reward is not None:
@@ -443,7 +449,7 @@ class World(object):
             heading -= self.target_bearing()
         return np.array([math.atan2(math.sin(heading), math.cos(heading)), distance])
 
-    def get_reward(self, fa, dis_forward, pending_upload):
+    def get_reward(self, fa, dis_forward, pending_upload, speed_mps=None):
         """Per-slot shaping in seconds: -T and -tau, plus progress and boundary terms.
 
         T_out is a hard constraint enforced by termination, not a per-slot cost.
@@ -462,6 +468,20 @@ class World(object):
                 self.BOUNDARY_EVENT_PENALTY_S,
                 self.boundary_event_penalty_s,
             )
+        progress = self.PROGRESS_WEIGHT * dis_forward / speed
+        if (
+            self.protocol_mode == "final"
+            and speed_mps is not None
+            and self.PROGRESS_SPEED_WEIGHT > 0.0
+            and dis_forward > 0.0
+        ):
+            speed_ratio = float(np.clip(speed_mps / speed, 0.0, 1.0))
+            speed_scale = (
+                1.0
+                - self.PROGRESS_SPEED_WEIGHT
+                + self.PROGRESS_SPEED_WEIGHT * speed_ratio
+            )
+            progress *= speed_scale
         terms = {
             "time": -self.delta_T * 2.0 * self.objective_w1,
             "delay": (
@@ -470,7 +490,7 @@ class World(object):
                 * self.objective_w2
                 * self.delay_reward_weight
             ) if pending_upload else 0.0,
-            "progress": self.PROGRESS_WEIGHT * dis_forward / speed,
+            "progress": progress,
             "boundary": boundary_penalty,
             "idle": (
                 -self.stall_penalty_s
@@ -941,7 +961,12 @@ class World(object):
                 self.transmit = True
                 self.trans_delay_end = self.t
 
-        reward = self.get_reward(fa, progress_m, pending_upload)
+        reward = self.get_reward(
+            fa,
+            progress_m,
+            pending_upload,
+            speed_mps=speed_mps,
+        )
         if (
             self.reward_a2g_aware
             and uploaded > 0.0

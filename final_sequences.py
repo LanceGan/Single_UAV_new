@@ -186,9 +186,8 @@ def _priga_objective(order, base_matrix, features) -> float:
     )
 
 
-@lru_cache(maxsize=3)
-def _weighted_matrices(level: str):
-    _, payloads = _payloads(level)
+def _weighted_matrices_from_payloads(payloads):
+    payloads = np.asarray(payloads, dtype=float)
     nodes_m = final_nodes_km() * 1000.0
     maps = FinalRadioMaps(PROTOCOL.map_directory)
     features = _sample_edge_features(maps, nodes_m)
@@ -204,6 +203,12 @@ def _weighted_matrices(level: str):
     np.fill_diagonal(communication, 0.0)
     np.fill_diagonal(weighted, 0.0)
     return payloads, features, priga, communication, weighted
+
+
+@lru_cache(maxsize=3)
+def _weighted_matrices(level: str):
+    _, payloads = _payloads(level)
+    return _weighted_matrices_from_payloads(payloads)
 
 
 def _roulette_select(ranked, costs, count, rng):
@@ -237,8 +242,13 @@ def solve_final_priga(
     generations=PROTOCOL.priga_generations,
 ):
     """Pure best-so-far PRIGA; no exact-enumeration fallback is ever used."""
-    level, _ = _payloads(level_or_payloads)
-    _, features, base_matrix, _, _ = _weighted_matrices(level)
+    level, payloads = _payloads(level_or_payloads)
+    if level == "custom":
+        _, features, base_matrix, _, _ = _weighted_matrices_from_payloads(
+            payloads
+        )
+    else:
+        _, features, base_matrix, _, _ = _weighted_matrices(level)
     rng = np.random.default_rng(int(seed))
     nodes = list(range(1, 9))
     population_list = [list(rng.permutation(nodes)) for _ in range(int(population))]

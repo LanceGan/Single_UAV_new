@@ -29,7 +29,7 @@ def test_gate_builds_five_low_load_100_episode_jobs():
             PROTOCOL.horizon_steps
         )
         assert "full-mission-gates-v1" in job.output.parts
-        assert "e5-official-v12-common-guidance" in job.output.parts
+        assert "e5-official-v5-independent-payloads-v3" in job.output.parts
 
 
 def test_gate_commands_preserve_blind_profiles():
@@ -41,6 +41,52 @@ def test_gate_commands_preserve_blind_profiles():
     assert "--a2g_blind" not in jobs["distance_tsp_ca_td3"].command
     assert "--a2g_blind" in jobs["eega_td3"].command
     assert "--a2g_blind" in jobs["sa_d3qn"].command
+
+
+def test_gate_can_enable_boundary_projection_per_pipeline():
+    jobs = gate.build_jobs(
+        python="python3",
+        orders=_orders(),
+        boundary_safe_pipelines=gate.BOUNDARY_SAFE_PIPELINES,
+        boundary_guard_margin_m=0.0,
+    )
+    by_pipeline = {job.pipeline_id: job for job in jobs}
+
+    for pipeline_id in gate.BOUNDARY_SAFE_PIPELINES:
+        command = list(by_pipeline[pipeline_id].command)
+        assert "--boundary_heading_projection" in command
+        assert (
+            float(command[command.index("--boundary_guard_margin_m") + 1])
+            == 0.0
+        )
+        assert by_pipeline[pipeline_id].boundary_heading_projection
+
+    for pipeline_id in ("capud_g2a_tsp_ppo", "sa_d3qn"):
+        command = list(by_pipeline[pipeline_id].command)
+        assert "--boundary_heading_projection" not in command
+        assert not by_pipeline[pipeline_id].boundary_heading_projection
+
+
+def test_gate_can_enable_speed_aware_progress_for_ca_td3_only():
+    jobs = gate.build_jobs(
+        python="python3",
+        orders=_orders(),
+        speed_aware_progress_pipelines=(
+            gate.SPEED_AWARE_PROGRESS_PIPELINES
+        ),
+        progress_speed_weight=1.0,
+    )
+    by_pipeline = {job.pipeline_id: job for job in jobs}
+
+    for pipeline_id in gate.SPEED_AWARE_PROGRESS_PIPELINES:
+        command = list(by_pipeline[pipeline_id].command)
+        assert float(command[command.index("--progress_speed_weight") + 1]) == 1.0
+        assert by_pipeline[pipeline_id].progress_speed_weight == 1.0
+
+    for pipeline_id in ("eega_td3", "capud_g2a_tsp_ppo", "sa_d3qn"):
+        command = list(by_pipeline[pipeline_id].command)
+        assert "--progress_speed_weight" not in command
+        assert by_pipeline[pipeline_id].progress_speed_weight == 0.0
 
 
 def test_gate_classification_ignores_pretraining_episode_zero():

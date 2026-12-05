@@ -139,3 +139,14 @@ def test_priga_cost_uses_continuous_peak_not_cumulative_exposure(monkeypatch):
     assert cost[1, 2] != pytest.approx(
         5.0 + 1.0 + features["outage_risk_s"][1, 2]
     )
+
+
+def test_priga_accepts_an_explicit_custom_payload_vector():
+    order, meta = seq.solve_final_priga(
+        (200.0, 180.0, 60.0, 80.0, 90.0, 190.0, 50.0, 50.0),
+        population=4,
+        generations=1,
+    )
+
+    assert sorted(order) == list(range(1, 9))
+    assert meta["method"] == "PRIGA (pure GA, best-so-far)"

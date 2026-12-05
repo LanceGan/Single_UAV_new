@@ -149,6 +149,8 @@ class RunContext:
     navigation_goal_radius_m: float = 10.0
     boundary_heading_projection: bool = False
     boundary_guard_margin_m: float = 0.0
+    progress_weight: float = 4.0
+    progress_speed_weight: float = 0.0
     protocol: object = PROTOCOL
 
     @property
@@ -337,6 +339,14 @@ def load_run_context(
         raise ValueError(
             "boundary_heading_projection requires the final protocol"
         )
+    progress_weight = float(config.get("progress_weight", 4.0))
+    progress_speed_weight = float(
+        config.get("progress_speed_weight", 0.0)
+    )
+    if not 0.0 <= progress_speed_weight <= 1.0:
+        raise ValueError(
+            "run_config.json progress_speed_weight must be in [0, 1]"
+        )
     if a2g_blind and config["variant"] == "AB":
         raise ValueError("a2g_blind runs cannot use the AB map-neighborhood variant")
     map_neighborhood_steps = int(
@@ -415,6 +425,8 @@ def load_run_context(
         navigation_goal_radius_m=navigation_goal_radius_m,
         boundary_heading_projection=boundary_heading_projection,
         boundary_guard_margin_m=boundary_guard_margin_m,
+        progress_weight=progress_weight,
+        progress_speed_weight=progress_speed_weight,
     )
 
 
@@ -594,6 +606,8 @@ def _build_world(context):
             protocol_mode="final",
             acceptance_radius_override_m=context.acceptance_radius_m,
             arrival_mode=context.arrival_mode,
+            progress_weight=context.progress_weight,
+            progress_speed_weight=context.progress_speed_weight,
             allow_budget_override=not math.isclose(
                 context.outage_max_s, PROTOCOL.outage_budget_s
             ),
@@ -624,6 +638,8 @@ def _build_world(context):
         qos_enforcement=context.qos_enforcement,
         bandwidth_mhz=context.bandwidth_mhz,
         data_rate_in_mb=context.data_rate_in_mb,
+        progress_weight=context.progress_weight,
+        progress_speed_weight=context.progress_speed_weight,
     )
 
 
