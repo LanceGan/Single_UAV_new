@@ -1,4 +1,8 @@
-# DRL training protocol v8 - absolute heading
+# DRL training protocol v8 - absolute heading (superseded)
+
+> Historical protocol. The active mixed-heading protocol is
+> `DRL_TRAINING_PROTOCOL_V10.md`, profile
+> `e5-official-v10-heading-cones`.
 
 - Profile version: `e5-official-v8-absolute-heading`
 - Simulation protocol: `paper-final-v4-final-six`

@@ -90,7 +90,7 @@ def _write_run(tmp_path, profile):
 
 
 def test_default_summary_root_is_official_e5_output():
-    assert summary.DEFAULT_OUTPUT_ROOT.name == "e5-official-v8-absolute-heading"
+    assert summary.DEFAULT_OUTPUT_ROOT.name == "e5-official-v10-heading-cones"
 
 
 def test_e5_summary_accepts_best_effort_eval_best(tmp_path):

@@ -1,9 +1,9 @@
 # Win2 正式 E5 启动与同步
 
 > **Historical launch instructions.** Use
-> `E5_FORMAL_TRAINING_PLAN_V8.md`,
+> `E5_FORMAL_TRAINING_PLAN_V10.md`,
 > `E5_FINAL_SIX_ASSIGNMENT.md`, and
-> `DRL_TRAINING_PROTOCOL_V8.md` for the active absolute-heading protocol.
+> `DRL_TRAINING_PROTOCOL_V10.md` for the active heading-cone protocol.
 
 分支：`feat/final-mac`
 

@@ -283,8 +283,8 @@ def test_ca_td3_matrix_command_records_frozen_parameters(tmp_path):
     assert "--guide_min_prob 0" in text
     assert "--bc_weight 0" in text
     assert "--order 1,2,3,4,5,6,7,8" in text
-    assert "--heading_representation absolute" in text
-    assert "--heading_residual_limit_deg" not in text
+    assert "--heading_representation target_bearing_residual" in text
+    assert "--heading_residual_limit_deg 30" in text
     assert "--target_bearing_pretrain_updates 0" in text
     assert "--target_bearing_pretrain_samples 0" in text
     assert "--target_bearing_anchor_weight 0" in text
@@ -336,8 +336,10 @@ def test_eega_td3_is_g2a_only_and_uses_no_teacher_pretraining(tmp_path):
     assert command[command.index("--guide_prob") + 1] == "0"
     assert command[command.index("--guide_min_prob") + 1] == "0"
     assert command[command.index("--bc_weight") + 1] == "0"
-    assert command[command.index("--heading_representation") + 1] == "absolute"
-    assert "--heading_residual_limit_deg" not in command
+    assert command[command.index("--heading_representation") + 1] == (
+        "target_bearing_residual"
+    )
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
@@ -348,8 +350,10 @@ def test_eega_td3_is_g2a_only_and_uses_no_teacher_pretraining(tmp_path):
 def test_capud_ppo_uses_seven_dimensional_navigation_pretraining(tmp_path):
     _, command = _learning_command("capud_g2a_tsp_ppo", tmp_path)
     assert command[1].endswith("Train_CAPUD.py")
-    assert command[command.index("--heading_representation") + 1] == "absolute"
-    assert "--heading_residual_limit_deg" not in command
+    assert command[command.index("--heading_representation") + 1] == (
+        "target_bearing_residual"
+    )
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
     assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
@@ -365,7 +369,7 @@ def test_sa_d3qn_uses_standard_epsilon_and_no_mapguide_pretraining(tmp_path):
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--learning_rate") + 1] == "0.0001"
-    assert command[command.index("--navigation_heading_limit_deg") + 1] == "180"
+    assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
     assert command[command.index("--mapguide_navigation_pretrain_trajectories") + 1] == "0"
     assert command[command.index("--mapguide_navigation_pretrain_updates") + 1] == "0"
     assert "--rollback_on_regression" not in command
@@ -535,7 +539,7 @@ def test_e5_completion_rejects_old_d3qn_mapguide_pretraining(tmp_path):
     assert not matrix._is_complete(run, pipeline, "low", order)
 
 
-def test_e5_completion_rejects_capud_with_restricted_heading(tmp_path):
+def test_e5_completion_accepts_capud_heading_cone(tmp_path):
     pipeline = next(
         item for item in matrix.PIPELINES if item.pipeline_id == "capud_g2a_tsp_ppo"
     )
@@ -543,6 +547,20 @@ def test_e5_completion_rejects_capud_with_restricted_heading(tmp_path):
     run = tmp_path / "old-capud"
     config = _write_learning_run(run, pipeline, order)
     config["heading_representation"] = "target_bearing_residual"
+    config["heading_residual_limit_deg"] = 20.0
+    (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
+    assert matrix._is_complete(run, pipeline, "low", order)
+
+
+def test_e5_completion_rejects_wrong_capud_heading_limit(tmp_path):
+    pipeline = next(
+        item for item in matrix.PIPELINES
+        if item.pipeline_id == "capud_g2a_tsp_ppo"
+    )
+    order = [1, 2, 3, 4, 5, 6, 7, 8]
+    run = tmp_path / "wrong-capud-limit"
+    config = _write_learning_run(run, pipeline, order)
+    config["heading_residual_limit_deg"] = 30.0
     (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
     assert not matrix._is_complete(run, pipeline, "low", order)
 

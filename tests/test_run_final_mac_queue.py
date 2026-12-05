@@ -62,10 +62,10 @@ def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
 def test_mac_queue_uses_the_official_e5_output_and_order_root():
     assert queue.OUTPUT_ROOT.parts[-3:] == (
         "journal_results",
-        "e5-official-v8-absolute-heading",
+        "e5-official-v10-heading-cones",
         "mac",
     )
-    assert queue.ORDERS_PATH.parent.name == "e5-official-v8-absolute-heading"
+    assert queue.ORDERS_PATH.parent.name == "e5-official-v10-heading-cones"
 
 
 def test_mco_jobs_use_frozen_orders_and_deterministic_runner(monkeypatch):
@@ -92,8 +92,10 @@ def test_learning_jobs_use_the_frozen_profile(monkeypatch):
     eega_args = list(eega.command)
     assert eega.launch_profile == "eega_td3_repair"
     assert eega_args[eega_args.index("--algorithm") + 1] == "td3"
-    assert eega_args[eega_args.index("--heading_representation") + 1] == "absolute"
-    assert "--heading_residual_limit_deg" not in eega_args
+    assert eega_args[eega_args.index("--heading_representation") + 1] == (
+        "target_bearing_residual"
+    )
+    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "30"
     assert eega_args[eega_args.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert eega_args[eega_args.index("--target_bearing_anchor_weight") + 1] == "0"
     assert "--safe_navigation_pretraining" not in eega_args

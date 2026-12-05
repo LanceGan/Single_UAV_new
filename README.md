@@ -153,13 +153,13 @@ The proposed DRL-IGA demonstrates significant improvements:
 The current refined protocol uses `delta_t = 0.1 s` for both integration and
 actor decisions, the same physical mission horizon, and 10 MHz bandwidth.
 Upload rates are converted to MB/s using `B*log2(1+SINR)/8`. Summary files are
-under `journal_results/e5-official-v8-absolute-heading/`. The paths containing `b20` are
+under `journal_results/e5-official-v10-heading-cones/`. The paths containing `b20` are
 retained as historical 20 MHz provenance only.
 
 The active five-learning pipeline training and reward contract is documented in
-`DRL_TRAINING_PROTOCOL_V8.md`. The final-six execution assignment is in
+`DRL_TRAINING_PROTOCOL_V10.md`. The final-six execution assignment is in
 `E5_FINAL_SIX_ASSIGNMENT.md`, and the executable three-machine launch plan is
-in `E5_FORMAL_TRAINING_PLAN_V8.md`. MCO-A* + EEAP-PSO is the sixth,
+in `E5_FORMAL_TRAINING_PLAN_V10.md`. MCO-A* + EEAP-PSO is the sixth,
 deterministic pipeline.
 
 ## 🚀 Getting Started

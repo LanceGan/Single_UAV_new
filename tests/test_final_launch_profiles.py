@@ -159,22 +159,30 @@ def test_all_profiles_freeze_common_reward_and_disable_rollback():
 
 def test_capud_profile_uses_common_navigation_interface():
     profile = profiles.CAPUD_PPO_PROFILE
-    assert profile.heading_representation == "absolute"
-    assert profile.heading_residual_limit_deg is None
+    assert profile.heading_representation == "target_bearing_residual"
+    assert profile.heading_residual_limit_deg == 20.0
     assert profile.navigation_speed_floor_mps == 5.0
     assert profile.navigation_goal_radius_m == 10.0
 
 
-def test_final_learning_profiles_use_unrestricted_absolute_headings():
-    for profile in (
-        profiles.CA_TD3_PROFILE,
-        profiles.CA_TD3_REPAIR_PROFILE,
-        profiles.EEGA_TD3_REPAIR_PROFILE,
-        profiles.CAPUD_PPO_PROFILE,
-    ):
-        assert profile.heading_representation == "absolute"
-        assert profile.heading_residual_limit_deg is None
-    assert profiles.SA_D3QN_REPAIR_PROFILE.navigation_heading_limit_deg == 180.0
+def test_final_learning_profiles_use_mixed_heading_parameterization():
+    assert profiles.CA_TD3_PROFILE.heading_representation == (
+        "target_bearing_residual"
+    )
+    assert profiles.CA_TD3_PROFILE.heading_residual_limit_deg == 30.0
+    assert profiles.CA_TD3_REPAIR_PROFILE.heading_representation == (
+        "target_bearing_residual"
+    )
+    assert profiles.CA_TD3_REPAIR_PROFILE.heading_residual_limit_deg == 30.0
+    assert profiles.EEGA_TD3_REPAIR_PROFILE.heading_representation == (
+        "target_bearing_residual"
+    )
+    assert profiles.EEGA_TD3_REPAIR_PROFILE.heading_residual_limit_deg == 30.0
+    assert profiles.CAPUD_PPO_PROFILE.heading_representation == (
+        "target_bearing_residual"
+    )
+    assert profiles.CAPUD_PPO_PROFILE.heading_residual_limit_deg == 20.0
+    assert profiles.SA_D3QN_REPAIR_PROFILE.navigation_heading_limit_deg == 30.0
 
 
 def test_d3qn_profile_uses_standard_epsilon_decay_and_no_demo_teacher():

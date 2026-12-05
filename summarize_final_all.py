@@ -18,7 +18,7 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_ROOTS = (
-    ROOT / "journal_results" / "e5-official-v8-absolute-heading",
+    ROOT / "journal_results" / "e5-official-v10-heading-cones",
 )
 LEVELS = {"low", "medium", "high"}
 GROUPS = {"E1", "E2", "E3", "E4A", "E4B", "E5"}
@@ -188,9 +188,9 @@ def _infer_group_and_method(run_dir: Path, config: dict) -> tuple[str, str]:
     group = config.get("group")
     group_index = None
     lower_parts = [part.lower() for part in parts]
-    if "e5-official-v8-absolute-heading" in lower_parts:
+    if "e5-official-v10-heading-cones" in lower_parts:
         group = "E5"
-        group_index = lower_parts.index("e5-official-v8-absolute-heading")
+        group_index = lower_parts.index("e5-official-v10-heading-cones")
     elif "e5-official-v2" in lower_parts:
         group = "E5"
         group_index = lower_parts.index("e5-official-v2")
@@ -515,7 +515,7 @@ def main() -> None:
         default=(
             ROOT
             / "journal_results"
-            / "e5-official-v8-absolute-heading"
+            / "e5-official-v10-heading-cones"
             / "summary"
         ),
     )

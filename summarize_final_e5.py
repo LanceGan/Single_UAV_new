@@ -20,7 +20,7 @@ from simulation_protocol import PROTOCOL
 
 
 DEFAULT_OUTPUT_ROOT = (
-    ROOT / "journal_results" / "e5-official-v8-absolute-heading"
+    ROOT / "journal_results" / "e5-official-v10-heading-cones"
 )
 
 

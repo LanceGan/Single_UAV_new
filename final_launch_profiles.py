@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v8-absolute-heading"
+PROFILE_VERSION = "e5-official-v10-heading-cones"
 
 
 @dataclass(frozen=True)
@@ -66,8 +66,8 @@ CA_TD3_PROFILE = LaunchProfile(
     algorithm="td3_bc",
     a2g_blind=False,
     state_dim=14,
-    heading_representation="absolute",
-    heading_residual_limit_deg=None,
+    heading_representation="target_bearing_residual",
+    heading_residual_limit_deg=30.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
@@ -84,8 +84,8 @@ EEGA_TD3_PROFILE = LaunchProfile(
     algorithm="td3",
     a2g_blind=True,
     state_dim=7,
-    heading_representation="absolute",
-    heading_residual_limit_deg=None,
+    heading_representation="target_bearing_residual",
+    heading_residual_limit_deg=30.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
@@ -99,8 +99,8 @@ CAPUD_PPO_PROFILE = LaunchProfile(
     algorithm="ppo",
     a2g_blind=True,
     state_dim=7,
-    heading_representation="absolute",
-    heading_residual_limit_deg=None,
+    heading_representation="target_bearing_residual",
+    heading_residual_limit_deg=20.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
@@ -131,7 +131,7 @@ SA_D3QN_PROFILE = LaunchProfile(
     mapguide_navigation_pretrain_trajectories=0,
     mapguide_navigation_pretrain_updates=0,
     learning_rate=1e-4,
-    navigation_heading_limit_deg=180.0,
+    navigation_heading_limit_deg=30.0,
     contiguous_outage_weight=100.0,
     upload_rate_weight=0.0,
 )
@@ -142,7 +142,7 @@ CA_TD3_REPAIR_PROFILE = replace(
     state_dim=8,
     variant="baseline",
     map_neighborhood_steps=1,
-    heading_residual_limit_deg=None,
+    heading_residual_limit_deg=30.0,
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
@@ -160,7 +160,7 @@ CA_TD3_REPAIR_PROFILE = replace(
 EEGA_TD3_REPAIR_PROFILE = replace(
     EEGA_TD3_PROFILE,
     name="eega_td3_repair",
-    heading_residual_limit_deg=None,
+    heading_residual_limit_deg=30.0,
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
@@ -179,7 +179,7 @@ SA_D3QN_REPAIR_PROFILE = replace(
     SA_D3QN_PROFILE,
     name="sa_d3qn_repair",
     target_bearing_anchor_weight=0.0,
-    navigation_heading_limit_deg=180.0,
+    navigation_heading_limit_deg=30.0,
     rollback_on_regression=False,
     learning_rate=1e-4,
     contiguous_outage_weight=100.0,

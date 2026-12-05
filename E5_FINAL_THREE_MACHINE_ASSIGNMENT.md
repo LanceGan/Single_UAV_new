@@ -1,8 +1,8 @@
 # E5 最终三机实验分配
 
 > **已被 `E5_FINAL_SIX_ASSIGNMENT.md` 取代。** 本文件保留为八方法历史
-> 方案；正式主表已经冻结为六个方法，Profile 为
-> `e5-official-v8-absolute-heading`。
+> 方案；正式主表已经冻结为六个方法，当前 Profile 为
+> `e5-official-v10-heading-cones`。
 
 本文件冻结 `e5-official-v6-map-aware` 的正式 E5 执行协议。正式 E5 是八条
 **自包含 pipeline**，不再从旧 E1/E3 目录借用 actor。所有学习任务必须

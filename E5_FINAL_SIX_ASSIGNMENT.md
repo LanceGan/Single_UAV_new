@@ -1,9 +1,9 @@
 # E5 final-six three-machine assignment
 
-The executable formal command sheet is `E5_FORMAL_TRAINING_PLAN_V8.md`.
+The executable formal command sheet is `E5_FORMAL_TRAINING_PLAN_V10.md`.
 
-- Profile: `e5-official-v8-absolute-heading`
-- Output root: `journal_results/e5-official-v8-absolute-heading`
+- Profile: `e5-official-v10-heading-cones`
+- Output root: `journal_results/e5-official-v10-heading-cones`
 - Protocol: `paper-final-v4-final-six`
 - Learning episodes: `3000`
 - Evaluation interval: `25`
@@ -37,8 +37,10 @@ formal main table.
 - All learners start from random initialization.
 - No teacher, MapGuide, BC, target-bearing pretraining, or anchor.
 - Best-state rollback is disabled.
-- Continuous learners output unrestricted absolute headings.
-- SA-D3QN keeps all 16 absolute headings and masks only hover outside the goal.
+- Continuous learners use zero-initialized target-bearing residual headings.
+- DRM-HO, Distance, and EEGA use `±30°`; CAPUD uses `±20°`.
+- SA-D3QN uses a `±30°` target-bearing action mask and keeps hover available
+  only near the goal.
 
 Shared reward:
 
@@ -81,7 +83,7 @@ launching its workers:
 
 ```bash
 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v8-absolute-heading \
+  --output_root journal_results/e5-official-v10-heading-cones \
   --levels low medium high \
   --plan_only
 ```
@@ -97,7 +99,7 @@ Win1:
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v8-absolute-heading/win1 \
+  --output_root journal_results/e5-official-v10-heading-cones/win1 \
   --pipeline drm_ho \
   --pipeline capud_g2a_tsp_ppo \
   --levels low medium high \
@@ -109,7 +111,7 @@ Win2:
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v8-absolute-heading/win2 \
+  --output_root journal_results/e5-official-v10-heading-cones/win2 \
   --pipeline distance_tsp_ca_td3 \
   --pipeline sa_d3qn \
   --levels low medium high \
@@ -145,7 +147,7 @@ Launch the 15 learning gates with:
 
 ```bash
 python3 run_e5_navigation_gate.py \
-  --gate-root journal_results/e5-final-six-gates-v4-absolute-heading/learning \
+  --gate-root journal_results/e5-final-six-gates-v6-heading-cones/learning \
   --level low --level medium --level high \
   --parallel 6
 ```
@@ -154,7 +156,7 @@ Launch the three deterministic MCO validations with:
 
 ```bash
 python3 run_final_e5.py \
-  --output_root journal_results/e5-final-six-gates-v4-absolute-heading/mco \
+  --output_root journal_results/e5-final-six-gates-v6-heading-cones/mco \
   --pipeline mco_astar_eeap_pso \
   --levels low medium high \
   --parallel 3

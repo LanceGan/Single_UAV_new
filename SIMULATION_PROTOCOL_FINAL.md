@@ -437,7 +437,9 @@ CA-TD3 沿用历史代码中的 TD3 训练入口名 `td3_bc`，但
 `paper-final-v4-final-six` 正式协议不启用任何示范或预训练：
 
 - base agent：TD3；
-- 动作：`[速度, 绝对航向]`，不限制目标方位锥；
+- 执行动作：`[速度, 绝对航向]`；
+- DRM-HO、Distance 与 EEGA 使用 `±30°` target-bearing residual，CAPUD 使用 `±20°` residual；
+- SA-D3QN 使用 `±30°` 目标方向离散动作掩码；
 - teacher：`none`；
 - MapGuide、BC、target-bearing pretraining、anchor：全部关闭；
 - 目标距离大于 10 m 时，连续执行器速度下限为 5 m/s；
