@@ -79,6 +79,69 @@ def test_navigation_speed_floor_applies_only_outside_goal_radius():
     assert actor(near)[0, 0] < 5.0
 
 
+def test_boundary_heading_projection_uses_safe_target_bearing():
+    actor = TargetBearingResidualActor(
+        8,
+        32,
+        torch.tensor([20.0, math.pi]),
+        heading_residual_limit_rad=math.radians(30.0),
+        boundary_heading_projection=True,
+        boundary_guard_margin_m=0.0,
+    )
+    with torch.no_grad():
+        actor.speed_head.bias.fill_(20.0)
+        actor.heading_residual_head.bias.fill_(-20.0)
+    states = torch.zeros((1, 8), dtype=torch.float32)
+    states[0, 0] = 0.9999
+    states[0, 1] = 0.3
+    states[0, 2] = math.cos(math.radians(100.0))
+    states[0, 3] = math.sin(math.radians(100.0))
+
+    action = actor(states)[0]
+    target_heading = torch.atan2(states[0, 3], states[0, 2])
+    step_norm = action[0] * PROTOCOL.delta_t_s / PROTOCOL.area_m
+    next_x = states[0, 0] + step_norm * torch.cos(action[1])
+
+    assert torch.isclose(action[1], target_heading)
+    assert next_x <= 1.0 - 1e-5 + 1e-6
+
+
+def test_td3_projects_noisy_actions_before_replay(tmp_path):
+    agent = TD3(
+        env_with_Dead=True,
+        state_dim=8,
+        action_dim=2,
+        max_action=np.array([20.0, math.pi]),
+        train_path=str(tmp_path),
+        net_width=32,
+        action_order="final",
+        heading_representation="target_bearing_residual",
+        boundary_heading_projection=True,
+        boundary_guard_margin_m=0.0,
+    )
+    try:
+        state = np.zeros(8, dtype=np.float32)
+        state[0] = 0.9999
+        state[1] = 0.3
+        state[2] = math.cos(math.radians(100.0))
+        state[3] = math.sin(math.radians(100.0))
+        noisy = np.array([20.0, math.radians(70.0)], dtype=np.float32)
+        projected = agent.project_action_feasibility(state, noisy)
+        assert math.isclose(
+            float(projected[1]),
+            math.radians(100.0),
+            abs_tol=1e-5,
+        )
+        next_x = (
+            state[0]
+            + projected[0] * PROTOCOL.delta_t_s / PROTOCOL.area_m
+            * math.cos(float(projected[1]))
+        )
+        assert next_x <= 1.0 - 1e-5 + 1e-6
+    finally:
+        agent.writer.close()
+
+
 def test_absolute_final_actor_has_no_heading_cone_and_keeps_speed_floor():
     actor = FinalActor(
         8,

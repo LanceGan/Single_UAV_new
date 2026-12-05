@@ -6,7 +6,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.tensorboard import SummaryWriter
 from demonstration import behavior_cloning_loss
-from td3_actor import Actor, FinalActor, TargetBearingResidualActor
+from td3_actor import (
+	Actor,
+	FinalActor,
+	TargetBearingResidualActor,
+	project_boundary_safe_action,
+)
 
 def _default_device():
     if torch.cuda.is_available():
@@ -89,6 +94,8 @@ class TD3(object):
 			navigation_speed_floor_mps=0.0,
 			navigation_goal_radius_m=10.0,
 			actor_update_frequency=1,
+			boundary_heading_projection=False,
+			boundary_guard_margin_m=0.0,
 	):
 		if action_order not in ("legacy", "final"):
 			raise ValueError("action_order must be 'legacy' or 'final'")
@@ -106,6 +113,10 @@ class TD3(object):
 		self.action_order = action_order
 		self.heading_representation = heading_representation
 		self.heading_residual_limit_rad = heading_residual_limit_rad
+		self.boundary_heading_projection = bool(
+			boundary_heading_projection
+		)
+		self.boundary_guard_margin_m = float(boundary_guard_margin_m)
 		self.device = torch.device(device) if device is not None else _default_device()
 		self.writer = SummaryWriter(train_path)
 		max_action = torch.tensor(max_action, dtype=torch.float32).to(self.device)
@@ -117,6 +128,8 @@ class TD3(object):
 				heading_residual_limit_rad=heading_residual_limit_rad,
 					navigation_speed_floor_mps=navigation_speed_floor_mps,
 					navigation_goal_radius_m=navigation_goal_radius_m,
+					boundary_heading_projection=self.boundary_heading_projection,
+					boundary_guard_margin_m=self.boundary_guard_margin_m,
 			).to(self.device)
 		else:
 			actor_class = FinalActor if action_order == "final" else Actor
@@ -168,6 +181,25 @@ class TD3(object):
 		self.navigation_anchor_actions = None
 		self.navigation_anchor_loss = 0.0
 		#torch.nn.init.kaiming_normal_(tensor, a=0, mode=‘fan_in’, nonlinearity =‘leaky_relu’)
+
+	def project_action_feasibility(self, state, action):
+		"""Project noisy training actions away from the map boundary."""
+		if not self.boundary_heading_projection:
+			return action
+		state_tensor = torch.as_tensor(
+			state, dtype=torch.float32, device=self.device
+		).reshape(1, -1)
+		action_tensor = torch.as_tensor(
+			action, dtype=torch.float32, device=self.device
+		).reshape(1, 2)
+		with torch.no_grad():
+			projected = project_boundary_safe_action(
+				state_tensor,
+				action_tensor,
+				enabled=True,
+				margin_m=self.boundary_guard_margin_m,
+			)
+		return projected[0].cpu().numpy()
 
 	def set_navigation_anchor(self, states, actions, weight):
 		self.navigation_anchor_weight = float(weight)

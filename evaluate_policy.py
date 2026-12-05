@@ -147,6 +147,8 @@ class RunContext:
     heading_residual_limit_rad: float = math.pi
     navigation_speed_floor_mps: float = 0.0
     navigation_goal_radius_m: float = 10.0
+    boundary_heading_projection: bool = False
+    boundary_guard_margin_m: float = 0.0
     protocol: object = PROTOCOL
 
     @property
@@ -321,6 +323,20 @@ def load_run_context(
         raise ValueError(
             "run_config.json navigation_goal_radius_m must be positive"
         )
+    boundary_heading_projection = bool(
+        config.get("boundary_heading_projection", False)
+    )
+    boundary_guard_margin_m = float(
+        config.get("boundary_guard_margin_m", 0.0)
+    )
+    if boundary_guard_margin_m < 0.0:
+        raise ValueError(
+            "run_config.json boundary_guard_margin_m must be non-negative"
+        )
+    if boundary_heading_projection and not final:
+        raise ValueError(
+            "boundary_heading_projection requires the final protocol"
+        )
     if a2g_blind and config["variant"] == "AB":
         raise ValueError("a2g_blind runs cannot use the AB map-neighborhood variant")
     map_neighborhood_steps = int(
@@ -397,6 +413,8 @@ def load_run_context(
         heading_residual_limit_rad=heading_residual_limit_rad,
         navigation_speed_floor_mps=navigation_speed_floor_mps,
         navigation_goal_radius_m=navigation_goal_radius_m,
+        boundary_heading_projection=boundary_heading_projection,
+        boundary_guard_margin_m=boundary_guard_margin_m,
     )
 
 
@@ -458,6 +476,8 @@ def load_actor(
     heading_residual_limit_rad=math.pi,
     navigation_speed_floor_mps=0.0,
     navigation_goal_radius_m=10.0,
+    boundary_heading_projection=False,
+    boundary_guard_margin_m=0.0,
 ):
     checkpoint = Path(checkpoint)
     if not checkpoint.is_file():
@@ -490,6 +510,8 @@ def load_actor(
                 heading_residual_limit_rad=heading_residual_limit_rad,
                 navigation_speed_floor_mps=navigation_speed_floor_mps,
                 navigation_goal_radius_m=navigation_goal_radius_m,
+                boundary_heading_projection=boundary_heading_projection,
+                boundary_guard_margin_m=boundary_guard_margin_m,
             ).cpu()
         else:
             actor_class = FinalActor if final_action_order else Actor
@@ -622,6 +644,8 @@ def evaluate_checkpoint(context, checkpoint):
         heading_residual_limit_rad=context.heading_residual_limit_rad,
         navigation_speed_floor_mps=context.navigation_speed_floor_mps,
         navigation_goal_radius_m=context.navigation_goal_radius_m,
+        boundary_heading_projection=context.boundary_heading_projection,
+        boundary_guard_margin_m=context.boundary_guard_margin_m,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)

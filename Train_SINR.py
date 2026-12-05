@@ -182,6 +182,18 @@ def create_parser():
         default=10.0,
         help="distance below which the navigation speed floor is disabled",
     )
+    parser.add_argument(
+        "--boundary_heading_projection",
+        action="store_true",
+        help="project a commanded heading toward the current target when the next "
+             "step would enter the map boundary safety margin",
+    )
+    parser.add_argument(
+        "--boundary_guard_margin_m",
+        type=float,
+        default=0.0,
+        help="inward boundary margin used by the heading projection",
+    )
     parser.add_argument("--actor_learning_rate", type=float, default=1e-4)
     parser.add_argument("--critic_learning_rate", type=float, default=1e-3)
     parser.add_argument("--actor_update_frequency", type=int, default=1)
@@ -442,6 +454,18 @@ if not 0.0 <= args.navigation_speed_floor_mps <= PROTOCOL.speed_max_mps:
     parser.error("--navigation_speed_floor_mps is outside the legal speed range")
 if args.navigation_goal_radius_m <= 0.0:
     parser.error("--navigation_goal_radius_m must be positive")
+if args.boundary_guard_margin_m < 0.0:
+    parser.error("--boundary_guard_margin_m must be non-negative")
+if args.boundary_heading_projection and not FINAL_PROTOCOL:
+    parser.error("--boundary_heading_projection requires final protocol")
+if (
+    args.boundary_heading_projection
+    and args.heading_representation != "target_bearing_residual"
+):
+    parser.error(
+        "--boundary_heading_projection requires "
+        "--heading_representation target_bearing_residual"
+    )
 if args.actor_learning_rate <= 0.0 or args.critic_learning_rate <= 0.0:
     parser.error("actor and critic learning rates must be positive")
 if args.actor_update_frequency <= 0:
@@ -696,7 +720,14 @@ if args.preflight_only:
     "guide_schedule": f"{profile['guide_prob']} -> {profile['guide_min_prob']} over {guided_warmup_episodes} episodes, then constant",
     "demo_buffer_capacity": int(buffer),
     "demo_sampling_fraction": profile["demo_fraction"],
-    "boundary_handling": "50 m soft margin, strong out-of-bounds penalty, per-coordinate clip fallback",
+    "boundary_handling": (
+        "target-bearing heading projection inside the configured boundary "
+        "margin, 50 m soft margin, out-of-bounds penalty, "
+        "per-coordinate clip fallback"
+        if args.boundary_heading_projection
+        else "50 m soft margin, strong out-of-bounds penalty, "
+        "per-coordinate clip fallback"
+    ),
     "protocol_mode": args.protocol_mode,
     "protocol_version": PROTOCOL.version if FINAL_PROTOCOL else None,
     "protocol": PROTOCOL.as_dict() if FINAL_PROTOCOL else None,
@@ -747,6 +778,8 @@ kwargs = {
         "navigation_speed_floor_mps": args.navigation_speed_floor_mps,
         "navigation_goal_radius_m": args.navigation_goal_radius_m,
         "actor_update_frequency": args.actor_update_frequency,
+        "boundary_heading_projection": args.boundary_heading_projection,
+        "boundary_guard_margin_m": args.boundary_guard_margin_m,
 }
 model = TD3(**kwargs)
 model_path = str(output_paths["model_prefix"])
@@ -1002,6 +1035,7 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         
         # 动作裁剪
         a = np.clip(a, min_action, max_action)
+        a = model.project_action_feasibility(s, a)
         angle_noise_sum += angle_noise
         distance_noise_sum += distance_noise
         
