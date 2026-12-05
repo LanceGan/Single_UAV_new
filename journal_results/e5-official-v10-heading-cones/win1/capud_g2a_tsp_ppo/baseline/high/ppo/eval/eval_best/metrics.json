@@ -1,0 +1,161 @@
+{
+  "checkpoint": null,
+  "algorithm": "ppo",
+  "policy_mode": "deterministic actor only (no MapGuide, no exploration noise)",
+  "qos_constraint": "max_contiguous_outage",
+  "outage_probability_threshold": 0.5,
+  "qos_enforcement": "continue",
+  "success": false,
+  "mission_complete": true,
+  "qos_feasible": false,
+  "constraint_satisfied": false,
+  "outage_budget_exceeded": true,
+  "termination_reason": "qos_violation",
+  "visited_inspection_points": 8,
+  "expected_inspection_points": 8,
+  "uploaded_mb": 1500.0,
+  "expected_upload_mb": 1500.0,
+  "task_time_s": 505.40000000000003,
+  "trajectory_steps": 5054,
+  "mission_horizon_s": 1000.0,
+  "evaluation_delta_t_s": 0.1,
+  "acceptance_radius_m": 10.0,
+  "arrival_mode": "endpoint",
+  "heading_representation": "target_bearing_residual",
+  "heading_residual_limit_deg": 20.0,
+  "policy_interval_s": 0.1,
+  "action_repeat_slots": 1,
+  "bandwidth_mhz": 10.0,
+  "data_rate_unit": "MB/s",
+  "flight_distance_m": 7292.292024517066,
+  "average_speed_mps": 14.428753511114099,
+  "outage_time_s": 6.199999999999994,
+  "total_outage_time_s": 97.03564370041084,
+  "current_contiguous_outage_s": 0.0,
+  "outage_limit_s": 5.0,
+  "outage_fraction": 0.012267510882469319,
+  "total_outage_fraction": 0.1919977121100333,
+  "transmission_delay_s": 146.4,
+  "boundary_violations": 0,
+  "stall_steps": 0,
+  "max_stall_run": 0,
+  "mean_a2g_snr_db": 25.844351117910612,
+  "min_a2g_snr_db": 11.436158821099,
+  "mean_g2a_outage_probability": 0.19197372047559047,
+  "high_outage_time_fraction": 0.08982983775227543,
+  "outage_region_distance_m": 806.1945663452159,
+  "upload_active_time_s": 146.4,
+  "mean_upload_rate_mb_s": 10.267288891687723,
+  "median_upload_rate_mb_s": 10.56286894270199,
+  "p10_upload_rate_mb_s": 7.328862258645842,
+  "p90_upload_rate_mb_s": 12.940530130304074,
+  "high_rate_upload_time_fraction": 0.8394808743169399,
+  "high_upload_rate_threshold_mb_s": 8.0,
+  "mean_upload_a2g_snr_db": 26.04850905287937,
+  "mean_upload_g2a_outage_probability": 0.18701803691741384,
+  "total_return": -3.236391727366177,
+  "reward_terms": {
+    "time": -5.0540000000000225,
+    "delay": -1.4639999999999496,
+    "progress": 7.281608272633777,
+    "boundary": 0.0,
+    "idle": 0.0,
+    "upload": 0.0,
+    "arrival": 4.0,
+    "completion": 2.0,
+    "incomplete_upload": 0.0,
+    "timeout": 0.0,
+    "qos": -10.0
+  },
+  "reward_accounting_error": 1.8207657603852567e-14,
+  "progress_schema": "signed_endpoint_distance_v1",
+  "inspection_order": [
+    1,
+    8,
+    6,
+    5,
+    7,
+    2,
+    3,
+    4
+  ],
+  "payloads_mb": [
+    255.0,
+    77.0,
+    250.0,
+    73.0,
+    207.0,
+    48.0,
+    318.0,
+    272.0
+  ],
+  "visits": [
+    {
+      "node": 1,
+      "time_s": 49.1,
+      "outage_s": 5.92657733245,
+      "max_contiguous_outage_s": 1.9000000000000006,
+      "uploaded_total_mb": 0.0
+    },
+    {
+      "node": 8,
+      "time_s": 121.80000000000001,
+      "outage_s": 23.22205159659205,
+      "max_contiguous_outage_s": 2.0000000000000004,
+      "uploaded_total_mb": 254.99999999999986
+    },
+    {
+      "node": 6,
+      "time_s": 170.20000000000002,
+      "outage_s": 28.946440439148425,
+      "max_contiguous_outage_s": 2.0000000000000004,
+      "uploaded_total_mb": 526.9999999999997
+    },
+    {
+      "node": 5,
+      "time_s": 212.0,
+      "outage_s": 44.43139281696548,
+      "max_contiguous_outage_s": 6.199999999999994,
+      "uploaded_total_mb": 574.9999999999997
+    },
+    {
+      "node": 7,
+      "time_s": 292.7,
+      "outage_s": 60.03201070798668,
+      "max_contiguous_outage_s": 6.199999999999994,
+      "uploaded_total_mb": 781.9999999999995
+    },
+    {
+      "node": 2,
+      "time_s": 356.0,
+      "outage_s": 68.9433005706869,
+      "max_contiguous_outage_s": 6.199999999999994,
+      "uploaded_total_mb": 1100.0000000000002
+    },
+    {
+      "node": 3,
+      "time_s": 408.70000000000005,
+      "outage_s": 86.61673784346821,
+      "max_contiguous_outage_s": 6.199999999999994,
+      "uploaded_total_mb": 1177.000000000001
+    },
+    {
+      "node": 4,
+      "time_s": 447.20000000000005,
+      "outage_s": 95.18999111562519,
+      "max_contiguous_outage_s": 6.199999999999994,
+      "uploaded_total_mb": 1427.0000000000011
+    },
+    {
+      "node": "end",
+      "time_s": 505.40000000000003,
+      "outage_s": 97.03564370041084,
+      "max_contiguous_outage_s": 6.199999999999994,
+      "uploaded_total_mb": 1500.0000000000005
+    }
+  ],
+  "map_hashes": {
+    "RadioMap_G2A.npz": "c5d2e97b6f34e6e286908a009cd23f46e0260a4d80f2d6ce10837f94ae9facdb",
+    "RadioMap_A2G.npz": "869f8ac4a0cbe5df5914cf81cf708b8dbdecf9f1502889e6a304101c4b5bbe4c"
+  }
+}
