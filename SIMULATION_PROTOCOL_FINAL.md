@@ -450,7 +450,8 @@ CA-TD3 沿用历史代码中的 TD3 训练入口名 `td3_bc`，但
 - DRM-HO 使用 `variant=baseline`、8D 当前状态，不使用局部电磁地图前瞻；
 - DRM-HO、Distance、EEGA 与 CAPUD 统一使用 `±30°` target-bearing residual；
 - SA-D3QN 使用 `±30°` 目标方向离散动作掩码；
-- 所有学习器统一使用 G2A outage risk `40` 与 contiguous outage `200`；
+- 五种基线学习器使用 G2A outage risk `40` 与 contiguous outage `200`；
+- DRM-HO 的 G2A 引导采用 `outage risk 80` 与 `contiguous outage 400`；
 - 连续动作学习器在距巡检点大于 10 m 时最低巡航速度为 `10 m/s`；
 - DRM-HO 额外使用 A2G potential `20` 与 upload rate `10`；
 - 地图边界 50 m 内使用软惩罚，越界使用更强二次惩罚和固定事件惩罚。

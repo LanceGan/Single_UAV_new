@@ -28,10 +28,10 @@ def test_progress_gate_changes_only_progress_weight():
         assert command[command.index("--episodes") + 1] == "100"
         assert command[command.index("--eval_interval") + 1] == "5"
         assert float(command[command.index("--progress_weight") + 1]) == 8.0
-        assert float(command[command.index("--outage_risk_weight") + 1]) == 40.0
+        assert float(command[command.index("--outage_risk_weight") + 1]) == 80.0
         assert (
             float(command[command.index("--contiguous_outage_weight") + 1])
-            == 200.0
+            == 400.0
         )
         assert (
             float(command[command.index("--a2g_potential_weight") + 1])
@@ -50,8 +50,8 @@ def test_progress_override_is_explicit_and_reproducible():
     )
 
     assert profile.progress_weight == 8.0
-    assert profile.outage_risk_weight == 40.0
-    assert profile.contiguous_outage_weight == 200.0
+    assert profile.outage_risk_weight == 80.0
+    assert profile.contiguous_outage_weight == 400.0
     assert profile.a2g_potential_weight == 20.0
     assert profile.upload_delay_weight == 10.0
     assert profile.upload_rate_weight == 10.0
