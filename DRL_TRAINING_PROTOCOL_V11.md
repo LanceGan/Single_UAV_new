@@ -1,4 +1,7 @@
-# DRL training protocol v11 - DRM-HO guided reward
+# DRL training protocol v11 - DRM-HO guided reward (superseded)
+
+> Historical protocol. The active common-guidance configuration is
+> `DRL_TRAINING_PROTOCOL_V12.md`.
 
 - Profile version: `e5-official-v11-drm-guided-no-lookahead`
 - Simulation protocol: `paper-final-v4-final-six`

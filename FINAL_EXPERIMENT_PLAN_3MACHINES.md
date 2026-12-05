@@ -2,12 +2,12 @@
 
 > **Historical plan.** The active E5 matrix is defined by
 > `E5_FINAL_SIX_ASSIGNMENT.md` and profile
-> `e5-official-v11-drm-guided-no-lookahead`.
+> `e5-official-v12-common-guidance`.
 
 > **Superseded for E5:** the final launch assignment is now
-> `E5_FORMAL_TRAINING_PLAN_V11.md`, using profile
-> `e5-official-v11-drm-guided-no-lookahead` and output root
-> `journal_results/e5-official-v11-drm-guided-no-lookahead`. The E5 table below is
+> `E5_FORMAL_TRAINING_PLAN_V12.md`, using profile
+> `e5-official-v12-common-guidance` and output root
+> `journal_results/e5-official-v12-common-guidance`. The E5 table below is
 > historical and must not be launched. Official E5 is self-contained and does
 > not reuse old E1/E3 actors. The formal main table now contains six pipelines:
 > DRM-HO, Distance-TSP + CA-TD3, MCO-A* + EEAP-PSO, EEGA + TD3, CAPUD, and

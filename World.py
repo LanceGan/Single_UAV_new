@@ -20,7 +20,10 @@ class World(object):
     ARRIVAL_REWARD = 50.0      # reaching a waypoint with its upload complete
     COMPLETION_REWARD = 200.0
     INFEASIBLE_PENALTY = 1000.0  # QoS violation, timeout, or early arrival
-    BOUNDARY_SCALE = 0.01
+    BOUNDARY_SCALE = 100.0
+    BOUNDARY_EVENT_PENALTY_S = 2.0
+    BOUNDARY_SOFT_MARGIN_M = 50.0
+    BOUNDARY_SOFT_PENALTY_S = 2.0
     PROGRESS_WEIGHT = 2.0  # full-speed approach nets +dt per slot, hovering -dt
     # Ablation variants: baseline = absolute heading; A = heading relative to the
     # target bearing; AB = A plus dual-map samples on a target-frame ring.
@@ -227,6 +230,7 @@ class World(object):
         self.current_a2g_snr = 0.0
         self.current_g2a_sinr = 0.0
         self.current_g2a_outage_probability = 0.0
+        self._boundary_soft_penalty_s = 0.0
         self.transmit = False # 是否完成数据传输
         self.trans_delay_start = 0
         self.trans_delay_end = self.T
@@ -319,6 +323,7 @@ class World(object):
         initial_location = np.array([[self.UAVs[0].x, self.UAVs[0].y]])
         self.current_a2g_snr = self.get_date_rate_A2G(initial_location)
         self.current_g2a_outage_probability = self.get_g2a_outage_probability(initial_location)
+        self._boundary_soft_penalty_s = 0.0
         state = self.reset_state()
         return state,self.t
 
@@ -448,9 +453,15 @@ class World(object):
             if self.protocol_mode == "final"
             else self.dist_max / self.delta_T
         )
-        boundary_penalty = -fa * self.BOUNDARY_SCALE
+        boundary_penalty = (
+            -fa * self.BOUNDARY_SCALE
+            + float(getattr(self, "_boundary_soft_penalty_s", 0.0))
+        )
         if fa > 0.0:
-            boundary_penalty -= self.boundary_event_penalty_s
+            boundary_penalty -= max(
+                self.BOUNDARY_EVENT_PENALTY_S,
+                self.boundary_event_penalty_s,
+            )
         terms = {
             "time": -self.delta_T * 2.0 * self.objective_w1,
             "delay": (
@@ -755,6 +766,7 @@ class World(object):
         self.last_upload_selected_sector = None
         self.last_instantaneous_snr_linear = None
         self.boundary_clip_count = 0
+        self._boundary_soft_penalty_s = 0.0
         self.g2a_sector_override = self._initial_g2a_sector_override
         initial_location = np.array([[self.UAVs[0].x, self.UAVs[0].y]])
         self.current_a2g_snr = self.get_date_rate_A2G(initial_location)
@@ -842,6 +854,24 @@ class World(object):
                 [self.min_x, self.min_y],
                 [self.max_x, self.max_y],
             )
+        boundary_distance_m = (
+            min(
+                end_position[0] - self.min_x,
+                self.max_x - end_position[0],
+                end_position[1] - self.min_y,
+                self.max_y - end_position[1],
+            )
+            * 100.0
+        )
+        if boundary_distance_m < self.BOUNDARY_SOFT_MARGIN_M:
+            normalized = (
+                self.BOUNDARY_SOFT_MARGIN_M - boundary_distance_m
+            ) / self.BOUNDARY_SOFT_MARGIN_M
+            self._boundary_soft_penalty_s = (
+                -self.BOUNDARY_SOFT_PENALTY_S * normalized * normalized
+            )
+        else:
+            self._boundary_soft_penalty_s = 0.0
         self.UAVs[0].x, self.UAVs[0].y = map(float, end_position)
         self._final_previous_position = end_position.copy()
         self.t = int(t) + 1

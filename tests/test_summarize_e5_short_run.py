@@ -37,7 +37,7 @@ def _write(path, results):
             {
                 "protocol_version": PROTOCOL.version,
                 "launch_profile_version": (
-                    "e5-official-v11-drm-guided-no-lookahead"
+                    "e5-official-v12-common-guidance"
                 ),
                 "results": results,
             }

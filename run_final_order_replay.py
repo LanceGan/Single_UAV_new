@@ -38,7 +38,7 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 ORDERS_PATH = (
-    ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead" / "orders.json"
+    ROOT / "journal_results" / "e5-official-v12-common-guidance" / "orders.json"
 )
 LEVELS = ("low", "medium", "high")
 METHODS = (

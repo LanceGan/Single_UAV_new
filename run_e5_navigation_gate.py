@@ -34,9 +34,9 @@ from simulation_protocol import PROTOCOL
 GATE_EPISODES = 100
 GATE_EVAL_INTERVAL = 5
 GATE_ROOT = (
-    ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead" / "full-mission-gates-v1"
+    ROOT / "journal_results" / "e5-official-v12-common-guidance" / "full-mission-gates-v1"
 )
-ORDERS_PATH = ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead" / "orders.json"
+ORDERS_PATH = ROOT / "journal_results" / "e5-official-v12-common-guidance" / "orders.json"
 GATE_PIPELINES = (
     "drm_ho",
     "distance_tsp_ca_td3",

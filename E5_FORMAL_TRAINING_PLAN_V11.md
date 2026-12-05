@@ -1,4 +1,7 @@
-# E5 formal training plan v11
+# E5 formal training plan v11 (superseded)
+
+> Historical plan. The active common-guidance plan is
+> `E5_FORMAL_TRAINING_PLAN_V12.md`.
 
 - Branch: `feat/final-mac`
 - Protocol: `paper-final-v4-final-six`

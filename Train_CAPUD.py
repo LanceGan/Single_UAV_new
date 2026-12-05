@@ -654,6 +654,11 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             "upload_rate_reference_mb_s": float(
                 training_reward_config.upload_rate_reference_mb_s
             ),
+            "boundary_event_penalty_s": float(
+                World.BOUNDARY_EVENT_PENALTY_S
+            ),
+            "boundary_soft_margin_m": float(World.BOUNDARY_SOFT_MARGIN_M),
+            "boundary_soft_penalty_s": float(World.BOUNDARY_SOFT_PENALTY_S),
         },
         "demonstration": "none",
         "guide_schedule": "none",

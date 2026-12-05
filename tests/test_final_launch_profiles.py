@@ -152,16 +152,11 @@ def test_all_profiles_disable_navigation_pretraining():
 
 def test_profiles_freeze_reward_and_disable_rollback():
     for profile in profiles.PROFILES.values():
-        if profile is profiles.DRM_HO_PROFILE:
-            continue
         assert profile.progress_weight == 4.0
-        assert profile.outage_risk_weight == 20.0
-        assert profile.contiguous_outage_weight == 100.0
+        assert profile.outage_risk_weight == 40.0
+        assert profile.contiguous_outage_weight == 200.0
         assert profile.upload_delay_weight == 10.0
         assert profile.rollback_on_regression is False
-    assert profiles.DRM_HO_PROFILE.progress_weight == 4.0
-    assert profiles.DRM_HO_PROFILE.outage_risk_weight == 40.0
-    assert profiles.DRM_HO_PROFILE.contiguous_outage_weight == 200.0
     assert profiles.DRM_HO_PROFILE.upload_delay_weight == 10.0
     assert profiles.DRM_HO_PROFILE.a2g_potential_weight == 20.0
     assert profiles.DRM_HO_PROFILE.upload_rate_weight == 10.0
@@ -181,8 +176,8 @@ def test_profiles_freeze_reward_and_disable_rollback():
 def test_capud_profile_uses_common_navigation_interface():
     profile = profiles.CAPUD_PPO_PROFILE
     assert profile.heading_representation == "target_bearing_residual"
-    assert profile.heading_residual_limit_deg == 20.0
-    assert profile.navigation_speed_floor_mps == 5.0
+    assert profile.heading_residual_limit_deg == 30.0
+    assert profile.navigation_speed_floor_mps == 10.0
     assert profile.navigation_goal_radius_m == 10.0
 
 
@@ -202,7 +197,7 @@ def test_final_learning_profiles_use_mixed_heading_parameterization():
     assert profiles.CAPUD_PPO_PROFILE.heading_representation == (
         "target_bearing_residual"
     )
-    assert profiles.CAPUD_PPO_PROFILE.heading_residual_limit_deg == 20.0
+    assert profiles.CAPUD_PPO_PROFILE.heading_residual_limit_deg == 30.0
     assert profiles.SA_D3QN_REPAIR_PROFILE.navigation_heading_limit_deg == 30.0
 
 

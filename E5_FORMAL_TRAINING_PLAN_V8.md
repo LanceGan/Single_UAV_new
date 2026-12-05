@@ -1,7 +1,7 @@
 # E5 formal training plan v8 (superseded)
 
 > Historical plan. The active mixed-heading launch sheet is
-> `E5_FORMAL_TRAINING_PLAN_V11.md`.
+> `E5_FORMAL_TRAINING_PLAN_V12.md`.
 
 - Branch: `feat/final-mac`
 - Protocol: `paper-final-v4-final-six`

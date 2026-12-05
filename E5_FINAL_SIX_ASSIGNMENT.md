@@ -1,9 +1,9 @@
 # E5 final-six three-machine assignment
 
-The executable formal command sheet is `E5_FORMAL_TRAINING_PLAN_V11.md`.
+The executable formal command sheet is `E5_FORMAL_TRAINING_PLAN_V12.md`.
 
-- Profile: `e5-official-v11-drm-guided-no-lookahead`
-- Output root: `journal_results/e5-official-v11-drm-guided-no-lookahead`
+- Profile: `e5-official-v12-common-guidance`
+- Output root: `journal_results/e5-official-v12-common-guidance`
 - Protocol: `paper-final-v4-final-six`
 - Learning episodes: `3000`
 - Evaluation interval: `25`
@@ -38,7 +38,8 @@ formal main table.
 - No teacher, MapGuide, BC, target-bearing pretraining, or anchor.
 - Best-state rollback is disabled.
 - Continuous learners use zero-initialized target-bearing residual headings.
-- DRM-HO, Distance, and EEGA use `±30°`; CAPUD uses `±20°`.
+- DRM-HO, Distance, EEGA, and CAPUD use `±30°`.
+- Continuous learners cruise at no less than `10 m/s` outside the goal radius.
 - SA-D3QN uses a `±30°` target-bearing action mask and keeps hover available
   only near the goal.
 - DRM-HO uses the 8D current-state input without local map look-ahead and
@@ -48,15 +49,15 @@ Shared reward:
 
 ```text
 progress_weight = 4
-outage_risk_weight = 20
-contiguous_outage_weight = 100
+outage_risk_weight = 40
+contiguous_outage_weight = 200
 upload_delay_weight = 10
 ```
 
 A2G-specific terms:
 
 ```text
-DRM-HO:               upload_rate_weight=5, a2g_potential_weight=10
+DRM-HO:               upload_rate_weight=10, a2g_potential_weight=20
 Distance + CA-TD3:    upload_rate_weight=5, a2g_potential_weight=0
 G2A-only baselines:   upload_rate_weight=0, a2g_potential_weight=0
 ```
@@ -64,9 +65,7 @@ G2A-only baselines:   upload_rate_weight=0, a2g_potential_weight=0
 `upload_delay_weight` is retained for every learner because it shapes the
 pending-upload part of `T + tau`; it does not reveal A2G SNR or rate.
 
-DRM-HO uses a 14D state. Its ten-metre map ring is compressed into the
-best-A2G direction/quality and safest-G2A direction/outage quality rather than
-the former 16 raw look-ahead samples.
+DRM-HO uses the 8D current-state input without local radio-map look-ahead.
 
 ## Machine split
 
@@ -85,7 +84,7 @@ launching its workers:
 
 ```bash
 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v11-drm-guided-no-lookahead \
+  --output_root journal_results/e5-official-v12-common-guidance \
   --levels low medium high \
   --plan_only
 ```
@@ -101,7 +100,7 @@ Win1:
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v11-drm-guided-no-lookahead/win1 \
+  --output_root journal_results/e5-official-v12-common-guidance/win1 \
   --pipeline drm_ho \
   --pipeline capud_g2a_tsp_ppo \
   --levels low medium high \
@@ -113,7 +112,7 @@ Win2:
 
 ```bash
 python run_final_e5.py \
-  --output_root journal_results/e5-official-v11-drm-guided-no-lookahead/win2 \
+  --output_root journal_results/e5-official-v12-common-guidance/win2 \
   --pipeline distance_tsp_ca_td3 \
   --pipeline sa_d3qn \
   --levels low medium high \
@@ -149,7 +148,7 @@ Launch the 15 learning gates with:
 
 ```bash
 python3 run_e5_navigation_gate.py \
-  --gate-root journal_results/e5-drm-guidance-gate-v1/learning \
+  --gate-root journal_results/e5-drm-speed-boundary-gate-v1/learning \
   --level low --level medium --level high \
   --parallel 6
 ```
@@ -158,7 +157,7 @@ Launch the three deterministic MCO validations with:
 
 ```bash
 python3 run_final_e5.py \
-  --output_root journal_results/e5-drm-guidance-gate-v1/mco \
+  --output_root journal_results/e5-drm-speed-boundary-gate-v1/mco \
   --pipeline mco_astar_eeap_pso \
   --levels low medium high \
   --parallel 3

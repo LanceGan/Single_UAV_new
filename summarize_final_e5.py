@@ -20,7 +20,7 @@ from simulation_protocol import PROTOCOL
 
 
 DEFAULT_OUTPUT_ROOT = (
-    ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead"
+    ROOT / "journal_results" / "e5-official-v12-common-guidance"
 )
 
 

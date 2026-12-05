@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v11-drm-guided-no-lookahead"
+PROFILE_VERSION = "e5-official-v12-common-guidance"
 
 
 @dataclass(frozen=True)
@@ -73,8 +73,10 @@ CA_TD3_PROFILE = LaunchProfile(
     target_bearing_anchor_weight=0.0,
     variant="AB",
     map_neighborhood_steps=5,
-    navigation_speed_floor_mps=5.0,
+    navigation_speed_floor_mps=10.0,
     navigation_goal_radius_m=10.0,
+    outage_risk_weight=40.0,
+    contiguous_outage_weight=200.0,
     a2g_potential_weight=10.0,
     upload_rate_weight=5.0,
 )
@@ -102,7 +104,10 @@ EEGA_TD3_PROFILE = LaunchProfile(
     target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
     teacher="none",
-    contiguous_outage_weight=100.0,
+    navigation_speed_floor_mps=10.0,
+    navigation_goal_radius_m=10.0,
+    outage_risk_weight=40.0,
+    contiguous_outage_weight=200.0,
     upload_rate_weight=0.0,
 )
 
@@ -112,13 +117,14 @@ CAPUD_PPO_PROFILE = LaunchProfile(
     a2g_blind=True,
     state_dim=7,
     heading_representation="target_bearing_residual",
-    heading_residual_limit_deg=20.0,
+    heading_residual_limit_deg=30.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
     target_bearing_anchor_weight=0.0,
-    navigation_speed_floor_mps=5.0,
+    navigation_speed_floor_mps=10.0,
     navigation_goal_radius_m=10.0,
-    contiguous_outage_weight=100.0,
+    outage_risk_weight=40.0,
+    contiguous_outage_weight=200.0,
     upload_rate_weight=0.0,
 )
 
@@ -144,7 +150,8 @@ SA_D3QN_PROFILE = LaunchProfile(
     mapguide_navigation_pretrain_updates=0,
     learning_rate=1e-4,
     navigation_heading_limit_deg=30.0,
-    contiguous_outage_weight=100.0,
+    outage_risk_weight=40.0,
+    contiguous_outage_weight=200.0,
     upload_rate_weight=0.0,
 )
 
@@ -158,7 +165,7 @@ CA_TD3_REPAIR_PROFILE = replace(
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
-    navigation_speed_floor_mps=5.0,
+    navigation_speed_floor_mps=10.0,
     navigation_goal_radius_m=10.0,
     safe_navigation_pretraining=False,
     a2g_potential_weight=0.0,
@@ -176,10 +183,11 @@ EEGA_TD3_REPAIR_PROFILE = replace(
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
-    navigation_speed_floor_mps=5.0,
+    navigation_speed_floor_mps=10.0,
     navigation_goal_radius_m=10.0,
     safe_navigation_pretraining=False,
-    contiguous_outage_weight=100.0,
+    outage_risk_weight=40.0,
+    contiguous_outage_weight=200.0,
     upload_rate_weight=0.0,
     actor_learning_rate=1e-4,
     critic_learning_rate=1e-3,
@@ -194,7 +202,8 @@ SA_D3QN_REPAIR_PROFILE = replace(
     navigation_heading_limit_deg=30.0,
     rollback_on_regression=False,
     learning_rate=1e-4,
-    contiguous_outage_weight=100.0,
+    outage_risk_weight=40.0,
+    contiguous_outage_weight=200.0,
     upload_rate_weight=0.0,
 )
 
@@ -203,7 +212,6 @@ PROFILES = {
     for profile in (
         CA_TD3_PROFILE,
         DRM_HO_PROFILE,
-        EEGA_TD3_PROFILE,
         CAPUD_PPO_PROFILE,
         CA_TD3_REPAIR_PROFILE,
         EEGA_TD3_REPAIR_PROFILE,
@@ -214,7 +222,7 @@ PROFILE_BY_ALGORITHM = {
     profile.algorithm: profile
     for profile in (
         CA_TD3_PROFILE,
-        EEGA_TD3_PROFILE,
+        EEGA_TD3_REPAIR_PROFILE,
         CAPUD_PPO_PROFILE,
         SA_D3QN_REPAIR_PROFILE,
     )

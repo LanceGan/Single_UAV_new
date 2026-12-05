@@ -34,7 +34,7 @@ from run_final_e5 import (
 from simulation_protocol import PROTOCOL
 ROOT = Path(__file__).resolve().parent
 FORMAL_ROOT = (
-    ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead"
+    ROOT / "journal_results" / "e5-official-v12-common-guidance"
 )
 OUTPUT_ROOT = FORMAL_ROOT / "mac"
 ORDERS_PATH = FORMAL_ROOT / "orders.json"

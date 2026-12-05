@@ -91,7 +91,7 @@ def _write_run(tmp_path, profile):
 
 def test_default_summary_root_is_official_e5_output():
     assert summary.DEFAULT_OUTPUT_ROOT.name == (
-        "e5-official-v11-drm-guided-no-lookahead"
+        "e5-official-v12-common-guidance"
     )
 
 

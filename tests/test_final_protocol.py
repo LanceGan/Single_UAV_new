@@ -190,6 +190,36 @@ def test_contiguous_outage_counts_full_binary_slots_and_resets_on_recovery():
     assert world.out_time == pytest.approx((0.8 + 0.6 + 0.4) * PROTOCOL.delta_t_s)
 
 
+def test_final_boundary_margin_penalizes_flight_near_map_edge():
+    world = _final_world()
+    state, step = world.reset()
+    world.UAVs[0].x = 0.1  # 10 m from the map boundary.
+    world.UAVs[0].y = 10.0
+    state, _, _, _, _ = world.step_inside(
+        np.asarray([10.0, math.pi / 2.0]),
+        state,
+        step,
+    )
+
+    assert world._boundary_soft_penalty_s < 0.0
+    assert world.reward_summary()["boundary"] < 0.0
+
+
+def test_final_out_of_bounds_penalty_is_materially_strong():
+    world = _final_world()
+    state, step = world.reset()
+    world.UAVs[0].x = 0.001
+    world.UAVs[0].y = 10.0
+    state, _, _, _, _ = world.step_inside(
+        np.asarray([20.0, math.pi]),
+        state,
+        step,
+    )
+
+    assert world.fa == 1
+    assert world.reward_summary()["boundary"] < -0.05
+
+
 def test_upload_uses_instantaneous_rate_and_never_exceeds_remaining_payload():
     world = _final_world()
     state, step = world.reset()

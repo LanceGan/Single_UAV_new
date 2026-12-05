@@ -342,7 +342,7 @@ def test_eega_td3_is_g2a_only_and_uses_no_teacher_pretraining(tmp_path):
     assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
-    assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
+    assert command[command.index("--navigation_speed_floor_mps") + 1] == "10"
     assert "--safe_navigation_pretraining" not in command
     assert "--rollback_on_regression" not in command
 
@@ -353,8 +353,8 @@ def test_capud_ppo_uses_seven_dimensional_navigation_pretraining(tmp_path):
     assert command[command.index("--heading_representation") + 1] == (
         "target_bearing_residual"
     )
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
-    assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
+    assert command[command.index("--navigation_speed_floor_mps") + 1] == "10"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert "--a2g_blind" not in command
@@ -547,7 +547,7 @@ def test_e5_completion_accepts_capud_heading_cone(tmp_path):
     run = tmp_path / "old-capud"
     config = _write_learning_run(run, pipeline, order)
     config["heading_representation"] = "target_bearing_residual"
-    config["heading_residual_limit_deg"] = 20.0
+    config["heading_residual_limit_deg"] = 30.0
     (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
     assert matrix._is_complete(run, pipeline, "low", order)
 
@@ -560,7 +560,7 @@ def test_e5_completion_rejects_wrong_capud_heading_limit(tmp_path):
     order = [1, 2, 3, 4, 5, 6, 7, 8]
     run = tmp_path / "wrong-capud-limit"
     config = _write_learning_run(run, pipeline, order)
-    config["heading_residual_limit_deg"] = 30.0
+    config["heading_residual_limit_deg"] = 20.0
     (run / "run_config.json").write_text(json.dumps(config), encoding="utf-8")
     assert not matrix._is_complete(run, pipeline, "low", order)
 

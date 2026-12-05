@@ -439,12 +439,15 @@ CA-TD3 沿用历史代码中的 TD3 训练入口名 `td3_bc`，但
 - base agent：TD3；
 - 执行动作：`[速度, 绝对航向]`；
 - DRM-HO 使用 `variant=baseline`、8D 当前状态，不使用局部电磁地图前瞻；
-- DRM-HO、Distance 与 EEGA 使用 `±30°` target-bearing residual，CAPUD 使用 `±20°` residual；
+- DRM-HO、Distance、EEGA 与 CAPUD 统一使用 `±30°` target-bearing residual；
 - SA-D3QN 使用 `±30°` 目标方向离散动作掩码；
-- DRM-HO 使用更强的通信引导：G2A outage risk `40`、contiguous outage `200`、A2G potential `20`、upload rate `10`；其他学习器保持共享权重；
+- 所有学习器统一使用 G2A outage risk `40` 与 contiguous outage `200`；
+- 连续动作学习器在距巡检点大于 10 m 时最低巡航速度为 `10 m/s`；
+- DRM-HO 额外使用 A2G potential `20` 与 upload rate `10`；
+- 地图边界 50 m 内使用软惩罚，越界使用更强二次惩罚和固定事件惩罚。
 - teacher：`none`；
 - MapGuide、BC、target-bearing pretraining、anchor：全部关闭；
-- 目标距离大于 10 m 时，连续执行器速度下限为 5 m/s；
+- 目标距离大于 10 m 时，连续执行器速度下限为 10 m/s；
 - 评价阶段使用确定性 actor，不使用探索噪声；
 - 每个 run 保留正 episode 的 `eval_best`。
 

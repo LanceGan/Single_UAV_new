@@ -149,7 +149,7 @@ def test_default_roots_use_official_e5_output_only():
     roots = {str(path) for path in summary.DEFAULT_ROOTS}
     assert any(
         path.endswith(
-            "journal_results/e5-official-v11-drm-guided-no-lookahead"
+            "journal_results/e5-official-v12-common-guidance"
         )
         for path in roots
     )

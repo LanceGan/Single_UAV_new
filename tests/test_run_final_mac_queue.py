@@ -62,11 +62,11 @@ def test_mac_queue_contains_only_final_e5_mac_owned_pipelines(monkeypatch):
 def test_mac_queue_uses_the_official_e5_output_and_order_root():
     assert queue.OUTPUT_ROOT.parts[-3:] == (
         "journal_results",
-        "e5-official-v11-drm-guided-no-lookahead",
+        "e5-official-v12-common-guidance",
         "mac",
     )
     assert queue.ORDERS_PATH.parent.name == (
-        "e5-official-v11-drm-guided-no-lookahead"
+        "e5-official-v12-common-guidance"
     )
 
 
@@ -105,8 +105,9 @@ def test_learning_jobs_use_the_frozen_profile(monkeypatch):
     assert eega_args[eega_args.index("--guide_prob") + 1] == "0"
     assert eega_args[eega_args.index("--bc_weight") + 1] == "0"
     assert eega_args[eega_args.index("--contiguous_outage_weight") + 1] == (
-        "100"
+        "200"
     )
+    assert eega_args[eega_args.index("--outage_risk_weight") + 1] == "40"
     assert eega_args[eega_args.index("--upload_rate_weight") + 1] == "0"
     assert eega_args[eega_args.index("--acceptance_radius_m") + 1] == "10"
     assert eega_args[eega_args.index("--arrival_mode") + 1] == "endpoint"

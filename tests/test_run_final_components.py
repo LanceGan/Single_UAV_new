@@ -66,8 +66,8 @@ def test_e1_capud_is_a_clean_final_baseline(monkeypatch, tmp_path):
     assert command[command.index("--heading_representation") + 1] == (
         "target_bearing_residual"
     )
-    assert command[command.index("--heading_residual_limit_deg") + 1] == "20"
-    assert command[command.index("--navigation_speed_floor_mps") + 1] == "5"
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
+    assert command[command.index("--navigation_speed_floor_mps") + 1] == "10"
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert job.actual_run_dir.name == "ppo"

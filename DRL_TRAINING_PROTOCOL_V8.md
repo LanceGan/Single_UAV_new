@@ -1,8 +1,8 @@
 # DRL training protocol v8 - absolute heading (superseded)
 
 > Historical protocol. The active mixed-heading protocol is
-> `DRL_TRAINING_PROTOCOL_V11.md`, profile
-> `e5-official-v11-drm-guided-no-lookahead`.
+> `DRL_TRAINING_PROTOCOL_V12.md`, profile
+> `e5-official-v12-common-guidance`.
 
 - Profile version: `e5-official-v8-absolute-heading`
 - Simulation protocol: `paper-final-v4-final-six`

@@ -680,6 +680,11 @@ if args.preflight_only:
         "upload_rate_reference_mb_s": float(
             training_reward_config.upload_rate_reference_mb_s
         ),
+        "boundary_event_penalty_s": float(
+            world.BOUNDARY_EVENT_PENALTY_S
+        ),
+        "boundary_soft_margin_m": float(world.BOUNDARY_SOFT_MARGIN_M),
+        "boundary_soft_penalty_s": float(world.BOUNDARY_SOFT_PENALTY_S),
     },
     "base_agent": profile["base"],
     "demonstration": ("none" if profile["guide_prob"] == 0.0 else
@@ -691,7 +696,7 @@ if args.preflight_only:
     "guide_schedule": f"{profile['guide_prob']} -> {profile['guide_min_prob']} over {guided_warmup_episodes} episodes, then constant",
     "demo_buffer_capacity": int(buffer),
     "demo_sampling_fraction": profile["demo_fraction"],
-    "boundary_handling": "per-coordinate clip to map bounds with boundary penalty",
+    "boundary_handling": "50 m soft margin, strong out-of-bounds penalty, per-coordinate clip fallback",
     "protocol_mode": args.protocol_mode,
     "protocol_version": PROTOCOL.version if FINAL_PROTOCOL else None,
     "protocol": PROTOCOL.as_dict() if FINAL_PROTOCOL else None,

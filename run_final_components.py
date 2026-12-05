@@ -33,7 +33,7 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 ORDERS_PATH = (
-    ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead" / "orders.json"
+    ROOT / "journal_results" / "e5-official-v12-common-guidance" / "orders.json"
 )
 LEVELS = ("low", "medium", "high")
 QOS_BUDGETS = (3.0, 4.0, 6.0, 8.0)
@@ -396,7 +396,7 @@ def build_jobs(
     device: str = "cpu",
 ) -> list[Job]:
     base = (
-        ROOT / "journal_results" / "e5-official-v11-drm-guided-no-lookahead" / "components"
+        ROOT / "journal_results" / "e5-official-v12-common-guidance" / "components"
         if base is None
         else Path(base)
     )
@@ -685,7 +685,7 @@ def main() -> None:
     output_root = (
         ROOT
         / "journal_results"
-        / "e5-official-v11-drm-guided-no-lookahead"
+        / "e5-official-v12-common-guidance"
         / "components"
         / args.machine
     )
