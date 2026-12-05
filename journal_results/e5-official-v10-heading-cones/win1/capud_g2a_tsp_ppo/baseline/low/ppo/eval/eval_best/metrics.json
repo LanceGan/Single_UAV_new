@@ -15,8 +15,8 @@
   "expected_inspection_points": 8,
   "uploaded_mb": 450.0,
   "expected_upload_mb": 450.0,
-  "task_time_s": 475.20000000000005,
-  "trajectory_steps": 4752,
+  "task_time_s": 489.0,
+  "trajectory_steps": 4890,
   "mission_horizon_s": 1000.0,
   "evaluation_delta_t_s": 0.1,
   "acceptance_radius_m": 10.0,
@@ -27,37 +27,37 @@
   "action_repeat_slots": 1,
   "bandwidth_mhz": 10.0,
   "data_rate_unit": "MB/s",
-  "flight_distance_m": 6607.02569169999,
-  "average_speed_mps": 13.903673593644758,
-  "outage_time_s": 25.900000000000098,
-  "total_outage_time_s": 96.89706204278697,
+  "flight_distance_m": 6610.969254732118,
+  "average_speed_mps": 13.519364529104536,
+  "outage_time_s": 23.30000000000006,
+  "total_outage_time_s": 86.23759254126539,
   "current_contiguous_outage_s": 0.0,
   "outage_limit_s": 5.0,
-  "outage_fraction": 0.054503367003367206,
-  "total_outage_fraction": 0.20390795884424864,
-  "transmission_delay_s": 44.400000000000006,
+  "outage_fraction": 0.04764826175869133,
+  "total_outage_fraction": 0.17635499497191284,
+  "transmission_delay_s": 43.7,
   "boundary_violations": 0,
   "stall_steps": 0,
   "max_stall_run": 0,
-  "mean_a2g_snr_db": 25.746218433268275,
-  "min_a2g_snr_db": 11.594136887555246,
-  "mean_g2a_outage_probability": 0.20387993697198975,
-  "high_outage_time_fraction": 0.14772727272727273,
-  "outage_region_distance_m": 1122.7539126396136,
-  "upload_active_time_s": 44.400000000000006,
-  "mean_upload_rate_mb_s": 10.19520534416066,
-  "median_upload_rate_mb_s": 10.81065788395998,
-  "p10_upload_rate_mb_s": 6.833093696926064,
-  "p90_upload_rate_mb_s": 12.6251762621121,
-  "high_rate_upload_time_fraction": 0.8018018018018018,
+  "mean_a2g_snr_db": 26.150540699274277,
+  "min_a2g_snr_db": 11.453361082836118,
+  "mean_g2a_outage_probability": 0.17633339714018662,
+  "high_outage_time_fraction": 0.12331288343558282,
+  "outage_region_distance_m": 1110.9240851402271,
+  "upload_active_time_s": 43.7,
+  "mean_upload_rate_mb_s": 10.42502516267677,
+  "median_upload_rate_mb_s": 11.02485939730285,
+  "p10_upload_rate_mb_s": 7.189133030884884,
+  "p90_upload_rate_mb_s": 12.754128034778446,
+  "high_rate_upload_time_fraction": 0.8489702517162472,
   "high_upload_rate_threshold_mb_s": 8.0,
-  "mean_upload_a2g_snr_db": 25.444415091716028,
-  "mean_upload_g2a_outage_probability": 0.17338075860875196,
-  "total_return": -2.5916653424867553,
+  "mean_upload_a2g_snr_db": 25.515618287123015,
+  "mean_upload_g2a_outage_probability": 0.17213680244377386,
+  "total_return": -2.723398561938191,
   "reward_terms": {
-    "time": -4.751999999999922,
-    "delay": -0.44400000000000034,
-    "progress": 6.604334657513266,
+    "time": -4.889999999999968,
+    "delay": -0.43700000000000033,
+    "progress": 6.603601438061803,
     "boundary": 0.0,
     "idle": 0.0,
     "upload": 0.0,
@@ -67,7 +67,7 @@
     "timeout": 0.0,
     "qos": -10.0
   },
-  "reward_accounting_error": 9.947598300641403e-14,
+  "reward_accounting_error": 2.6201263381153694e-14,
   "progress_schema": "signed_endpoint_distance_v1",
   "inspection_order": [
     1,
@@ -92,66 +92,66 @@
   "visits": [
     {
       "node": 1,
-      "time_s": 46.2,
-      "outage_s": 7.422931506805212,
-      "max_contiguous_outage_s": 4.300000000000001,
+      "time_s": 52.0,
+      "outage_s": 7.096452164503744,
+      "max_contiguous_outage_s": 3.3000000000000016,
       "uploaded_total_mb": 0.0
     },
     {
       "node": 2,
-      "time_s": 97.10000000000001,
-      "outage_s": 29.640625635836443,
-      "max_contiguous_outage_s": 25.900000000000098,
-      "uploaded_total_mb": 59.99999999999999
+      "time_s": 104.7,
+      "outage_s": 27.597922374030556,
+      "max_contiguous_outage_s": 23.30000000000006,
+      "uploaded_total_mb": 60.00000000000003
     },
     {
       "node": 7,
-      "time_s": 179.5,
-      "outage_s": 40.829884886885075,
-      "max_contiguous_outage_s": 25.900000000000098,
-      "uploaded_total_mb": 135.0
+      "time_s": 170.4,
+      "outage_s": 36.211968861467156,
+      "max_contiguous_outage_s": 23.30000000000006,
+      "uploaded_total_mb": 135.00000000000006
     },
     {
       "node": 3,
-      "time_s": 248.10000000000002,
-      "outage_s": 50.54679893842021,
-      "max_contiguous_outage_s": 25.900000000000098,
-      "uploaded_total_mb": 189.9999999999999
+      "time_s": 226.4,
+      "outage_s": 43.92825001823245,
+      "max_contiguous_outage_s": 23.30000000000006,
+      "uploaded_total_mb": 190.00000000000006
     },
     {
       "node": 4,
-      "time_s": 290.90000000000003,
-      "outage_s": 61.07941916874074,
-      "max_contiguous_outage_s": 25.900000000000098,
-      "uploaded_total_mb": 234.99999999999991
+      "time_s": 261.5,
+      "outage_s": 52.68546634938538,
+      "max_contiguous_outage_s": 23.30000000000006,
+      "uploaded_total_mb": 235.00000000000003
     },
     {
       "node": 5,
-      "time_s": 324.3,
-      "outage_s": 66.93130888278081,
-      "max_contiguous_outage_s": 25.900000000000098,
-      "uploaded_total_mb": 290.0000000000001
+      "time_s": 292.6,
+      "outage_s": 57.77842859126646,
+      "max_contiguous_outage_s": 23.30000000000006,
+      "uploaded_total_mb": 289.99999999999994
     },
     {
       "node": 6,
-      "time_s": 367.5,
-      "outage_s": 84.33703400981318,
-      "max_contiguous_outage_s": 25.900000000000098,
-      "uploaded_total_mb": 350.0000000000002
+      "time_s": 329.8,
+      "outage_s": 72.80813788682286,
+      "max_contiguous_outage_s": 23.30000000000006,
+      "uploaded_total_mb": 349.99999999999994
     },
     {
       "node": 8,
-      "time_s": 414.8,
-      "outage_s": 90.16210370174026,
-      "max_contiguous_outage_s": 25.900000000000098,
-      "uploaded_total_mb": 395.0000000000002
+      "time_s": 403.8,
+      "outage_s": 79.39011751023357,
+      "max_contiguous_outage_s": 23.30000000000006,
+      "uploaded_total_mb": 394.9999999999999
     },
     {
       "node": "end",
-      "time_s": 475.20000000000005,
-      "outage_s": 96.89706204278697,
-      "max_contiguous_outage_s": 25.900000000000098,
-      "uploaded_total_mb": 450.0000000000001
+      "time_s": 489.0,
+      "outage_s": 86.23759254126539,
+      "max_contiguous_outage_s": 23.30000000000006,
+      "uploaded_total_mb": 449.9999999999999
     }
   ],
   "map_hashes": {
