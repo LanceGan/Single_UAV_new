@@ -80,7 +80,11 @@ def build_jobs(
             )
             command = _replace(command, "--episodes", episodes)
             command = _replace(command, "--eval_interval", eval_interval)
-            command = _replace(command, "--outage_max_s", qos_budget_s)
+            command = _replace(
+                command,
+                "--outage_max_s",
+                schedule.qos_budget_s,
+            )
             command = _replace(
                 command,
                 "--outage_risk_weight",
@@ -172,13 +176,20 @@ def execute(job: ScanJob) -> dict:
     return result
 
 
-def _write_summary(results, output_root):
+def _write_summary(
+    results,
+    output_root,
+    *,
+    episodes,
+    eval_interval,
+    qos_budgets,
+):
     output_root.mkdir(parents=True, exist_ok=True)
     payload = {
         "schema": "drm-qos-scan-v1",
-        "episodes": EPISODES,
-        "evaluation_interval": EVAL_INTERVAL,
-        "qos_budgets_s": list(QOS_BUDGETS_S),
+        "episodes": int(episodes),
+        "evaluation_interval": int(eval_interval),
+        "qos_budgets_s": list(qos_budgets),
         "results": results,
     }
     (output_root / "scan_summary.json").write_text(
@@ -216,23 +227,38 @@ def main():
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--orders", type=Path, default=DEFAULT_ORDERS_PATH)
     parser.add_argument("--parallel", type=int, default=15)
+    parser.add_argument(
+        "--qos-budget",
+        action="append",
+        type=float,
+        help="run only selected positive QoS budgets; repeat to select several",
+    )
+    parser.add_argument("--episodes", type=int, default=EPISODES)
+    parser.add_argument("--eval-interval", type=int, default=EVAL_INTERVAL)
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--device", choices=("cpu", "cuda", "mps"), default="cpu")
     parser.add_argument("--plan-only", action="store_true")
     args = parser.parse_args()
     if args.parallel <= 0:
         raise ValueError("parallel must be positive")
+    if args.episodes <= 0 or args.eval_interval <= 0:
+        raise ValueError("episodes and eval interval must be positive")
+    qos_budgets = tuple(args.qos_budget or QOS_BUDGETS_S)
     orders = json.loads(args.orders.read_text(encoding="utf-8"))["orders"]
     jobs = build_jobs(
         orders=orders,
         output_root=args.output_root,
         python=args.python,
         device=args.device,
+        qos_budgets=qos_budgets,
+        episodes=args.episodes,
+        eval_interval=args.eval_interval,
     )
     manifest = {
         "schema": "drm-qos-scan-manifest-v1",
-        "episodes": EPISODES,
-        "evaluation_interval": EVAL_INTERVAL,
+        "episodes": args.episodes,
+        "evaluation_interval": args.eval_interval,
+        "qos_budgets_s": list(qos_budgets),
         "jobs": [
             {
                 **asdict(job),
@@ -269,7 +295,13 @@ def main():
         for future in concurrent.futures.as_completed(futures):
             result = future.result()
             results.append(result)
-            _write_summary(results, output_root)
+            _write_summary(
+                results,
+                output_root,
+                episodes=args.episodes,
+                eval_interval=args.eval_interval,
+                qos_budgets=qos_budgets,
+            )
             print(
                 json.dumps(
                     {
@@ -282,7 +314,13 @@ def main():
                 ),
                 flush=True,
             )
-    _write_summary(results, output_root)
+    _write_summary(
+        results,
+        output_root,
+        episodes=args.episodes,
+        eval_interval=args.eval_interval,
+        qos_budgets=qos_budgets,
+    )
     raise SystemExit(
         0 if all(result["returncode"] == 0 for result in results) else 1
     )

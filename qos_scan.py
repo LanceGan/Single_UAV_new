@@ -29,7 +29,8 @@ def scale_for_qos(qos_budget_s: float) -> float:
     qos_budget_s = float(qos_budget_s)
     if qos_budget_s <= 0.0:
         raise ValueError("qos_budget_s must be positive")
-    return BASE_QOS_BUDGET_S / qos_budget_s
+    ratio = BASE_QOS_BUDGET_S / qos_budget_s
+    return ratio * ratio if qos_budget_s < BASE_QOS_BUDGET_S else ratio
 
 
 def schedule_for_qos(qos_budget_s: float) -> QoSScanSchedule:
