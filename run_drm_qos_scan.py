@@ -65,10 +65,10 @@ def build_jobs(
     for qos_budget_s in qos_budgets:
         schedule = schedule_for_qos(qos_budget_s)
         qos_tag = f"qos{schedule.qos_budget_s:g}"
-        base = output_root / qos_tag
+        base = output_root / qos_tag / pipeline.pipeline_id
         for level in levels:
             order = [int(node) for node in orders["drm_ho"][level]["order"]]
-            output = run_dir(base, pipeline, level)
+            output = base / "baseline" / level / "td3_bc"
             command = build_command(
                 pipeline=pipeline,
                 level=level,
