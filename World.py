@@ -20,6 +20,7 @@ class World(object):
     ARRIVAL_REWARD = 50.0      # reaching a waypoint with its upload complete
     COMPLETION_REWARD = 200.0
     INFEASIBLE_PENALTY = 1000.0  # QoS violation, timeout, or early arrival
+    QOS_VIOLATION_PENALTY = 1000.0
     FEASIBLE_COMPLETION_REWARD = 2000.0
     INFEASIBLE_COMPLETION_PENALTY = 2000.0
     BOUNDARY_SCALE = 100.0
@@ -59,6 +60,7 @@ class World(object):
                  arrival_reward=None,
                  completion_reward=None,
                  infeasible_penalty=None,
+                 qos_violation_penalty=None,
                  feasible_completion_reward=None,
                  infeasible_completion_penalty=None,
                  acceptance_radius_override_m=None,
@@ -125,6 +127,8 @@ class World(object):
             self.COMPLETION_REWARD = float(completion_reward)
         if infeasible_penalty is not None:
             self.INFEASIBLE_PENALTY = float(infeasible_penalty)
+        if qos_violation_penalty is not None:
+            self.QOS_VIOLATION_PENALTY = float(qos_violation_penalty)
         if feasible_completion_reward is not None:
             self.FEASIBLE_COMPLETION_REWARD = float(
                 feasible_completion_reward
@@ -698,7 +702,7 @@ class World(object):
             self.qos_violated = True
             reward += self.add_scaled_term(
                 "qos",
-                -self.INFEASIBLE_PENALTY * self.qos_reward_weight,
+                -self.QOS_VIOLATION_PENALTY * self.qos_reward_weight,
             )
             if self.qos_enforcement == "hard":
                 self.terminal = False

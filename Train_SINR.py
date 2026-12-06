@@ -142,6 +142,21 @@ def create_parser():
     )
     parser.add_argument("--outage_risk_weight", type=float, default=20.0)
     parser.add_argument("--contiguous_outage_weight", type=float, default=0.0)
+    parser.add_argument(
+        "--qos_violation_penalty",
+        type=float,
+        default=World.QOS_VIOLATION_PENALTY,
+    )
+    parser.add_argument(
+        "--feasible_completion_reward",
+        type=float,
+        default=World.FEASIBLE_COMPLETION_REWARD,
+    )
+    parser.add_argument(
+        "--infeasible_completion_penalty",
+        type=float,
+        default=World.INFEASIBLE_COMPLETION_PENALTY,
+    )
     parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
     parser.add_argument("--upload_delay_weight", type=float, default=10.0)
     parser.add_argument("--upload_rate_weight", type=float, default=5.0)
@@ -616,6 +631,9 @@ world_kwargs = dict(
     acceptance_radius_override_m=args.acceptance_radius_m,
     arrival_mode=args.arrival_mode,
     bandwidth_mhz=PROTOCOL.bandwidth_mhz if FINAL_PROTOCOL else 20.0,
+    qos_violation_penalty=args.qos_violation_penalty,
+    feasible_completion_reward=args.feasible_completion_reward,
+    infeasible_completion_penalty=args.infeasible_completion_penalty,
 )
 if args.reward_profile == "progress4":
     world_kwargs.update(progress_weight=4.0)
@@ -625,6 +643,7 @@ elif args.reward_profile == "strong_progress":
         arrival_reward=100.0,
         completion_reward=400.0,
         infeasible_penalty=200.0,
+        qos_violation_penalty=200.0,
     )
 if FINAL_PROTOCOL:
     world_kwargs["protocol_mode"] = "final"
@@ -716,6 +735,7 @@ if args.preflight_only:
         "arrival_reward": float(world.ARRIVAL_REWARD),
         "completion_reward": float(world.COMPLETION_REWARD),
         "infeasible_penalty": float(world.INFEASIBLE_PENALTY),
+        "qos_violation_penalty": float(world.QOS_VIOLATION_PENALTY),
         "feasible_completion_reward": float(
             world.FEASIBLE_COMPLETION_REWARD
         ),
