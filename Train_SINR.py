@@ -158,6 +158,9 @@ def create_parser():
         default=World.INFEASIBLE_COMPLETION_PENALTY,
     )
     parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
+    parser.add_argument("--a2g_upload_margin_weight", type=float, default=0.0)
+    parser.add_argument("--a2g_upload_safety_margin_s", type=float, default=2.0)
+    parser.add_argument("--a2g_upload_slowdown_speed_mps", type=float, default=0.0)
     parser.add_argument("--upload_delay_weight", type=float, default=10.0)
     parser.add_argument("--upload_rate_weight", type=float, default=5.0)
     parser.add_argument(
@@ -487,6 +490,21 @@ if not 0.0 <= args.navigation_speed_floor_mps <= PROTOCOL.speed_max_mps:
     parser.error("--navigation_speed_floor_mps is outside the legal speed range")
 if args.navigation_goal_radius_m <= 0.0:
     parser.error("--navigation_goal_radius_m must be positive")
+if args.a2g_upload_margin_weight < 0.0:
+    parser.error("--a2g_upload_margin_weight must be non-negative")
+if args.a2g_upload_safety_margin_s < 0.0:
+    parser.error("--a2g_upload_safety_margin_s must be non-negative")
+if not 0.0 <= args.a2g_upload_slowdown_speed_mps <= PROTOCOL.speed_max_mps:
+    parser.error("--a2g_upload_slowdown_speed_mps is outside the legal speed range")
+if args.a2g_upload_margin_weight > 0.0:
+    if args.a2g_blind:
+        parser.error("A2G upload-margin guidance requires A2G observability")
+    if args.a2g_upload_slowdown_speed_mps <= 0.0:
+        parser.error("A2G upload-margin guidance requires a slowdown speed")
+    if args.a2g_upload_slowdown_speed_mps >= args.navigation_speed_floor_mps:
+        parser.error(
+            "A2G upload slowdown speed must be below the normal navigation floor"
+        )
 if args.boundary_guard_margin_m < 0.0:
     parser.error("--boundary_guard_margin_m must be non-negative")
 if args.boundary_heading_projection and not FINAL_PROTOCOL:
@@ -714,6 +732,18 @@ if args.preflight_only:
     "heading_residual_limit_deg": args.heading_residual_limit_deg,
     "navigation_speed_floor_mps": args.navigation_speed_floor_mps,
     "navigation_goal_radius_m": args.navigation_goal_radius_m,
+    "a2g_upload_slowdown_enabled": bool(
+        training_reward_config.a2g_upload_margin_weight > 0.0
+        and args.a2g_upload_slowdown_speed_mps > 0.0
+        and not args.a2g_blind
+    ),
+    "a2g_upload_slowdown_speed_mps": args.a2g_upload_slowdown_speed_mps,
+    "a2g_upload_safety_margin_s": (
+        training_reward_config.a2g_upload_safety_margin_s
+    ),
+    "a2g_snr_min_db": float(world.a2g_snr_min),
+    "a2g_snr_max_db": float(world.a2g_snr_max),
+    "max_payload_mb": float(world.max_payload),
     "actor_learning_rate": args.actor_learning_rate,
     "critic_learning_rate": args.critic_learning_rate,
     "actor_update_frequency": args.actor_update_frequency,
@@ -749,6 +779,12 @@ if args.preflight_only:
         ),
         "a2g_potential_weight": float(
             training_reward_config.a2g_potential_weight
+        ),
+        "a2g_upload_margin_weight": float(
+            training_reward_config.a2g_upload_margin_weight
+        ),
+        "a2g_upload_safety_margin_s": float(
+            training_reward_config.a2g_upload_safety_margin_s
         ),
         "upload_delay_weight": float(training_reward_config.upload_delay_weight),
         "upload_rate_weight": float(training_reward_config.upload_rate_weight),
@@ -832,6 +868,19 @@ kwargs = {
         "boundary_heading_projection": args.boundary_heading_projection,
         "boundary_guard_margin_m": args.boundary_guard_margin_m,
         "zero_heading_residual_init": not args.random_heading_residual_init,
+        "a2g_upload_slowdown_enabled": bool(
+            training_reward_config.a2g_upload_margin_weight > 0.0
+            and args.a2g_upload_slowdown_speed_mps > 0.0
+            and not args.a2g_blind
+        ),
+        "a2g_upload_slowdown_speed_mps": args.a2g_upload_slowdown_speed_mps,
+        "a2g_upload_safety_margin_s": (
+            training_reward_config.a2g_upload_safety_margin_s
+        ),
+        "a2g_snr_min_db": float(world.a2g_snr_min),
+        "a2g_snr_max_db": float(world.a2g_snr_max),
+        "bandwidth_mhz": float(world.BandWidth),
+        "max_payload_mb": float(world.max_payload),
 }
 model = TD3(**kwargs)
 model_path = str(output_paths["model_prefix"])

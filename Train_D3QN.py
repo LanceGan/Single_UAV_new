@@ -99,6 +99,9 @@ def create_parser():
     parser.add_argument("--outage_risk_weight", type=float, default=20.0)
     parser.add_argument("--contiguous_outage_weight", type=float, default=0.0)
     parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
+    parser.add_argument("--a2g_upload_margin_weight", type=float, default=0.0)
+    parser.add_argument("--a2g_upload_safety_margin_s", type=float, default=2.0)
+    parser.add_argument("--a2g_upload_slowdown_speed_mps", type=float, default=0.0)
     parser.add_argument("--upload_delay_weight", type=float, default=10.0)
     parser.add_argument("--upload_rate_weight", type=float, default=5.0)
     parser.add_argument(
@@ -671,6 +674,14 @@ def run_training(
                 0.0
                 if a2g_blind
                 else float(training_reward_config.a2g_potential_weight)
+            ),
+            "a2g_upload_margin_weight": (
+                0.0
+                if a2g_blind
+                else float(training_reward_config.a2g_upload_margin_weight)
+            ),
+            "a2g_upload_safety_margin_s": float(
+                training_reward_config.a2g_upload_safety_margin_s
             ),
             "upload_delay_weight": float(
                 training_reward_config.upload_delay_weight

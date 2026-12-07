@@ -14,6 +14,8 @@ class TrainingRewardConfig:
     outage_risk_weight: float = 20.0
     contiguous_outage_weight: float = 0.0
     a2g_potential_weight: float = 0.0
+    a2g_upload_margin_weight: float = 0.0
+    a2g_upload_safety_margin_s: float = 2.0
     upload_delay_weight: float = 10.0
     upload_rate_weight: float = 5.0
     upload_rate_reference_mb_s: float = 10.0
@@ -26,6 +28,8 @@ class TrainingRewardConfig:
             raise ValueError("progress_speed_weight must be in [0, 1]")
         if self.upload_rate_reference_mb_s <= 0.0:
             raise ValueError("upload rate reference must be positive")
+        if self.a2g_upload_safety_margin_s < 0.0:
+            raise ValueError("A2G upload safety margin must be non-negative")
 
 
 def reward_config_from_args(args) -> TrainingRewardConfig:
@@ -42,6 +46,12 @@ def reward_config_from_args(args) -> TrainingRewardConfig:
         ),
         a2g_potential_weight=float(
             getattr(args, "a2g_potential_weight", 0.0)
+        ),
+        a2g_upload_margin_weight=float(
+            getattr(args, "a2g_upload_margin_weight", 0.0)
+        ),
+        a2g_upload_safety_margin_s=float(
+            getattr(args, "a2g_upload_safety_margin_s", 2.0)
         ),
         upload_delay_weight=float(
             getattr(args, "upload_delay_weight", 10.0)
@@ -137,6 +147,46 @@ def apply_training_reward_shaping(
         a2g_potential_s = (
             config.a2g_potential_weight * potential_delta
         )
+    a2g_upload_margin_s = 0.0
+    if (
+        config.a2g_upload_margin_weight > 0.0
+        and pending_upload
+        and not bool(getattr(world, "a2g_blind", True))
+    ):
+        bandwidth_mhz = float(getattr(world, "BandWidth", 10.0))
+        mean_rate_mb_s = data_rate_mb_s(
+            float(getattr(world, "current_a2g_snr", 0.0)),
+            bandwidth_mhz,
+        )
+        upload_time_s = float(getattr(world, "data_size", 0.0)) / max(
+            mean_rate_mb_s,
+            1e-12,
+        )
+        remaining_distance_m = max(
+            0.0,
+            float(getattr(world, "target_dis", 0.0)) * 100.0
+            - float(getattr(world, "distance", 0.0)) * 100.0,
+        )
+        executed_speed_mps = float(
+            getattr(world, "last_executed_speed_mps", 0.0)
+        )
+        arrival_time_s = (
+            remaining_distance_m / executed_speed_mps
+            if executed_speed_mps > 1e-9
+            else float("inf")
+        )
+        upload_margin_s = arrival_time_s - upload_time_s
+        setattr(world, "last_upload_margin_s", upload_margin_s)
+        deficit_s = max(
+            0.0,
+            config.a2g_upload_safety_margin_s - upload_margin_s,
+        )
+        a2g_upload_margin_s = (
+            -config.a2g_upload_margin_weight
+            * deficit_s
+            * deficit_s
+            * delta_t
+        )
 
     total = 0.0
     for name, value in (
@@ -145,6 +195,7 @@ def apply_training_reward_shaping(
         ("upload_delay", upload_delay_s),
         ("map_upload_rate", upload_rate_s),
         ("a2g_potential", a2g_potential_s),
+        ("a2g_upload_margin", a2g_upload_margin_s),
     ):
         if value:
             total += float(world.add_scaled_term(name, value))

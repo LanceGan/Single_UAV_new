@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v12-common-guidance"
+PROFILE_VERSION = "e5-official-v13-a2g-upload-feasibility"
 
 
 @dataclass(frozen=True)
@@ -57,6 +57,9 @@ class LaunchProfile:
     outage_risk_weight: float = 20.0
     contiguous_outage_weight: float = 100.0
     a2g_potential_weight: float = 0.0
+    a2g_upload_margin_weight: float = 0.0
+    a2g_upload_safety_margin_s: float = 2.0
+    a2g_upload_slowdown_speed_mps: float = 0.0
     upload_delay_weight: float = 10.0
     upload_rate_weight: float = 0.0
     upload_rate_reference_mb_s: float = 10.0
@@ -91,7 +94,22 @@ DRM_HO_PROFILE = replace(
     outage_risk_weight=40.0,
     contiguous_outage_weight=200.0,
     a2g_potential_weight=20.0,
+    a2g_upload_margin_weight=100.0,
+    a2g_upload_safety_margin_s=2.0,
+    a2g_upload_slowdown_speed_mps=5.0,
     upload_rate_weight=10.0,
+)
+
+DRM_HO_A2G_BLIND_ABLATION_PROFILE = replace(
+    DRM_HO_PROFILE,
+    name="drm_ho_a2g_blind_ablation",
+    a2g_blind=True,
+    state_dim=7,
+    a2g_potential_weight=0.0,
+    a2g_upload_margin_weight=0.0,
+    a2g_upload_slowdown_speed_mps=0.0,
+    upload_delay_weight=0.0,
+    upload_rate_weight=0.0,
 )
 
 EEGA_TD3_PROFILE = LaunchProfile(
@@ -132,7 +150,7 @@ CAPUD_PPO_PROFILE = LaunchProfile(
 CAPUD_PPO_E5_PROFILE = replace(
     CAPUD_PPO_PROFILE,
     name="capud_ppo_e5_random_navigation",
-    heading_residual_limit_deg=45.0,
+    heading_residual_limit_deg=30.0,
     navigation_speed_floor_mps=5.0,
     random_heading_residual_init=True,
 )
@@ -190,7 +208,7 @@ CA_TD3_E5_BLIND_PROFILE = replace(
     name="ca_td3_e5_blind",
     a2g_blind=True,
     state_dim=7,
-    heading_residual_limit_deg=45.0,
+    heading_residual_limit_deg=30.0,
     navigation_speed_floor_mps=5.0,
     random_heading_residual_init=True,
     a2g_potential_weight=0.0,
@@ -200,7 +218,7 @@ CA_TD3_E5_BLIND_PROFILE = replace(
 EEGA_TD3_REPAIR_PROFILE = replace(
     EEGA_TD3_PROFILE,
     name="eega_td3_repair",
-    heading_residual_limit_deg=45.0,
+    heading_residual_limit_deg=30.0,
     target_bearing_anchor_weight=0.0,
     target_bearing_pretrain_updates=0,
     target_bearing_pretrain_samples=0,
@@ -221,7 +239,7 @@ SA_D3QN_REPAIR_PROFILE = replace(
     SA_D3QN_PROFILE,
     name="sa_d3qn_repair",
     target_bearing_anchor_weight=0.0,
-    navigation_heading_limit_deg=45.0,
+    navigation_heading_limit_deg=30.0,
     rollback_on_regression=False,
     learning_rate=1e-4,
     outage_risk_weight=40.0,
@@ -234,6 +252,7 @@ PROFILES = {
     for profile in (
         CA_TD3_PROFILE,
         DRM_HO_PROFILE,
+        DRM_HO_A2G_BLIND_ABLATION_PROFILE,
         CAPUD_PPO_PROFILE,
         CA_TD3_REPAIR_PROFILE,
         CA_TD3_E5_BLIND_PROFILE,
@@ -348,6 +367,16 @@ def navigation_cli_args(profile: LaunchProfile | str) -> list[str]:
                 _number(profile.navigation_goal_radius_m),
             ]
         )
+    if (
+        profile.a2g_upload_margin_weight > 0.0
+        and profile.a2g_upload_slowdown_speed_mps > 0.0
+    ):
+        args.extend(
+            [
+                "--a2g_upload_slowdown_speed_mps",
+                _number(profile.a2g_upload_slowdown_speed_mps),
+            ]
+        )
     return args
 
 
@@ -363,6 +392,10 @@ def reward_cli_args(profile: LaunchProfile | str) -> list[str]:
         _number(profile.contiguous_outage_weight),
         "--a2g_potential_weight",
         _number(profile.a2g_potential_weight),
+        "--a2g_upload_margin_weight",
+        _number(profile.a2g_upload_margin_weight),
+        "--a2g_upload_safety_margin_s",
+        _number(profile.a2g_upload_safety_margin_s),
         "--upload_delay_weight",
         _number(profile.upload_delay_weight),
         "--upload_rate_weight",
@@ -546,6 +579,9 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         "outage_risk_weight",
         "contiguous_outage_weight",
         "a2g_potential_weight",
+        "a2g_upload_margin_weight",
+        "a2g_upload_safety_margin_s",
+        "a2g_upload_slowdown_speed_mps",
         "upload_delay_weight",
         "upload_rate_weight",
         "upload_rate_reference_mb_s",

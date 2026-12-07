@@ -43,6 +43,11 @@ def _config(profile):
         "outage_risk_weight": profile.outage_risk_weight,
         "contiguous_outage_weight": profile.contiguous_outage_weight,
         "a2g_potential_weight": profile.a2g_potential_weight,
+        "a2g_upload_margin_weight": profile.a2g_upload_margin_weight,
+        "a2g_upload_safety_margin_s": profile.a2g_upload_safety_margin_s,
+        "a2g_upload_slowdown_speed_mps": (
+            profile.a2g_upload_slowdown_speed_mps
+        ),
         "upload_delay_weight": profile.upload_delay_weight,
         "upload_rate_weight": profile.upload_rate_weight,
         "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,
@@ -142,7 +147,28 @@ def test_drm_ho_removes_lookahead_and_strengthens_guidance():
     assert profile.outage_risk_weight == 40.0
     assert profile.contiguous_outage_weight == 200.0
     assert profile.a2g_potential_weight == 20.0
+    assert profile.a2g_upload_margin_weight == 100.0
+    assert profile.a2g_upload_safety_margin_s == 2.0
+    assert profile.a2g_upload_slowdown_speed_mps == 5.0
     assert profile.upload_rate_weight == 10.0
+
+
+def test_a2g_upload_margin_and_slowdown_are_drm_only():
+    args = profiles.navigation_cli_args(profiles.DRM_HO_PROFILE)
+    assert args[args.index("--a2g_upload_slowdown_speed_mps") + 1] == "5"
+
+    for profile in (
+        profiles.CA_TD3_E5_BLIND_PROFILE,
+        profiles.EEGA_TD3_REPAIR_PROFILE,
+        profiles.CAPUD_PPO_E5_PROFILE,
+        profiles.SA_D3QN_REPAIR_PROFILE,
+        profiles.DRM_HO_A2G_BLIND_ABLATION_PROFILE,
+    ):
+        assert profile.a2g_upload_margin_weight == 0.0
+        assert profile.a2g_upload_slowdown_speed_mps == 0.0
+        assert "--a2g_upload_slowdown_speed_mps" not in (
+            profiles.navigation_cli_args(profile)
+        )
 
 
 def test_all_profiles_disable_navigation_pretraining():
@@ -159,7 +185,16 @@ def test_profiles_freeze_reward_and_disable_rollback():
         assert profile.progress_weight == 4.0
         assert profile.outage_risk_weight == 40.0
         assert profile.contiguous_outage_weight == 200.0
-        assert profile.upload_delay_weight == 10.0
+        expected_upload_delay = (
+            0.0
+            if profile.name == "drm_ho_a2g_blind_ablation"
+            else 10.0
+        )
+        assert profile.upload_delay_weight == expected_upload_delay
+        expected_margin_weight = (
+            100.0 if profile.name == "drm_ho_no_lookahead_guidance" else 0.0
+        )
+        assert profile.a2g_upload_margin_weight == expected_margin_weight
         assert profile.rollback_on_regression is False
     assert profiles.DRM_HO_PROFILE.upload_delay_weight == 10.0
     assert profiles.DRM_HO_PROFILE.a2g_potential_weight == 20.0
@@ -178,6 +213,21 @@ def test_profiles_freeze_reward_and_disable_rollback():
         assert profile.upload_rate_weight == 0.0
 
 
+def test_drm_a2g_blind_ablation_removes_every_a2g_guidance_path():
+    aware = profiles.DRM_HO_PROFILE
+    blind = profiles.DRM_HO_A2G_BLIND_ABLATION_PROFILE
+
+    assert blind.state_dim == aware.state_dim - 1
+    assert blind.a2g_blind and not aware.a2g_blind
+    assert blind.variant == aware.variant == "baseline"
+    assert blind.map_neighborhood_steps == aware.map_neighborhood_steps == 1
+    assert blind.a2g_potential_weight == 0.0
+    assert blind.a2g_upload_margin_weight == 0.0
+    assert blind.a2g_upload_slowdown_speed_mps == 0.0
+    assert blind.upload_delay_weight == 0.0
+    assert blind.upload_rate_weight == 0.0
+
+
 def test_e5_distance_pipeline_is_a2g_blind_without_changing_e3_visible_profile():
     assert not profiles.CA_TD3_REPAIR_PROFILE.a2g_blind
     assert profiles.CA_TD3_E5_BLIND_PROFILE.a2g_blind
@@ -189,7 +239,7 @@ def test_e5_distance_pipeline_is_a2g_blind_without_changing_e3_visible_profile()
 def test_capud_profile_uses_common_navigation_interface():
     profile = profiles.CAPUD_PPO_E5_PROFILE
     assert profile.heading_representation == "target_bearing_residual"
-    assert profile.heading_residual_limit_deg == 45.0
+    assert profile.heading_residual_limit_deg == 30.0
     assert profile.navigation_speed_floor_mps == 5.0
     assert profile.navigation_goal_radius_m == 10.0
     assert profile.random_heading_residual_init is True
@@ -207,22 +257,22 @@ def test_final_learning_profiles_use_mixed_heading_parameterization():
     assert profiles.CA_TD3_E5_BLIND_PROFILE.heading_representation == (
         "target_bearing_residual"
     )
-    assert profiles.CA_TD3_E5_BLIND_PROFILE.heading_residual_limit_deg == 45.0
+    assert profiles.CA_TD3_E5_BLIND_PROFILE.heading_residual_limit_deg == 30.0
     assert profiles.CA_TD3_E5_BLIND_PROFILE.navigation_speed_floor_mps == 5.0
     assert profiles.CA_TD3_E5_BLIND_PROFILE.random_heading_residual_init
     assert profiles.EEGA_TD3_REPAIR_PROFILE.heading_representation == (
         "target_bearing_residual"
     )
-    assert profiles.EEGA_TD3_REPAIR_PROFILE.heading_residual_limit_deg == 45.0
+    assert profiles.EEGA_TD3_REPAIR_PROFILE.heading_residual_limit_deg == 30.0
     assert profiles.EEGA_TD3_REPAIR_PROFILE.navigation_speed_floor_mps == 5.0
     assert profiles.EEGA_TD3_REPAIR_PROFILE.random_heading_residual_init
     assert profiles.CAPUD_PPO_E5_PROFILE.heading_representation == (
         "target_bearing_residual"
     )
-    assert profiles.CAPUD_PPO_E5_PROFILE.heading_residual_limit_deg == 45.0
+    assert profiles.CAPUD_PPO_E5_PROFILE.heading_residual_limit_deg == 30.0
     assert profiles.CAPUD_PPO_E5_PROFILE.navigation_speed_floor_mps == 5.0
     assert profiles.CAPUD_PPO_E5_PROFILE.random_heading_residual_init
-    assert profiles.SA_D3QN_REPAIR_PROFILE.navigation_heading_limit_deg == 45.0
+    assert profiles.SA_D3QN_REPAIR_PROFILE.navigation_heading_limit_deg == 30.0
 
 
 def test_d3qn_profile_uses_standard_epsilon_decay_and_no_demo_teacher():

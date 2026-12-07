@@ -344,6 +344,19 @@ def execute(job: ReplayJob, *, stall_slots: int) -> dict:
         max_distance=context.dist_max,
         max_action_value=context.max_speed_mps,
         final_action_order=True,
+        heading_representation=context.heading_representation,
+        heading_residual_limit_rad=context.heading_residual_limit_rad,
+        navigation_speed_floor_mps=context.navigation_speed_floor_mps,
+        navigation_goal_radius_m=context.navigation_goal_radius_m,
+        boundary_heading_projection=context.boundary_heading_projection,
+        boundary_guard_margin_m=context.boundary_guard_margin_m,
+        a2g_upload_slowdown_enabled=context.a2g_upload_slowdown_enabled,
+        a2g_upload_slowdown_speed_mps=context.a2g_upload_slowdown_speed_mps,
+        a2g_upload_safety_margin_s=context.a2g_upload_safety_margin_s,
+        a2g_snr_min_db=context.a2g_snr_min_db,
+        a2g_snr_max_db=context.a2g_snr_max_db,
+        bandwidth_mhz=context.bandwidth_mhz,
+        max_payload_mb=context.max_payload_mb,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)

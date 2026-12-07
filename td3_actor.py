@@ -153,6 +153,13 @@ class TargetBearingResidualActor(nn.Module):
         boundary_area_m=PROTOCOL.area_m,
         boundary_delta_t_s=PROTOCOL.delta_t_s,
         zero_heading_residual_init=True,
+        a2g_upload_slowdown_enabled=False,
+        a2g_upload_slowdown_speed_mps=0.0,
+        a2g_upload_safety_margin_s=0.0,
+        a2g_snr_min_db=None,
+        a2g_snr_max_db=None,
+        bandwidth_mhz=None,
+        max_payload_mb=None,
     ):
         super().__init__()
         self.l1 = nn.Linear(state_dim, net_width)
@@ -171,6 +178,27 @@ class TargetBearingResidualActor(nn.Module):
         self.zero_heading_residual_init = bool(
             zero_heading_residual_init
         )
+        self.a2g_upload_slowdown_enabled = bool(
+            a2g_upload_slowdown_enabled
+        )
+        self.a2g_upload_slowdown_speed_mps = float(
+            a2g_upload_slowdown_speed_mps
+        )
+        self.a2g_upload_safety_margin_s = float(
+            a2g_upload_safety_margin_s
+        )
+        self.a2g_snr_min_db = (
+            None if a2g_snr_min_db is None else float(a2g_snr_min_db)
+        )
+        self.a2g_snr_max_db = (
+            None if a2g_snr_max_db is None else float(a2g_snr_max_db)
+        )
+        self.bandwidth_mhz = (
+            None if bandwidth_mhz is None else float(bandwidth_mhz)
+        )
+        self.max_payload_mb = (
+            None if max_payload_mb is None else float(max_payload_mb)
+        )
         if not 0.0 < self.heading_residual_limit_rad <= math.pi:
             raise ValueError(
                 "heading_residual_limit_rad must be in (0, pi]"
@@ -185,6 +213,55 @@ class TargetBearingResidualActor(nn.Module):
             raise ValueError("boundary_guard_margin_m must be non-negative")
         if self.boundary_area_m <= 0.0 or self.boundary_delta_t_s <= 0.0:
             raise ValueError("boundary area and delta_t must be positive")
+        if not 0.0 <= self.a2g_upload_slowdown_speed_mps <= float(
+            maxaction[0]
+        ):
+            raise ValueError(
+                "a2g upload slowdown speed must be in [0, max speed]"
+            )
+        if self.a2g_upload_safety_margin_s < 0.0:
+            raise ValueError(
+                "a2g upload safety margin must be non-negative"
+            )
+        if self.a2g_upload_slowdown_enabled:
+            if not (
+                self.a2g_upload_slowdown_speed_mps
+                < self.navigation_speed_floor_mps
+            ):
+                raise ValueError(
+                    "a2g upload slowdown speed must be below the normal speed floor"
+                )
+            if not (
+                0.0 <= self.a2g_upload_slowdown_speed_mps
+                <= float(maxaction[0])
+            ):
+                raise ValueError(
+                    "a2g upload slowdown speed must be a legal speed"
+                )
+            if state_dim < 7:
+                raise ValueError(
+                    "a2g upload slowdown requires A2G and pending-data features"
+                )
+            if any(
+                value is None
+                for value in (
+                    self.a2g_snr_min_db,
+                    self.a2g_snr_max_db,
+                    self.bandwidth_mhz,
+                    self.max_payload_mb,
+                )
+            ):
+                raise ValueError(
+                    "a2g upload slowdown requires map-rate and payload metadata"
+                )
+            if self.a2g_snr_max_db <= self.a2g_snr_min_db:
+                raise ValueError(
+                    "a2g SNR maximum must exceed its minimum"
+                )
+            if self.bandwidth_mhz <= 0.0 or self.max_payload_mb <= 0.0:
+                raise ValueError(
+                    "bandwidth and maximum payload must be positive"
+                )
         if self.zero_heading_residual_init:
             nn.init.zeros_(self.heading_residual_head.weight)
             nn.init.zeros_(self.heading_residual_head.bias)
@@ -208,16 +285,63 @@ class TargetBearingResidualActor(nn.Module):
             target_distance_m = torch.sqrt(
                 state[:, 2].square() + state[:, 3].square()
             ).unsqueeze(1) * 2000.0
+            speed_floor = torch.full_like(
+                speed,
+                self.navigation_speed_floor_mps,
+            )
+            if self.a2g_upload_slowdown_enabled:
+                snr_span = self.a2g_snr_max_db - self.a2g_snr_min_db
+                mean_a2g_snr_db = (
+                    self.a2g_snr_min_db + state[:, 6:7] * snr_span
+                )
+                mean_rate_mb_s = (
+                    self.bandwidth_mhz
+                    * torch.log2(
+                        1.0 + torch.pow(10.0, mean_a2g_snr_db / 10.0)
+                    )
+                    / 8.0
+                )
+                remaining_payload_mb = (
+                    state[:, 4:5].clamp_min(0.0)
+                    * self.max_payload_mb
+                )
+                remaining_to_arrival_m = (
+                    target_distance_m - self.navigation_goal_radius_m
+                ).clamp_min(0.0)
+                normal_executed_speed = torch.maximum(
+                    speed,
+                    torch.full_like(
+                        speed,
+                        self.navigation_speed_floor_mps,
+                    ),
+                )
+                arrival_time_s = (
+                    remaining_to_arrival_m
+                    / normal_executed_speed.clamp_min(1e-6)
+                )
+                upload_time_s = (
+                    remaining_payload_mb
+                    / mean_rate_mb_s.clamp_min(1e-6)
+                )
+                tight_upload = (
+                    (remaining_payload_mb > 1e-9)
+                    & (target_distance_m > self.navigation_goal_radius_m)
+                    & (
+                        arrival_time_s
+                        < upload_time_s + self.a2g_upload_safety_margin_s
+                    )
+                )
+                speed_floor = torch.where(
+                    tight_upload,
+                    torch.full_like(
+                        speed,
+                        self.a2g_upload_slowdown_speed_mps,
+                    ),
+                    speed_floor,
+                )
             speed = torch.where(
                 target_distance_m > self.navigation_goal_radius_m,
-                torch.maximum(
-                    speed,
-                    torch.as_tensor(
-                        self.navigation_speed_floor_mps,
-                        dtype=speed.dtype,
-                        device=speed.device,
-                    ),
-                ),
+                torch.maximum(speed, speed_floor),
                 speed,
             )
         action = torch.cat([speed, heading.unsqueeze(1)], dim=1)

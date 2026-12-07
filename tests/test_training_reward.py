@@ -20,6 +20,9 @@ class _RewardWorld:
     outage_probability_threshold = 0.5
     data_rate = 5.0
     data_size = 10.0
+    target_dis = 1.0
+    distance = 0.1
+    last_executed_speed_mps = 10.0
 
     def __init__(self, *, blind: bool, pending: bool):
         self.a2g_blind = blind
@@ -40,6 +43,8 @@ def test_reward_config_defaults_are_consistent_across_trainers():
     assert config.outage_risk_weight == 20.0
     assert config.contiguous_outage_weight == 0.0
     assert config.a2g_potential_weight == 0.0
+    assert config.a2g_upload_margin_weight == 0.0
+    assert config.a2g_upload_safety_margin_s == 2.0
     assert config.upload_delay_weight == 10.0
     assert config.upload_rate_weight == 5.0
 
@@ -120,3 +125,34 @@ def test_a2g_potential_is_zero_without_previous_state_or_pending_upload():
         previous_a2g_snr_db=20.0,
     )
     assert "a2g_potential" not in completed.terms
+
+
+def test_a2g_upload_margin_penalizes_insufficient_transfer_time():
+    world = _RewardWorld(blind=False, pending=True)
+    world.data_size = 100.0
+
+    total = apply_training_reward_shaping(
+        world,
+        TrainingRewardConfig(a2g_upload_margin_weight=100.0),
+    )
+
+    assert world.last_upload_margin_s < 0.0
+    assert world.terms["a2g_upload_margin"] < 0.0
+    assert total == pytest.approx(sum(world.terms.values()))
+
+
+def test_a2g_upload_margin_is_disabled_for_blind_or_completed_uploads():
+    blind = _RewardWorld(blind=True, pending=True)
+    blind.data_size = 100.0
+    apply_training_reward_shaping(
+        blind,
+        TrainingRewardConfig(a2g_upload_margin_weight=100.0),
+    )
+    assert "a2g_upload_margin" not in blind.terms
+
+    completed = _RewardWorld(blind=False, pending=False)
+    apply_training_reward_shaping(
+        completed,
+        TrainingRewardConfig(a2g_upload_margin_weight=100.0),
+    )
+    assert "a2g_upload_margin" not in completed.terms

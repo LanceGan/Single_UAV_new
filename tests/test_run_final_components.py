@@ -110,7 +110,7 @@ def test_e1_d3qn_drops_old_mapguide_pretraining(monkeypatch, tmp_path):
     assert command[command.index("--target_bearing_pretrain_updates") + 1] == "0"
     assert command[command.index("--target_bearing_anchor_weight") + 1] == "0"
     assert command[command.index("--learning_rate") + 1] == "0.0001"
-    assert command[command.index("--navigation_heading_limit_deg") + 1] == "45"
+    assert command[command.index("--navigation_heading_limit_deg") + 1] == "30"
     assert "--rollback_on_regression" not in command
     assert command[command.index("--epsilon_start") + 1] == "1"
     assert command[command.index("--epsilon_end") + 1] == "0.05"
@@ -214,6 +214,11 @@ def _valid_config(job):
         "outage_risk_weight": profile.outage_risk_weight,
         "contiguous_outage_weight": profile.contiguous_outage_weight,
         "a2g_potential_weight": profile.a2g_potential_weight,
+        "a2g_upload_margin_weight": profile.a2g_upload_margin_weight,
+        "a2g_upload_safety_margin_s": profile.a2g_upload_safety_margin_s,
+        "a2g_upload_slowdown_speed_mps": (
+            profile.a2g_upload_slowdown_speed_mps
+        ),
         "upload_delay_weight": profile.upload_delay_weight,
         "upload_rate_weight": profile.upload_rate_weight,
         "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,

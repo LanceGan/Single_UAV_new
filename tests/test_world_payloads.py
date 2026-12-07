@@ -511,7 +511,7 @@ def test_outage_slots_are_not_rewarded_per_slot(monkeypatch):
     assert set(world.reward_summary()) == {"time", "delay", "progress", "boundary", "idle", "upload", "arrival",
                                             "completion", "feasible_completion",
                                             "infeasible_completion", "incomplete_upload",
-                                            "timeout", "qos"}
+                                            "timeout", "qos", "a2g_upload_margin"}
 
 
 def test_zero_payload_point_needs_no_upload_and_never_divides_by_zero(monkeypatch):

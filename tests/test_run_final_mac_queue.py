@@ -97,7 +97,7 @@ def test_learning_jobs_use_the_frozen_profile(monkeypatch):
     assert eega_args[eega_args.index("--heading_representation") + 1] == (
         "target_bearing_residual"
     )
-    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "45"
+    assert eega_args[eega_args.index("--heading_residual_limit_deg") + 1] == "30"
     assert eega_args[eega_args.index("--navigation_speed_floor_mps") + 1] == "5"
     assert "--random_heading_residual_init" in eega_args
     assert eega_args[eega_args.index("--target_bearing_pretrain_updates") + 1] == "0"
@@ -180,6 +180,11 @@ def _write_completed_run(job, root):
         "outage_risk_weight": profile.outage_risk_weight,
         "contiguous_outage_weight": profile.contiguous_outage_weight,
         "a2g_potential_weight": profile.a2g_potential_weight,
+        "a2g_upload_margin_weight": profile.a2g_upload_margin_weight,
+        "a2g_upload_safety_margin_s": profile.a2g_upload_safety_margin_s,
+        "a2g_upload_slowdown_speed_mps": (
+            profile.a2g_upload_slowdown_speed_mps
+        ),
         "upload_delay_weight": profile.upload_delay_weight,
         "upload_rate_weight": profile.upload_rate_weight,
         "upload_rate_reference_mb_s": profile.upload_rate_reference_mb_s,

@@ -92,6 +92,35 @@ def test_navigation_speed_floor_applies_only_outside_goal_radius():
     assert actor(near)[0, 0] < 5.0
 
 
+def test_a2g_upload_slowdown_lowers_floor_only_for_tight_upload():
+    actor = TargetBearingResidualActor(
+        8,
+        32,
+        torch.tensor([20.0, math.pi]),
+        navigation_speed_floor_mps=10.0,
+        navigation_goal_radius_m=10.0,
+        a2g_upload_slowdown_enabled=True,
+        a2g_upload_slowdown_speed_mps=5.0,
+        a2g_upload_safety_margin_s=2.0,
+        a2g_snr_min_db=20.0,
+        a2g_snr_max_db=40.0,
+        bandwidth_mhz=2.0,
+        max_payload_mb=147.0,
+    )
+    with torch.no_grad():
+        actor.speed_head.bias.fill_(-20.0)
+    tight = torch.zeros((1, 8), dtype=torch.float32)
+    tight[0, 2] = 0.2
+    tight[0, 3] = 0.2
+    tight[0, 4] = 1.0
+    tight[0, 6] = 0.5
+    normal = tight.clone()
+    normal[0, 4] = 0.0
+
+    assert actor(tight)[0, 0] == 5.0
+    assert actor(normal)[0, 0] == 10.0
+
+
 def test_boundary_heading_projection_uses_safe_target_bearing():
     actor = TargetBearingResidualActor(
         8,

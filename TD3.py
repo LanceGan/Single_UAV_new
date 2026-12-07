@@ -97,6 +97,13 @@ class TD3(object):
 			boundary_heading_projection=False,
 			boundary_guard_margin_m=0.0,
 			zero_heading_residual_init=True,
+			a2g_upload_slowdown_enabled=False,
+			a2g_upload_slowdown_speed_mps=0.0,
+			a2g_upload_safety_margin_s=0.0,
+			a2g_snr_min_db=None,
+			a2g_snr_max_db=None,
+			bandwidth_mhz=None,
+			max_payload_mb=None,
 	):
 		if action_order not in ("legacy", "final"):
 			raise ValueError("action_order must be 'legacy' or 'final'")
@@ -132,6 +139,13 @@ class TD3(object):
 					boundary_heading_projection=self.boundary_heading_projection,
 					boundary_guard_margin_m=self.boundary_guard_margin_m,
 					zero_heading_residual_init=zero_heading_residual_init,
+						a2g_upload_slowdown_enabled=a2g_upload_slowdown_enabled,
+						a2g_upload_slowdown_speed_mps=a2g_upload_slowdown_speed_mps,
+						a2g_upload_safety_margin_s=a2g_upload_safety_margin_s,
+						a2g_snr_min_db=a2g_snr_min_db,
+						a2g_snr_max_db=a2g_snr_max_db,
+						bandwidth_mhz=bandwidth_mhz,
+						max_payload_mb=max_payload_mb,
 			).to(self.device)
 		else:
 			actor_class = FinalActor if action_order == "final" else Actor

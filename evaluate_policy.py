@@ -151,6 +151,12 @@ class RunContext:
     boundary_guard_margin_m: float = 0.0
     progress_weight: float = 4.0
     progress_speed_weight: float = 0.0
+    a2g_upload_slowdown_enabled: bool = False
+    a2g_upload_slowdown_speed_mps: float = 0.0
+    a2g_upload_safety_margin_s: float = 2.0
+    a2g_snr_min_db: float | None = None
+    a2g_snr_max_db: float | None = None
+    max_payload_mb: float | None = None
     protocol: object = PROTOCOL
 
     @property
@@ -347,6 +353,35 @@ def load_run_context(
         raise ValueError(
             "run_config.json progress_speed_weight must be in [0, 1]"
         )
+    a2g_upload_margin_weight = float(
+        config.get("a2g_upload_margin_weight", 0.0)
+    )
+    a2g_upload_slowdown_speed_mps = float(
+        config.get("a2g_upload_slowdown_speed_mps", 0.0)
+    )
+    a2g_upload_safety_margin_s = float(
+        config.get("a2g_upload_safety_margin_s", 2.0)
+    )
+    if a2g_upload_margin_weight < 0.0:
+        raise ValueError("run_config.json A2G upload margin weight is negative")
+    if not 0.0 <= a2g_upload_slowdown_speed_mps <= PROTOCOL.speed_max_mps:
+        raise ValueError("run_config.json A2G slowdown speed is illegal")
+    if a2g_upload_safety_margin_s < 0.0:
+        raise ValueError("run_config.json A2G upload safety margin is negative")
+    a2g_upload_slowdown_enabled = bool(
+        final
+        and not a2g_blind
+        and a2g_upload_margin_weight > 0.0
+        and a2g_upload_slowdown_speed_mps > 0.0
+    )
+    a2g_snr_min_db = config.get("a2g_snr_min_db")
+    a2g_snr_max_db = config.get("a2g_snr_max_db")
+    if a2g_upload_slowdown_enabled and (
+        a2g_snr_min_db is None or a2g_snr_max_db is None
+    ):
+        radio_maps = FinalRadioMaps(PROTOCOL.map_directory)
+        a2g_snr_min_db = float(np.min(radio_maps.a2g_mean_snr_db_grid))
+        a2g_snr_max_db = float(np.max(radio_maps.a2g_mean_snr_db_grid))
     if a2g_blind and config["variant"] == "AB":
         raise ValueError("a2g_blind runs cannot use the AB map-neighborhood variant")
     map_neighborhood_steps = int(
@@ -427,6 +462,18 @@ def load_run_context(
         boundary_guard_margin_m=boundary_guard_margin_m,
         progress_weight=progress_weight,
         progress_speed_weight=progress_speed_weight,
+        a2g_upload_slowdown_enabled=a2g_upload_slowdown_enabled,
+        a2g_upload_slowdown_speed_mps=a2g_upload_slowdown_speed_mps,
+        a2g_upload_safety_margin_s=a2g_upload_safety_margin_s,
+        a2g_snr_min_db=(
+            None if a2g_snr_min_db is None else float(a2g_snr_min_db)
+        ),
+        a2g_snr_max_db=(
+            None if a2g_snr_max_db is None else float(a2g_snr_max_db)
+        ),
+        max_payload_mb=float(
+            config.get("max_payload_mb", np.max(payloads))
+        ),
     )
 
 
@@ -490,6 +537,13 @@ def load_actor(
     navigation_goal_radius_m=10.0,
     boundary_heading_projection=False,
     boundary_guard_margin_m=0.0,
+    a2g_upload_slowdown_enabled=False,
+    a2g_upload_slowdown_speed_mps=0.0,
+    a2g_upload_safety_margin_s=2.0,
+    a2g_snr_min_db=None,
+    a2g_snr_max_db=None,
+    bandwidth_mhz=None,
+    max_payload_mb=None,
 ):
     checkpoint = Path(checkpoint)
     if not checkpoint.is_file():
@@ -524,6 +578,13 @@ def load_actor(
                 navigation_goal_radius_m=navigation_goal_radius_m,
                 boundary_heading_projection=boundary_heading_projection,
                 boundary_guard_margin_m=boundary_guard_margin_m,
+                a2g_upload_slowdown_enabled=a2g_upload_slowdown_enabled,
+                a2g_upload_slowdown_speed_mps=a2g_upload_slowdown_speed_mps,
+                a2g_upload_safety_margin_s=a2g_upload_safety_margin_s,
+                a2g_snr_min_db=a2g_snr_min_db,
+                a2g_snr_max_db=a2g_snr_max_db,
+                bandwidth_mhz=bandwidth_mhz,
+                max_payload_mb=max_payload_mb,
             ).cpu()
         else:
             actor_class = FinalActor if final_action_order else Actor
@@ -662,6 +723,13 @@ def evaluate_checkpoint(context, checkpoint):
         navigation_goal_radius_m=context.navigation_goal_radius_m,
         boundary_heading_projection=context.boundary_heading_projection,
         boundary_guard_margin_m=context.boundary_guard_margin_m,
+        a2g_upload_slowdown_enabled=context.a2g_upload_slowdown_enabled,
+        a2g_upload_slowdown_speed_mps=context.a2g_upload_slowdown_speed_mps,
+        a2g_upload_safety_margin_s=context.a2g_upload_safety_margin_s,
+        a2g_snr_min_db=context.a2g_snr_min_db,
+        a2g_snr_max_db=context.a2g_snr_max_db,
+        bandwidth_mhz=context.bandwidth_mhz,
+        max_payload_mb=context.max_payload_mb,
     )
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)

@@ -39,6 +39,8 @@ def test_boundary_gate_builds_six_ca_td3_jobs():
             float(command[command.index("--boundary_guard_margin_m") + 1])
             == 0.0
         )
-        assert "--a2g_blind" not in command
+        assert ("--a2g_blind" in command) == (
+            job.pipeline_id == "distance_tsp_ca_td3"
+        )
         assert "baseline" in job.output.parts
         assert "td3_bc" in job.output.parts

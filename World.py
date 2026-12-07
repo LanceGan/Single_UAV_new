@@ -252,6 +252,8 @@ class World(object):
         self.current_a2g_snr = 0.0
         self.current_g2a_sinr = 0.0
         self.current_g2a_outage_probability = 0.0
+        self.last_executed_speed_mps = 0.0
+        self.last_upload_margin_s = None
         self._boundary_soft_penalty_s = 0.0
         self.transmit = False # 是否完成数据传输
         self.trans_delay_start = 0
@@ -550,7 +552,7 @@ class World(object):
         return {name: 0.0 for name in ("time", "delay", "progress", "boundary", "idle", "upload",
                                        "arrival", "completion", "feasible_completion",
                                        "infeasible_completion", "incomplete_upload",
-                                       "timeout", "qos")}
+                                       "timeout", "qos", "a2g_upload_margin")}
 
     def add_reward_term(self, name, value):
         self.reward_term_totals[name] = self.reward_term_totals.get(name, 0.0) + value
@@ -969,6 +971,7 @@ class World(object):
         self.last_uploaded_data = uploaded
         self.last_upload_selected_sector = selected_sector
         self.last_instantaneous_snr_linear = instantaneous_snr
+        self.last_executed_speed_mps = float(speed_mps)
         pending_upload = not self.transmit
         if pending_upload:
             self.data_size = max(0.0, float(self.data_size) - uploaded)
