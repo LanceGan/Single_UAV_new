@@ -720,9 +720,9 @@ def main():
     args = parser.parse_args()
     if args.parallel <= 0:
         raise ValueError("parallel must be positive")
-    if args.device == "cuda" and args.parallel > 3:
+    if args.device == "cuda" and args.parallel > 6:
         raise ValueError(
-            "the 6 GB CUDA worker is limited to three concurrent training jobs"
+            "the 6 GB CUDA worker is limited to six concurrent training jobs"
         )
     output_root = args.output_root.resolve()
     orders = solve_orders(output_root, tuple(args.levels))

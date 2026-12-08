@@ -1,0 +1,43 @@
+{
+  "machine": "win1",
+  "protocol": "paper-final-v12-b2-medium700-1000ep",
+  "profile": "e5-official-v13-a2g-upload-feasibility",
+  "runs": [
+    {
+      "id": "capud_low",
+      "actor": "capud_low_ppo_ppo_actoreval_best.pth",
+      "source": "ppo_ppo_actoreval_best.pth",
+      "sha256": "05531939cd8d1821e7877c770eff496dde69f684ad94f279054ed8835279b8fb"
+    },
+    {
+      "id": "capud_medium",
+      "actor": "capud_medium_ppo_ppo_actoreval_best.pth",
+      "source": "ppo_ppo_actoreval_best.pth",
+      "sha256": "e971a2077910b8dfbcf79621536db601318c3c9f785ba4077d308e4ae5a28ce2"
+    },
+    {
+      "id": "capud_high",
+      "actor": "capud_high_ppo_ppo_actoreval_best.pth",
+      "source": "ppo_ppo_actoreval_best.pth",
+      "sha256": "80c3f378f983893c3a33fc31a14ae2d023be6be63ec5612a9a3796ac4f02ed54"
+    },
+    {
+      "id": "sa_d3qn_low",
+      "actor": "sa_d3qn_low_d3qn_episode_50.pt",
+      "source": "d3qn_episode_50.pt",
+      "sha256": "5af9aeba26f232a8fa53784b28b64a099a8d618094aeb84308c04f073a4b6c22"
+    },
+    {
+      "id": "sa_d3qn_medium",
+      "actor": "sa_d3qn_medium_d3qn_episode_750.pt",
+      "source": "d3qn_episode_750.pt",
+      "sha256": "444c8310e3383e0f806037ec7b518a863679a14112c070371233afe66b816152"
+    },
+    {
+      "id": "sa_d3qn_high",
+      "actor": "sa_d3qn_high_d3qn_episode_50.pt",
+      "source": "d3qn_episode_50.pt",
+      "sha256": "0592483771da76eb0a9fd2be4112b955f2a8aa2c4cdb4c408f579629b60cb487"
+    }
+  ]
+}

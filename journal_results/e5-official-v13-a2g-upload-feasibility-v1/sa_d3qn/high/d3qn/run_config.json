@@ -1,0 +1,273 @@
+{
+  "data_level": "high",
+  "episodes": 1000,
+  "output_root": "F:\\Codes\\Python\\SingleUAV\\journal_results\\e5-official-v13-a2g-upload-feasibility-v1\\sa_d3qn",
+  "ga_iterations": 500,
+  "seed": 1,
+  "eval_interval": 25,
+  "uav_h": 1.0,
+  "outage_max_s": 5.0,
+  "outage_probability_threshold": 0.5,
+  "total_steps": 10000,
+  "qos_enforcement": "continue",
+  "acceptance_radius_m": 10.0,
+  "arrival_mode": "endpoint",
+  "gamma": 0.999,
+  "progress_weight": 4.0,
+  "outage_risk_weight": 40.0,
+  "contiguous_outage_weight": 200.0,
+  "a2g_potential_weight": 0.0,
+  "a2g_upload_margin_weight": 0.0,
+  "a2g_upload_safety_margin_s": 2.0,
+  "a2g_upload_slowdown_speed_mps": 0.0,
+  "upload_delay_weight": 10.0,
+  "upload_rate_weight": 0.0,
+  "upload_rate_reference_mb_s": 10.0,
+  "buffer": 200000,
+  "net_width": 256,
+  "learning_rate": 0.0001,
+  "batch_size": 256,
+  "train_start": 2000,
+  "train_frequency": 2,
+  "target_update_interval": 1000,
+  "gradient_clip": 10.0,
+  "epsilon_start": 1.0,
+  "epsilon_end": 0.05,
+  "epsilon_decay_steps": 300000,
+  "checkpoint_interval": 50,
+  "teacher": "none",
+  "a2g_blind": true,
+  "sequence_method": "precomputed final order",
+  "order": [
+    1,
+    8,
+    6,
+    5,
+    2,
+    7,
+    3,
+    4
+  ],
+  "demo_weight": 1.0,
+  "demo_margin": 0.8,
+  "guided_warmup_episodes": 400,
+  "guide_prob": 0.5,
+  "guide_min_prob": 0.5,
+  "bc_weight": 1.0,
+  "bc_min_weight": 0.25,
+  "demo_fraction": 0.25,
+  "bc_decay_episodes": 600,
+  "margin": 1.0,
+  "n_step": 10,
+  "action_repeat": 1,
+  "pretrain_demo_episodes": 0,
+  "pretrain_updates": 0,
+  "device": "cuda",
+  "protocol_mode": "final",
+  "allow_preflight_failure": false,
+  "preflight_only": false,
+  "target_bearing_pretrain_updates": 0,
+  "target_bearing_pretrain_samples": 0,
+  "target_bearing_anchor_weight": 0.0,
+  "target_bearing_outage_weight": 0.0,
+  "target_bearing_dagger_iterations": 0,
+  "target_bearing_dagger_updates": 0,
+  "mapguide_navigation_pretrain_trajectories": 0,
+  "mapguide_navigation_pretrain_updates": 0,
+  "navigation_heading_limit_deg": 30.0,
+  "rollback_on_regression": false,
+  "algorithm": "d3qn",
+  "variant": "baseline",
+  "state_dim": 7,
+  "state_schema": "v4-max-contiguous-blind: uav xy, target-minus-uav xy, pending payload, current contiguous outage usage, G2A outage probability (A2G SNR feature denied to sequence baselines)",
+  "reward_schema": "G2A-only task reward with dense G2A outage risk and upload waiting; conditional feasible-completion outcome reward; no A2G uplink-map shaping",
+  "reward_parameters": {
+    "progress_weight": 4.0,
+    "outage_risk_weight": 40.0,
+    "contiguous_outage_weight": 200.0,
+    "a2g_potential_weight": 0.0,
+    "a2g_upload_margin_weight": 0.0,
+    "a2g_upload_safety_margin_s": 2.0,
+    "upload_delay_weight": 10.0,
+    "upload_rate_weight": 0.0,
+    "upload_rate_reference_mb_s": 10.0,
+    "boundary_event_penalty_s": 2.0,
+    "boundary_soft_margin_m": 50.0,
+    "boundary_soft_penalty_s": 2.0,
+    "feasible_completion_reward": 2000.0,
+    "infeasible_completion_penalty": 2000.0
+  },
+  "qos_constraint": "max_contiguous_outage",
+  "action_count": 33,
+  "action_schema": "hover + 16 absolute headings at 10 and 20 m/s",
+  "payloads_mb": [
+    102.0,
+    108.0,
+    147.0,
+    138.0,
+    132.0,
+    118.0,
+    127.0,
+    128.0
+  ],
+  "map_hashes": {
+    "RadioMap_G2A.npz": "ff152009c614a1716d650c6503e22703a415a1c7dcba9e90b9af9e8ed58d1d93",
+    "RadioMap_A2G.npz": "8a52e3e695c4994d3de8fbab779e7088a88521cdd9bb9f824383f352413d95c1"
+  },
+  "sequence_selector": "sa_distance",
+  "sequence_meta": {
+    "method": "precomputed final order",
+    "order_source": "command line --order",
+    "uses_g2a": null,
+    "uses_a2g": null,
+    "uses_payloads": null
+  },
+  "guidance": "none",
+  "demo_pairs": 0,
+  "guide_schedule": "none",
+  "bc_schedule": "none",
+  "demo_sampling_fraction": 0.0,
+  "dqfd_margin": 0.0,
+  "pretrain": "none",
+  "evaluation_control": "per-slot argmax (no action repeat at evaluation)",
+  "policy_mode": "epsilon-greedy training; deterministic argmax evaluation",
+  "model_selection": "eval_best: feasible first, then minimum T + tau",
+  "checkpoint_schema": "d3qn-v1",
+  "done_mask": "all episode endings disable bootstrap",
+  "protocol_version": "paper-final-v12-b2-medium700-1000ep",
+  "protocol": {
+    "version": "paper-final-v12-b2-medium700-1000ep",
+    "area_m": 2000.0,
+    "map_size": 401,
+    "map_resolution_m": 5.0,
+    "uav_altitude_m": 100.0,
+    "gbs_height_m": 25.0,
+    "start_xy_m": [
+      262.0,
+      265.0
+    ],
+    "end_xy_m": [
+      1895.0,
+      1112.0
+    ],
+    "inspection_xy_m": [
+      [
+        850.0,
+        435.0
+      ],
+      [
+        555.0,
+        1145.0
+      ],
+      [
+        955.0,
+        1795.0
+      ],
+      [
+        1550.0,
+        1690.0
+      ],
+      [
+        1230.0,
+        1320.0
+      ],
+      [
+        1370.0,
+        665.0
+      ],
+      [
+        100.0,
+        1900.0
+      ],
+      [
+        1900.0,
+        100.0
+      ]
+    ],
+    "payload_low_mb": [
+      42.0,
+      57.0,
+      25.0,
+      34.0,
+      44.0,
+      23.0,
+      39.0,
+      36.0
+    ],
+    "payload_medium_mb": [
+      92.0,
+      97.0,
+      108.0,
+      94.0,
+      80.0,
+      71.0,
+      75.0,
+      83.0
+    ],
+    "payload_high_mb": [
+      102.0,
+      108.0,
+      147.0,
+      138.0,
+      132.0,
+      118.0,
+      127.0,
+      128.0
+    ],
+    "gbs_xyz_m": [
+      [
+        477.0,
+        456.0,
+        25.0
+      ],
+      [
+        1489.0,
+        489.0,
+        25.0
+      ],
+      [
+        463.0,
+        1378.0,
+        25.0
+      ],
+      [
+        1348.0,
+        1489.0,
+        25.0
+      ]
+    ],
+    "delta_t_s": 0.1,
+    "horizon_steps": 10000,
+    "mission_horizon_s": 1000.0,
+    "speed_max_mps": 20.0,
+    "acceptance_radius_m": 10.0,
+    "arrival_mode": "endpoint",
+    "outage_probability_threshold": 0.5,
+    "outage_budget_s": 5.0,
+    "bandwidth_mhz": 2.0,
+    "carrier_frequency_ghz": 2.0,
+    "g2a_sinr_threshold_db": 0.0,
+    "g2a_noise_dbm": -101.9897,
+    "a2g_noise_dbm": -105.9897,
+    "gbs_power_dbm": 46.0,
+    "uav_power_dbm": 20.0,
+    "downtilt_deg": 12.0,
+    "rician_k_db": 15.0,
+    "map_pilot_samples": 10000,
+    "map_evaluation_samples": 10000,
+    "building_seed": 1,
+    "training_seed": 1,
+    "training_episodes": 1000,
+    "gamma": 0.999,
+    "priga_population": 50,
+    "priga_generations": 500,
+    "priga_parent_ratio": 0.2,
+    "priga_mutation_probability": 0.05,
+    "map_directory": "F:\\Codes\\Python\\SingleUAV\\results\\radio_maps_v6_b2_dense"
+  },
+  "delta_t_s": 0.1,
+  "dist_max": 0.02,
+  "bandwidth_mhz": 2.0,
+  "preflight_success": true,
+  "preflight_allowed_failure": false
+}

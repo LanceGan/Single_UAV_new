@@ -1,0 +1,260 @@
+{
+  "level": "medium",
+  "qos_constraint": "max_contiguous_outage",
+  "outage_probability_threshold": 0.5,
+  "qos_enforcement": "continue",
+  "success": true,
+  "mission_complete": true,
+  "qos_feasible": true,
+  "constraint_satisfied": true,
+  "outage_budget_exceeded": false,
+  "order": [
+    1,
+    8,
+    6,
+    5,
+    2,
+    7,
+    3,
+    4
+  ],
+  "payloads_mb": [
+    92.0,
+    97.0,
+    108.0,
+    94.0,
+    80.0,
+    71.0,
+    75.0,
+    83.0
+  ],
+  "time_s": 575.1,
+  "transmission_delay_s": 283.7,
+  "outage_s": 1.6000000000000003,
+  "total_outage_s": 118.4163982551236,
+  "uploaded_mb": 700.0,
+  "expected_upload_mb": 700.0,
+  "visited_points": 8,
+  "return": 20.05147747649787,
+  "reward_terms": {
+    "time": -5.751000000000255,
+    "delay": -2.8369999999997986,
+    "progress": 6.801369251398414,
+    "boundary": -4.961891774900583,
+    "idle": 0.0,
+    "upload": 0.8000000000000002,
+    "arrival": 4.0,
+    "completion": 2.0,
+    "feasible_completion": 20.0,
+    "infeasible_completion": 0.0,
+    "incomplete_upload": 0.0,
+    "timeout": 0.0,
+    "qos": 0.0,
+    "a2g_upload_margin": 0.0
+  },
+  "visits": [
+    {
+      "node": 1,
+      "time_s": 39.0,
+      "outage_s": 0.8999999999999999,
+      "total_outage_s": 5.93788703604315,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 8,
+      "time_s": 117.4,
+      "outage_s": 0.8999999999999999,
+      "total_outage_s": 18.265704592903614,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 6,
+      "time_s": 189.3,
+      "outage_s": 0.8999999999999999,
+      "total_outage_s": 26.801889854397828,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 5,
+      "time_s": 233.8,
+      "outage_s": 1.6000000000000003,
+      "total_outage_s": 42.90189789838279,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 2,
+      "time_s": 294.0,
+      "outage_s": 1.6000000000000003,
+      "total_outage_s": 63.054021252180036,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 7,
+      "time_s": 373.40000000000003,
+      "outage_s": 1.6000000000000003,
+      "total_outage_s": 78.50941859051542,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 3,
+      "time_s": 443.90000000000003,
+      "outage_s": 1.6000000000000003,
+      "total_outage_s": 85.57724549444113,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": 4,
+      "time_s": 492.90000000000003,
+      "outage_s": 1.6000000000000003,
+      "total_outage_s": 97.75607823370125,
+      "pending_before_collection": 0.0
+    },
+    {
+      "node": "end",
+      "time_s": 575.1,
+      "outage_s": 1.6000000000000003,
+      "total_outage_s": 118.4163982551236,
+      "pending_before_collection": 0.0
+    }
+  ],
+  "reward_accounting_error": 9.237055564881302e-14,
+  "max_pending_data_at_visit": 0.0,
+  "map_hashes": {
+    "RadioMap_G2A.npz": "ff152009c614a1716d650c6503e22703a415a1c7dcba9e90b9af9e8ed58d1d93",
+    "RadioMap_A2G.npz": "8a52e3e695c4994d3de8fbab779e7088a88521cdd9bb9f824383f352413d95c1"
+  },
+  "protocol_mode": "final",
+  "protocol": {
+    "version": "paper-final-v12-b2-medium700-1000ep",
+    "area_m": 2000.0,
+    "map_size": 401,
+    "map_resolution_m": 5.0,
+    "uav_altitude_m": 100.0,
+    "gbs_height_m": 25.0,
+    "start_xy_m": [
+      262.0,
+      265.0
+    ],
+    "end_xy_m": [
+      1895.0,
+      1112.0
+    ],
+    "inspection_xy_m": [
+      [
+        850.0,
+        435.0
+      ],
+      [
+        555.0,
+        1145.0
+      ],
+      [
+        955.0,
+        1795.0
+      ],
+      [
+        1550.0,
+        1690.0
+      ],
+      [
+        1230.0,
+        1320.0
+      ],
+      [
+        1370.0,
+        665.0
+      ],
+      [
+        100.0,
+        1900.0
+      ],
+      [
+        1900.0,
+        100.0
+      ]
+    ],
+    "payload_low_mb": [
+      42.0,
+      57.0,
+      25.0,
+      34.0,
+      44.0,
+      23.0,
+      39.0,
+      36.0
+    ],
+    "payload_medium_mb": [
+      92.0,
+      97.0,
+      108.0,
+      94.0,
+      80.0,
+      71.0,
+      75.0,
+      83.0
+    ],
+    "payload_high_mb": [
+      102.0,
+      108.0,
+      147.0,
+      138.0,
+      132.0,
+      118.0,
+      127.0,
+      128.0
+    ],
+    "gbs_xyz_m": [
+      [
+        477.0,
+        456.0,
+        25.0
+      ],
+      [
+        1489.0,
+        489.0,
+        25.0
+      ],
+      [
+        463.0,
+        1378.0,
+        25.0
+      ],
+      [
+        1348.0,
+        1489.0,
+        25.0
+      ]
+    ],
+    "delta_t_s": 0.1,
+    "horizon_steps": 10000,
+    "mission_horizon_s": 1000.0,
+    "speed_max_mps": 20.0,
+    "acceptance_radius_m": 10.0,
+    "arrival_mode": "endpoint",
+    "outage_probability_threshold": 0.5,
+    "outage_budget_s": 5.0,
+    "bandwidth_mhz": 2.0,
+    "carrier_frequency_ghz": 2.0,
+    "g2a_sinr_threshold_db": 0.0,
+    "g2a_noise_dbm": -101.9897,
+    "a2g_noise_dbm": -105.9897,
+    "gbs_power_dbm": 46.0,
+    "uav_power_dbm": 20.0,
+    "downtilt_deg": 12.0,
+    "rician_k_db": 15.0,
+    "map_pilot_samples": 10000,
+    "map_evaluation_samples": 10000,
+    "building_seed": 1,
+    "training_seed": 1,
+    "training_episodes": 1000,
+    "gamma": 0.999,
+    "priga_population": 50,
+    "priga_generations": 500,
+    "priga_parent_ratio": 0.2,
+    "priga_mutation_probability": 0.05,
+    "map_directory": "F:\\Codes\\Python\\SingleUAV\\results\\radio_maps_v6_b2_dense"
+  },
+  "acceptance_radius_m": 10.0,
+  "arrival_mode": "endpoint",
+  "method": "map-aware reference guidance (no learned policy)"
+}
