@@ -1,0 +1,128 @@
+{
+  "files": {
+    "distance_tsp_ca_td3-high/actor_eval_best.pth": {
+      "sha256": "113b922a8e1d66813c02b96023e7a5b3ce8fdec30a46cc9d40fd111de12f92b7",
+      "size_bytes": 541093
+    },
+    "distance_tsp_ca_td3-high/eval_history.json": {
+      "sha256": "7f6a25e8cf67d810330a797342f1e5c2d666177c7c161cd07b4bfbcb9daa3916",
+      "size_bytes": 57742
+    },
+    "distance_tsp_ca_td3-high/run_config.json": {
+      "sha256": "8be2708a319f1d308c8215ccc80a1173e482629f478646f1f1c9dbc19b666f2b",
+      "size_bytes": 7505
+    },
+    "distance_tsp_ca_td3-high/stdout.log": {
+      "sha256": "119532b9b184c4d3f5a63ee881976b02786784c05a3cce971def23703a0572b7",
+      "size_bytes": 135439
+    },
+    "distance_tsp_ca_td3-high/training_history.npz": {
+      "sha256": "0b7c8380ff8add8fbafb865d6f8f32a96dedece8dbbbf44ad3da98c67e75c70f",
+      "size_bytes": 66452
+    },
+    "distance_tsp_ca_td3-low/actor_eval_best.pth": {
+      "sha256": "142e0a3ecbcd1b73f3ea8dd7c7badde0c55f592f8f00dab28b728cdb616b6666",
+      "size_bytes": 541093
+    },
+    "distance_tsp_ca_td3-low/eval_history.json": {
+      "sha256": "f42497ed4ecc0d9063541f3a5a3008713143f107cb4feb95f55c515120ce17e8",
+      "size_bytes": 57652
+    },
+    "distance_tsp_ca_td3-low/run_config.json": {
+      "sha256": "c08225460687ffda41297c59d68501f1151da2b71a346e89d530abf9158cd005",
+      "size_bytes": 7495
+    },
+    "distance_tsp_ca_td3-low/stdout.log": {
+      "sha256": "6c176e30e8add937d9ce5b0a5a04a5bdbbc3b3131f0b90ae16bf53a0b87f7056",
+      "size_bytes": 135835
+    },
+    "distance_tsp_ca_td3-low/training_history.npz": {
+      "sha256": "3f89f674412555358f0187684d032fa3aa41722ee3a843be349d97ac3e778176",
+      "size_bytes": 66452
+    },
+    "distance_tsp_ca_td3-medium/actor_eval_best.pth": {
+      "sha256": "25be13b6c501ab8412c2360de4f2194beb2c2f70e813bc8e95e60e89859b5b51",
+      "size_bytes": 541093
+    },
+    "distance_tsp_ca_td3-medium/eval_history.json": {
+      "sha256": "79166f26f3b780d9b26aaca19c3744d4b6cfd8f99e18f071230a2de14e8bf059",
+      "size_bytes": 57413
+    },
+    "distance_tsp_ca_td3-medium/run_config.json": {
+      "sha256": "c59b8a331c3494553c686a27b9f64ee891ba4c57765024abab6e8e80bf4e671e",
+      "size_bytes": 7500
+    },
+    "distance_tsp_ca_td3-medium/stdout.log": {
+      "sha256": "368b2452365f7d4725229d048f0610f2532f11352d163be80d1cf5afed9f620e",
+      "size_bytes": 135983
+    },
+    "distance_tsp_ca_td3-medium/training_history.npz": {
+      "sha256": "1cb6efcbae6be000df9491e235502a0ce7041560cb28f8b09b3855280148b367",
+      "size_bytes": 66452
+    },
+    "eega_td3-high/actor_eval_best.pth": {
+      "sha256": "37f694bea3864d7f96d2b8ef52eaa7476ddd452e9fb1976b88e007f48028ca55",
+      "size_bytes": 541045
+    },
+    "eega_td3-high/eval_history.json": {
+      "sha256": "e6203bce8bd2764cf7a63d4b2b5a94ec09c8d93c39cadffadbc36e055b8965ef",
+      "size_bytes": 57491
+    },
+    "eega_td3-high/run_config.json": {
+      "sha256": "dd7f8f4195844c82d24ed9aaa265ee2ede0c7f20c67ab094c5c0f1ea9040bf0a",
+      "size_bytes": 7491
+    },
+    "eega_td3-high/stdout.log": {
+      "sha256": "5a477738cbcfab13922db6c665239166ef66ac0217590419c631ff2b3c4ec80b",
+      "size_bytes": 135319
+    },
+    "eega_td3-high/training_history.npz": {
+      "sha256": "18ca058f30feff65624d02edeb99be1d6f06dc9c222e5174a45bd7aae1c40bcb",
+      "size_bytes": 66452
+    },
+    "eega_td3-low/actor_eval_best.pth": {
+      "sha256": "672e242f0aae5ff73323db25ce16ed00fb17a19ea0b3679b46ca08f4310ef73d",
+      "size_bytes": 541045
+    },
+    "eega_td3-low/eval_history.json": {
+      "sha256": "61acab7c61da636fdd858df72ab51e5a870f4e6073cd9461b441861e1b1954f6",
+      "size_bytes": 56995
+    },
+    "eega_td3-low/run_config.json": {
+      "sha256": "4d269a1f05535b4f65d556f554e77ecd92c3f57db09e1d5ddbb08d39365d684d",
+      "size_bytes": 7481
+    },
+    "eega_td3-low/stdout.log": {
+      "sha256": "a94104896206e6197a18cd6f2f03edc81d353601cec4f5cf95dcd9ddc9cb8356",
+      "size_bytes": 136054
+    },
+    "eega_td3-low/training_history.npz": {
+      "sha256": "72dbad9365473918c38ccfa0ba589e98a24ac2ffe75953aec98cb83fc1dec76d",
+      "size_bytes": 66452
+    },
+    "eega_td3-medium/actor_eval_best.pth": {
+      "sha256": "297754ab188f772caae00ba1028839923182b7fc5ebb9bce98a9c202edc654c0",
+      "size_bytes": 541045
+    },
+    "eega_td3-medium/eval_history.json": {
+      "sha256": "618200930c3b6bf25820c3913cbf33a116ee8ba28b0e2e5285ebe99c8e72c900",
+      "size_bytes": 57512
+    },
+    "eega_td3-medium/run_config.json": {
+      "sha256": "9ec2747aef0c997ce0f687103bac0baefaa6ec4772f4d24d3fc2c16665266c9b",
+      "size_bytes": 7486
+    },
+    "eega_td3-medium/stdout.log": {
+      "sha256": "680e8116a01f1f00cf7a9dca6ee5871869243b50416504c892dfad0a4cf87614",
+      "size_bytes": 135209
+    },
+    "eega_td3-medium/training_history.npz": {
+      "sha256": "40536402ee464d887138f475ff56841464e314958ed518fb4343b1b8a4aebeac",
+      "size_bytes": 66452
+    },
+    "orders.json": {
+      "sha256": "5c52ce05be876476c18ed673aa9ece18d6533771831c5b1045c97bb31e4ca7da",
+      "size_bytes": 189318
+    }
+  }
+}

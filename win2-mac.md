@@ -37,3 +37,19 @@
 
 - 6 路全并行启动，7 进程（1 启动器 + 6 训练），两 pipeline 目录全建，内存 ~2.7GB/32GB。
 - 无失败。
+
+### 2026-12-08（v13 全部完成 + 最终结果推送）
+
+6 个 run 全部跑满 1000 轮（rc=0）。最终 eval_best：
+
+| run | ep | 访问/上传 | Cmax | T+τ | 结果 |
+|---|---|---|---|---|---|
+| Distance-TSP low | 350 | 8/8, 300MB | 17.1s | 925.2 | ❌ 违约 |
+| Distance-TSP medium | 450 | 8/8, 700MB | 20.2s | 1080.3 | ❌ 违约 |
+| Distance-TSP high | 75 | 8/8, 1000MB | 29.5s | 953.9 | ❌ 违约 |
+| EEGA low | 525 | 8/8, 300MB | **4.0s** | 984.9 | ✅ 成功 |
+| EEGA medium | 150 | 8/8, 700MB | 22.5s | 1081.9 | ❌ 违约 |
+| EEGA high | 25 | 8/8, 1000MB | 44.2s | 1235.7 | ❌ 违约 |
+
+- **EEGA+TD3 low 是 v5→v13 以来第一个学出 QoS 可行解（Cmax 4.0s）的结果**，但 T+τ 984.9s 较高（为压中断走了保守绕行）。
+- 产物打包到 `sync_bundles/e5-official-v13-a2g-upload-feasibility-v1/win2-final/`（31 文件 5MB，含 eval_best actor、run_config、eval_history、training_history、MANIFEST）。
