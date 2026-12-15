@@ -104,17 +104,37 @@ def test_mco_e5_pipeline_uses_frozen_order_and_deterministic_runner(tmp_path):
     )
 
 
-def test_mco_final_grid_edge_is_exactly_one_world_move():
-    graph = FinalGridGraph(PROTOCOL.world_length, PROTOCOL.world_speed_max)
-    assert graph.spacing == 0.02
-    assert graph.nx == graph.ny == 1001
-    assert len(graph.positions) == 1001 * 1001
-    center = 500 * graph.nx + 500
+def test_mco_final_grid_uses_10m_eight_neighbour_lattice():
+    graph = FinalGridGraph(
+        PROTOCOL.world_length,
+        0.1,
+        transition_spacing=PROTOCOL.world_speed_max,
+    )
+    assert graph.spacing == 0.1
+    assert graph.transition_spacing == 0.02
+    assert graph.nx == graph.ny == 201
+    assert len(graph.positions) == 201 * 201
+    center = 100 * graph.nx + 100
     assert len(graph.neighbors[center]) == 8
     diagonal = center + graph.nx + 1
-    assert len(graph.transition_samples(center, diagonal)) == 2
+    assert len(graph.transition_samples(center, diagonal)) == 8
     cardinal = center + 1
-    assert len(graph.transition_samples(center, cardinal)) == 1
+    assert len(graph.transition_samples(center, cardinal)) == 5
+
+
+def test_mco_final_grid_connects_off_grid_inspection_points_exactly():
+    point = (5.55, 11.45)
+    graph = FinalGridGraph(
+        PROTOCOL.world_length,
+        0.1,
+        transition_spacing=PROTOCOL.world_speed_max,
+        special_points=(point,),
+    )
+    assert len(graph.positions) == 201 * 201 + 1
+    special_node = len(graph.positions) - 1
+    np.testing.assert_allclose(graph.positions[special_node], point)
+    nearest_grid = graph.neighbors[special_node][0]
+    assert special_node in graph.neighbors[nearest_grid]
 
 
 def _learning_config(profile, pipeline, order, level="low"):

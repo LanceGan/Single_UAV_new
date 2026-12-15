@@ -151,6 +151,7 @@ def _e3_ca_profile(*, blind: bool):
         a2g_blind=True,
         state_dim=7,
         a2g_potential_weight=0.0,
+        upload_delay_weight=0.0,
         upload_rate_weight=0.0,
     )
 

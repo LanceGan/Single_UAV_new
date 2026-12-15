@@ -52,13 +52,16 @@ def add_internal_legend(
     *,
     ncol=1,
     fontsize=4.6,
+    loc="upper left",
+    bbox_to_anchor=(0.012, 0.988),
+    framealpha=0.75,
 ):
-    """Add one transparent Times New Roman legend at the upper-left corner."""
+    """Add one framed Times New Roman legend at the requested axis anchor."""
     legend_handles, legend_colors = _text_legend_entries(handles)
     legend = axis.legend(
         handles=legend_handles,
-        loc="upper left",
-        bbox_to_anchor=(0.012, 0.988),
+        loc=loc,
+        bbox_to_anchor=bbox_to_anchor,
         bbox_transform=axis.transAxes,
         borderaxespad=0.0,
         ncol=ncol,
@@ -68,7 +71,7 @@ def add_internal_legend(
         ),
         frameon=True,
         fancybox=False,
-        framealpha=0.75,
+        framealpha=framealpha,
         facecolor="white",
         edgecolor="#A6A6A6",
         handlelength=0.0,
@@ -81,6 +84,46 @@ def add_internal_legend(
     for text, color in zip(legend.get_texts(), legend_colors):
         text.set_color(color)
     legend.set_zorder(20)
+    return legend
+
+
+def add_figure_legend(
+    figure,
+    handles,
+    *,
+    ncol=1,
+    fontsize=4.6,
+    loc="upper right",
+    bbox_to_anchor=(0.965, 0.995),
+    framealpha=0.92,
+):
+    """Add the shared text-symbol legend inside the figure canvas."""
+    legend_handles, legend_colors = _text_legend_entries(handles)
+    legend = figure.legend(
+        handles=legend_handles,
+        loc=loc,
+        bbox_to_anchor=bbox_to_anchor,
+        bbox_transform=figure.transFigure,
+        borderaxespad=0.0,
+        ncol=ncol,
+        prop=FontProperties(
+            family="Times New Roman",
+            size=fontsize,
+        ),
+        frameon=True,
+        fancybox=False,
+        framealpha=framealpha,
+        facecolor="white",
+        edgecolor="#A6A6A6",
+        handlelength=0.0,
+        columnspacing=0.8,
+        handletextpad=0.0,
+        borderpad=0.25,
+        labelspacing=0.10,
+    )
+    legend.get_frame().set_linewidth(0.5)
+    for text, color in zip(legend.get_texts(), legend_colors):
+        text.set_color(color)
     return legend
 
 

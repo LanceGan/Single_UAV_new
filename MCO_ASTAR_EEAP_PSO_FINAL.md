@@ -1,7 +1,7 @@
 # MCO-A* + EEAP-PSO: final implementation
 
-> Protocol: `paper-final-v4-final-six`
-> Status: implementation complete; prior validation predates the 10 m endpoint protocol
+> Protocol: `paper-final-v12-b2-medium700-1000ep` (final-mac v13 map set)
+> Status: restored to the source 10 m search lattice and revalidated on final-mac v13
 > Full E5 learning-baseline matrix: deliberately not run
 
 ## What was implemented
@@ -15,21 +15,22 @@ The final MCO pipeline now has both required layers:
 
 The path is frozen after G2A-only planning. The A2G map is not used for
 order/path decisions; it is used only by the common World evaluation to
-compute the actual upload delay. If upload is pending when the UAV approaches
-the inspection disk, the common evaluation rule holds it at a safe point until
-the payload is complete.
+compute the actual upload delay. MCO-A* does not search over payload state, so
+pending uploads do not block progress to the next inspection point. Residual
+uploads are carried as accumulated debt and the final upload/QoS ledger
+determines feasibility.
 
-The planner uses a 2 m eight-neighbour lattice. A cardinal edge is one legal
-World move at `20 m/s × 0.1 s`; a diagonal edge is `2√2 m` and is therefore
-charged as two World slots, with outage sampled at both execution points.
-This preserves the physical speed/horizon while reducing grid-lock compared
-with the former four-neighbour search. The previous closed-loop upload-hub
-policy is archived; it was an A2G-influenced adaptation and is not used in the
-fair A2G-blind baseline.
+The planner uses the source paper's **10 m eight-neighbour lattice**. Edge
+outage uses `paper_average`: the endpoint outage probabilities are averaged,
+and the outage state advances by
+`average_probability × edge_flight_time` when the average exceeds the
+threshold. The state is discretized with a 0.5 s outage bucket and A*
+minimizes physical distance. Exact start, inspection and end points are
+connected to the lattice; World replay retains the 0.1 s continuous ledger.
 
-The planner stores the running binary outage streak in every A* state. A path
-is accepted only while that state remains within the frozen budget. Final
-reported feasibility and `C_max` are always measured by the World ledger:
+The planner stores the bucketed running outage duration in every A* state. A
+path is accepted only while that state remains within the frozen budget.
+Final reported feasibility and `C_max` are always measured by the World ledger:
 
 ```text
 C[n+1] = C[n] + 0.1              if P_out[n] >= 0.5

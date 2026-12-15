@@ -45,13 +45,19 @@ def test_scan_builds_fifteen_commands_with_adaptive_terms(tmp_path):
     assert len(jobs) == 15
     q2 = next(job for job in jobs if job.qos_budget_s == 2 and job.level == "low")
     command = list(q2.command)
-    assert command[command.index("--episodes") + 1] == "100"
+    assert command[command.index("--episodes") + 1] == "1000"
+    assert command[command.index("--eval_interval") + 1] == "25"
     assert command[command.index("--outage_max_s") + 1] == "2.0"
     assert command[command.index("--outage_risk_weight") + 1] == "250"
     assert command[command.index("--qos_violation_penalty") + 1] == "6250"
     assert command[command.index("--feasible_completion_reward") + 1] == "12500"
     assert command[command.index("--infeasible_completion_penalty") + 1] == "12500"
     assert command[command.index("--contiguous_outage_weight") + 1] == "200"
+    assert command[command.index("--a2g_upload_margin_weight") + 1] == "100"
+    assert command[command.index("--a2g_upload_slowdown_speed_mps") + 1] == "5"
+    assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
+    assert "--boundary_heading_projection" not in command
+    assert command[command.index("--progress_speed_weight") + 1] == "0.0"
     assert "--allow_qos_budget_override" in command
 
 

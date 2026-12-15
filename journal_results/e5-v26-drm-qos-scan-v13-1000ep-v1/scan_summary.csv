@@ -1,0 +1,16 @@
+job_id,qos_budget_s,level,returncode,elapsed_s,eval_best_episode,eval_best_success,eval_best_mission_complete,eval_best_qos_feasible,eval_best_visited,eval_best_uploaded_mb,eval_best_task_time_s,eval_best_transmission_delay_s,eval_best_max_contiguous_outage_s,output
+qos10/high,10.0,high,0,35368.88956999779,75,True,True,True,8,1000.0,641.8000000000001,377.20000000000005,8.399999999999986,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos10/drm_ho/baseline/high/td3_bc
+qos2/high,2.0,high,0,37545.81712889671,25,False,True,False,8,1000.0,676.3000000000001,362.3,5.399999999999997,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos2/drm_ho/baseline/high/td3_bc
+qos8/high,8.0,high,0,38149.801985025406,975,True,True,True,8,1000.0,632.4000000000001,367.0,5.1999999999999975,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos8/drm_ho/baseline/high/td3_bc
+qos6/low,6.0,low,0,38431.05654883385,925,True,True,True,8,300.0,545.6,107.9,5.399999999999997,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos6/drm_ho/baseline/low/td3_bc
+qos8/low,8.0,low,0,38452.680304050446,400,True,True,True,8,300.0,530.5,110.9,5.1999999999999975,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos8/drm_ho/baseline/low/td3_bc
+qos10/low,10.0,low,0,39097.64711070061,200,True,True,True,8,300.0,538.2,113.7,6.199999999999994,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos10/drm_ho/baseline/low/td3_bc
+qos4/low,4.0,low,0,39165.80894589424,675,False,True,False,8,300.0,563.2,111.9,4.100000000000001,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos4/drm_ho/baseline/low/td3_bc
+qos2/low,2.0,low,0,39212.64751577377,250,False,True,False,8,300.0,601.4,108.2,4.000000000000002,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos2/drm_ho/baseline/low/td3_bc
+qos2/medium,2.0,medium,0,39386.747748851776,375,False,True,False,8,700.0,621.9000000000001,256.6,4.200000000000001,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos2/drm_ho/baseline/medium/td3_bc
+qos6/medium,6.0,medium,0,39602.7323949337,150,True,True,True,8,700.0,585.0,257.3,4.300000000000001,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos6/drm_ho/baseline/medium/td3_bc
+qos8/medium,8.0,medium,0,39731.85810017586,150,True,True,True,8,700.0,569.8000000000001,252.0,6.499999999999993,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos8/drm_ho/baseline/medium/td3_bc
+qos4/medium,4.0,medium,0,39745.77646994591,650,False,True,False,8,700.0,618.5,265.0,4.799999999999999,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos4/drm_ho/baseline/medium/td3_bc
+qos10/medium,10.0,medium,0,40091.98314976692,50,True,True,True,8,700.0,567.8000000000001,260.40000000000003,8.599999999999985,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos10/drm_ho/baseline/medium/td3_bc
+qos4/high,4.0,high,0,40342.218978881836,650,False,True,False,8,1000.0,645.9000000000001,371.70000000000005,6.5999999999999925,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos4/drm_ho/baseline/high/td3_bc
+qos6/high,6.0,high,0,40651.705093860626,450,True,True,True,8,1000.0,673.0,364.5,5.799999999999995,journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/qos6/drm_ho/baseline/high/td3_bc

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 
 
 class FinalGridGraph:
-    """Memory-light 2 m lattice with cardinal and diagonal neighbours."""
+    """10 m eight-neighbour lattice with 2 m World execution substeps."""
 
     def __init__(
         self,
@@ -30,15 +30,48 @@ class FinalGridGraph:
         *,
         outage_probability=None,
         outage_threshold: float = 0.5,
+        transition_spacing: float | None = None,
+        special_points=(),
     ):
         self.spacing = float(spacing)
+        self.transition_spacing = float(
+            spacing if transition_spacing is None else transition_spacing
+        )
         self.nx = int(round(length / spacing)) + 1
         self.ny = self.nx
         x = np.arange(self.nx) * spacing
         y = np.arange(self.ny) * spacing
         xx, yy = np.meshgrid(x, y, indexing="xy")
         self.positions = np.column_stack((xx.ravel(), yy.ravel()))
-        self.neighbors = _LazyEightNeighbors(self.nx, self.ny)
+        self._grid_count = len(self.positions)
+        special_positions = np.asarray(special_points, dtype=float).reshape(-1, 2)
+        append_positions = []
+        special_neighbors = []
+        grid_special_neighbors = {}
+        for point in special_positions:
+            if np.any(point < 0.0) or np.any(point > float(length)):
+                raise ValueError("special point lies outside the grid")
+            distances = np.linalg.norm(self.positions - point, axis=1)
+            nearest = int(np.argmin(distances))
+            if distances[nearest] <= 1e-10:
+                continue
+            special_index = len(append_positions)
+            append_positions.append(point)
+            special_neighbors.append([nearest])
+            grid_special_neighbors.setdefault(nearest, []).append(
+                self._grid_count + special_index
+            )
+        if append_positions:
+            self.positions = np.vstack(
+                (self.positions, np.asarray(append_positions, dtype=float))
+            )
+        self.neighbors = _LazyEightNeighbors(
+            self.nx,
+            self.ny,
+            grid_count=self._grid_count,
+            special_neighbors=special_neighbors,
+            grid_special_neighbors=grid_special_neighbors,
+        )
         self.outage_probability = outage_probability
         self.outage_threshold = float(outage_threshold)
 
@@ -47,21 +80,23 @@ class FinalGridGraph:
         source_point = self.positions[int(source)]
         target_point = self.positions[int(target)]
         delta = target_point - source_point
+        distance = float(np.linalg.norm(delta))
+        if distance <= 1e-12:
+            return (np.asarray(target_point, dtype=float),)
         steps = max(
             1,
             int(
                 np.ceil(
-                    float(np.linalg.norm(delta))
-                    / self.spacing
+                    distance
+                    / self.transition_spacing
                     - 1e-12
                 )
             ),
         )
-        if steps == 1:
-            return (target_point,)
-        unit = delta / float(np.linalg.norm(delta))
+        unit = delta / distance
         return tuple(
-            source_point + min(step * self.spacing, float(np.linalg.norm(delta))) * unit
+            source_point
+            + min(step * self.transition_spacing, distance) * unit
             for step in range(1, steps + 1)
         )
 
@@ -75,15 +110,28 @@ class FinalGridGraph:
 
 
 class _LazyEightNeighbors:
-    def __init__(self, nx: int, ny: int):
+    def __init__(
+        self,
+        nx: int,
+        ny: int,
+        *,
+        grid_count: int,
+        special_neighbors=(),
+        grid_special_neighbors=None,
+    ):
         self.nx = int(nx)
         self.ny = int(ny)
+        self.grid_count = int(grid_count)
+        self.special_neighbors = list(special_neighbors)
+        self.grid_special_neighbors = grid_special_neighbors or {}
 
     def __len__(self):
-        return self.nx * self.ny
+        return self.grid_count + len(self.special_neighbors)
 
     def __getitem__(self, node):
         node = int(node)
+        if node >= self.grid_count:
+            return tuple(self.special_neighbors[node - self.grid_count])
         x, y = node % self.nx, node // self.nx
         neighbors = []
         for dy in (-1, 0, 1):
@@ -94,6 +142,7 @@ class _LazyEightNeighbors:
                 ny = y + dy
                 if 0 <= nx < self.nx and 0 <= ny < self.ny:
                     neighbors.append(ny * self.nx + nx)
+        neighbors.extend(self.grid_special_neighbors.get(node, ()))
         return tuple(neighbors)
 
 
@@ -128,15 +177,22 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         protocol_mode="final",
         acceptance_radius_override_m=PROTOCOL.acceptance_radius_m,
         arrival_mode=PROTOCOL.arrival_mode,
+        allow_incomplete_inspection_progress=True,
     )
-    # A 2 m lattice makes each planner edge exactly one legal World move. This
-    # avoids the false QoS guarantee that arises when a planner skips map
-    # samples between 5 m graph nodes.
+    # Preserve the source paper's 10 m eight-neighbour search lattice. Each
+    # edge is expanded into 2 m World substeps for continuous-time outage
+    # accounting, while exact endpoints connect off-grid inspection targets.
     graph = FinalGridGraph(
         length=PROTOCOL.world_length,
-        spacing=PROTOCOL.world_speed_max,
+        spacing=0.1,
+        transition_spacing=PROTOCOL.world_speed_max,
         outage_probability=world.radio_maps.g2a_probability,
         outage_threshold=PROTOCOL.outage_probability_threshold,
+        special_points=(
+            np.asarray(PROTOCOL.start_xy_m, dtype=float) / 100.0,
+            *(np.asarray(PROTOCOL.inspection_xy_m, dtype=float) / 100.0),
+            np.asarray(PROTOCOL.end_xy_m, dtype=float) / 100.0,
+        ),
     )
     with contextlib.redirect_stdout(io.StringIO()):
         state, step = world.reset()
@@ -152,6 +208,7 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         ),
         profile="final-hard-qos-binary-outage-state",
         freeze_path=True,
+        allow_pending_target_progress=True,
     )
     positions = [
         np.asarray([world.UAVs[0].x, world.UAVs[0].y], dtype=float)
@@ -160,6 +217,9 @@ def run(level: str, order: tuple[int, ...]) -> dict:
     times = [0.0]
     current_outage = [0.0]
     peak_outage = [0.0]
+    cumulative_outage = [0.0]
+    visited_points = [0]
+    data_rates = [float(getattr(world, "data_rate", 0.0))]
     pending = [float(world.data_size)]
     done = False
     terminal = False
@@ -181,7 +241,31 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         times.append(step * PROTOCOL.delta_t_s)
         current_outage.append(world.current_contiguous_outage_s)
         peak_outage.append(world.max_contiguous_outage_s)
+        cumulative_outage.append(world.out_time)
+        visited_points.append(world.Traverse_order)
+        data_rates.append(world.data_rate)
         pending.append(world.data_size)
+
+    positions_array = np.asarray(positions, dtype=float)
+    flight_distance_m = float(
+        np.sum(np.linalg.norm(np.diff(positions_array, axis=0), axis=1))
+        * 100.0
+    )
+    trajectory_duration_s = float(step * PROTOCOL.delta_t_s)
+    mean_rate = (
+        float(np.mean(data_rates))
+        if data_rates
+        else 0.0
+    )
+    upload_active_rates = [
+        rate for rate, pending_mb in zip(data_rates, pending)
+        if pending_mb > 0.0
+    ]
+    upload_active_mean_rate = (
+        float(np.mean(upload_active_rates))
+        if upload_active_rates
+        else 0.0
+    )
 
     mission_complete = bool(
         failure is None
@@ -222,6 +306,14 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         "expected_upload_mb": float(payloads.sum()),
         "task_time_s": float(step * PROTOCOL.delta_t_s),
         "transmission_delay_s": float(world.trans_delay * PROTOCOL.delta_t_s),
+        "flight_distance_m": flight_distance_m,
+        "average_speed_mps": (
+            flight_distance_m / trajectory_duration_s
+            if trajectory_duration_s > 0.0
+            else 0.0
+        ),
+        "mean_uplink_rate_mb_s": mean_rate,
+        "mean_upload_rate_mb_s": upload_active_mean_rate,
         "objective_s": (
             float(step * PROTOCOL.delta_t_s + world.trans_delay * PROTOCOL.delta_t_s)
             if mission_complete
@@ -249,18 +341,27 @@ def run(level: str, order: tuple[int, ...]) -> dict:
             "acceptance disk if pending"
         ),
         "planning_note": (
-            "MCO-A* uses a conservative binary outage-state approximation "
-            "during G2A-only search; the path is frozen before evaluation, "
-            "and A2G is used only by the final World upload ledger."
+            "MCO-A* implements the source paper-average model on a 10 m "
+            "eight-neighbour lattice: endpoint outage probabilities are "
+            "averaged, the 0.5 s outage state is bucketed, and A* minimizes "
+            "physical distance. World replay uses the final 0.1 s "
+            "continuous-outage ledger. Pending uploads are carried as debt "
+            "and do not block the next point."
         ),
         "map_hashes": _hashes(),
         "trace": {
+            "positions": positions_array,
             "positions_world": np.asarray(positions, dtype=float),
             "actions": np.asarray(actions, dtype=float),
             "time_s": np.asarray(times, dtype=float),
             "current_continuous_outage_s": np.asarray(current_outage),
+            "current_contiguous_outage_s": np.asarray(current_outage),
+            "outage_s": np.asarray(current_outage),
+            "total_outage_s": np.asarray(cumulative_outage),
             "max_continuous_outage_s": np.asarray(peak_outage),
             "pending_mb": np.asarray(pending),
+            "visited_points": np.asarray(visited_points, dtype=int),
+            "data_rate_mb_s": np.asarray(data_rates, dtype=float),
         },
     }
 

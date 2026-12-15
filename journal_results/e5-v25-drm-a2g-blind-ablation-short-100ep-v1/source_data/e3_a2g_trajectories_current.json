@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "protocol_version": "paper-final-v12-b2-medium700-1000ep",
+  "map": {
+    "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/results/radio_maps_v6_b2_dense",
+    "background": "A2G mean SNR (dB)",
+    "shape": [
+      401,
+      401
+    ]
+  },
+  "records": [
+    {
+      "level": "low",
+      "method": "A2G-aware",
+      "complete": true,
+      "qos_feasible": true,
+      "visited_inspection_points": 8,
+      "expected_inspection_points": 8,
+      "uploaded_mb": 300.0,
+      "task_time_s": 541.3000000000001,
+      "transmission_delay_s": 111.80000000000001,
+      "max_contiguous_outage_s": 4.4,
+      "mean_uplink_rate_mb_s": 2.7028250376062886,
+      "trajectory_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/trajectory.npz"
+    },
+    {
+      "level": "low",
+      "method": "A2G-blind",
+      "complete": true,
+      "qos_feasible": true,
+      "visited_inspection_points": 8,
+      "expected_inspection_points": 8,
+      "uploaded_mb": 300.0,
+      "task_time_s": 590.8000000000001,
+      "transmission_delay_s": 114.30000000000001,
+      "max_contiguous_outage_s": 4.999999999999998,
+      "mean_uplink_rate_mb_s": 2.648185136619933,
+      "trajectory_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v25-drm-a2g-blind-ablation-short-100ep-v1/blind_eval_best_trajectories/low/trajectory.npz"
+    },
+    {
+      "level": "medium",
+      "method": "A2G-aware",
+      "complete": true,
+      "qos_feasible": true,
+      "visited_inspection_points": 8,
+      "expected_inspection_points": 8,
+      "uploaded_mb": 700.0,
+      "task_time_s": 609.6,
+      "transmission_delay_s": 251.70000000000002,
+      "max_contiguous_outage_s": 4.999999999999998,
+      "mean_uplink_rate_mb_s": 2.7332611221969647,
+      "trajectory_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/trajectory.npz"
+    },
+    {
+      "level": "medium",
+      "method": "A2G-blind",
+      "complete": true,
+      "qos_feasible": false,
+      "visited_inspection_points": 8,
+      "expected_inspection_points": 8,
+      "uploaded_mb": 700.0,
+      "task_time_s": 527.2,
+      "transmission_delay_s": 258.5,
+      "max_contiguous_outage_s": 5.799999999999995,
+      "mean_uplink_rate_mb_s": 2.647938301457255,
+      "trajectory_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v25-drm-a2g-blind-ablation-short-100ep-v1/blind_eval_best_trajectories/medium/trajectory.npz"
+    },
+    {
+      "level": "high",
+      "method": "A2G-aware",
+      "complete": true,
+      "qos_feasible": true,
+      "visited_inspection_points": 8,
+      "expected_inspection_points": 8,
+      "uploaded_mb": 1000.0,
+      "task_time_s": 683.1,
+      "transmission_delay_s": 370.6,
+      "max_contiguous_outage_s": 4.999999999999998,
+      "mean_uplink_rate_mb_s": 2.6977980943393254,
+      "trajectory_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/trajectory.npz"
+    },
+    {
+      "level": "high",
+      "method": "A2G-blind",
+      "complete": false,
+      "qos_feasible": false,
+      "visited_inspection_points": 5,
+      "expected_inspection_points": 8,
+      "uploaded_mb": 602.60956398,
+      "task_time_s": 357.3,
+      "transmission_delay_s": 225.10000000000002,
+      "max_contiguous_outage_s": 8.699999999999985,
+      "mean_uplink_rate_mb_s": 2.6785410799207385,
+      "trajectory_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v25-drm-a2g-blind-ablation-short-100ep-v1/blind_eval_best_trajectories/high/trajectory.npz"
+    }
+  ]
+}

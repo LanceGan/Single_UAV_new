@@ -1,0 +1,7 @@
+level,arm,episodes,eval_best_episode,mission_complete,visited_inspection_points,uploaded_mb,task_time_s,transmission_delay_s,T_plus_tau_s,max_contiguous_outage_s,qos_feasible,mean_uplink_rate_mb_s,source
+low,A2G-aware,1000,200,True,8,300.0,541.3000000000001,111.80000000000001,653.1000000000001,4.4,True,2.7028250376062886,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/metrics.json
+low,A2G-blind,100,75,True,8,300.0,590.8000000000001,114.30000000000001,705.1000000000001,4.999999999999998,True,2.648185136619933,
+medium,A2G-aware,1000,300,True,8,700.0,609.6,251.70000000000002,861.3000000000001,4.999999999999998,True,2.7332611221969647,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/metrics.json
+medium,A2G-blind,100,75,True,8,700.0,527.2,258.5,785.7,5.799999999999995,False,2.647938301457255,
+high,A2G-aware,1000,200,True,8,1000.0,683.1,370.6,1053.7,4.999999999999998,True,2.6977980943393254,/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/metrics.json
+high,A2G-blind,100,50,False,5,602.60956398,357.3,225.10000000000002,582.4000000000001,8.699999999999985,False,2.6785410799207385,

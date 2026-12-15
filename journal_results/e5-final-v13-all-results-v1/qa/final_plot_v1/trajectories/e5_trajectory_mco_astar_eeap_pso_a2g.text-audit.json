@@ -1,0 +1,10 @@
+{
+  "pdf": "journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_a2g.pdf",
+  "auditable": true,
+  "minimum_required_pt": 5.0,
+  "minimum_found_pt": 5.25,
+  "text_run_count": 8,
+  "below_minimum_count": 0,
+  "below_minimum": [],
+  "warnings": []
+}

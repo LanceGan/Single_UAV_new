@@ -1,4 +1,4 @@
-"""Run the DRM-HO short-run scan over QoS budgets."""
+"""Run the controlled v13 DRM-HO scan over QoS budgets."""
 
 from __future__ import annotations
 
@@ -18,12 +18,12 @@ from run_final_e5 import PIPELINES, ROOT, build_command, run_dir
 
 
 LEVELS = ("low", "medium", "high")
-EPISODES = 100
-EVAL_INTERVAL = 5
+EPISODES = 1000
+EVAL_INTERVAL = 25
 DEFAULT_ORDERS_PATH = (
     ROOT
     / "journal_results"
-    / "e5-official-v12-b2-medium700-1000ep-v1"
+    / "e5-official-v13-a2g-upload-feasibility-v1"
     / "orders.json"
 )
 
@@ -99,11 +99,8 @@ def build_jobs(
                     f"{schedule.feasible_completion_reward:g}",
                     "--infeasible_completion_penalty",
                     f"{schedule.infeasible_completion_penalty:g}",
-                    "--boundary_heading_projection",
-                    "--boundary_guard_margin_m",
-                    "0.0",
                     "--progress_speed_weight",
-                    "1.0",
+                    "0.0",
                 ]
             )
             jobs.append(

@@ -31,12 +31,14 @@ class MCOPathResult:
     status: str
     node_path: tuple[int, ...]
     outage_streak_slots_path: tuple[int, ...]
-    cost_slots: int
+    cost_slots: float
     expansions: int
     generated_states: int
     runtime_s: float
     optimality_proven: bool
     message: str
+    cost_distance_m: float = 0.0
+    outage_duration_s_path: tuple[float, ...] = ()
 
     @property
     def success(self) -> bool:
@@ -54,16 +56,54 @@ class MCOAStarPlanner:
         qos_slots: int,
         max_expansions: int = 500_000,
         max_runtime_s: float = 120.0,
+        transition_step: float | None = None,
+        paper_average: bool = False,
+        outage_probability_by_node: Sequence[float] | None = None,
+        outage_threshold: float = 0.5,
+        outage_bucket_s: float = 0.5,
+        speed_m_s: float = 20.0,
+        world_unit_m: float = 100.0,
     ):
         self.graph = graph
         self.outage_by_node = np.asarray(outage_by_node, dtype=bool)
         self.qos_slots = int(qos_slots)
         self.max_expansions = int(max_expansions)
         self.max_runtime_s = float(max_runtime_s)
+        self.transition_step = (
+            float(transition_step)
+            if transition_step is not None
+            else float(getattr(graph, "spacing", 1.0))
+        )
+        self.paper_average = bool(paper_average)
+        self.outage_probability_by_node = (
+            None
+            if outage_probability_by_node is None
+            else np.asarray(outage_probability_by_node, dtype=float)
+        )
+        self.outage_threshold = float(outage_threshold)
+        self.outage_bucket_s = float(outage_bucket_s)
+        self.speed_m_s = float(speed_m_s)
+        self.world_unit_m = float(world_unit_m)
         if len(self.outage_by_node) != len(graph.positions):
             raise ValueError("outage_by_node must align with graph positions")
         if self.qos_slots < 0:
             raise ValueError("qos_slots must be non-negative")
+        if self.transition_step <= 0.0:
+            raise ValueError("transition_step must be positive")
+        if self.outage_bucket_s <= 0.0:
+            raise ValueError("outage_bucket_s must be positive")
+        if self.speed_m_s <= 0.0:
+            raise ValueError("speed_m_s must be positive")
+        if self.paper_average and self.outage_probability_by_node is None:
+            raise ValueError(
+                "paper_average mode requires outage_probability_by_node"
+            )
+        if self.outage_probability_by_node is not None and len(
+            self.outage_probability_by_node
+        ) != len(graph.positions):
+            raise ValueError(
+                "outage_probability_by_node must align with graph positions"
+            )
 
     def _transition_samples(self, node: int, destination: int):
         sample_fn = getattr(self.graph, "transition_samples", None)
@@ -75,7 +115,20 @@ class MCOAStarPlanner:
         distance = float(np.linalg.norm(
             self.graph.positions[goal_node] - self.graph.positions[node]
         ))
-        return int(math.ceil(max(0.0, distance) / self.graph.spacing - 1e-12))
+        if self.paper_average:
+            return int(math.ceil(distance * self.world_unit_m - 1e-12))
+        return int(
+            math.ceil(
+                max(0.0, distance) / self.transition_step - 1e-12
+            )
+        )
+
+    def _bucket(self, outage_s: float) -> int:
+        return int(
+            math.floor(
+                max(0.0, float(outage_s)) / self.outage_bucket_s + 1e-12
+            )
+        )
 
     def plan(
         self,
@@ -104,15 +157,31 @@ class MCOAStarPlanner:
                 "initial contiguous outage already exceeds the budget",
             )
 
-        initial_state = (int(start_node), initial_streak)
-        frontier: list[tuple[int, int, int, int, int]] = []
+        initial_outage_s = (
+            float(initial_streak) * 0.1
+            if self.paper_average
+            else float(initial_streak)
+        )
+        initial_state = (
+            (int(start_node), self._bucket(initial_outage_s))
+            if self.paper_average
+            else (int(start_node), initial_streak)
+        )
+        frontier: list[tuple[float, float, int, int, int]] = []
         tie_breaker = itertools.count()
         heapq.heappush(
             frontier,
-            (self._heuristic(start_node, goal_node), 0, next(tie_breaker), start_node, initial_streak),
+            (
+                self._heuristic(start_node, goal_node),
+                0,
+                next(tie_breaker),
+                start_node,
+                initial_state[1],
+            ),
         )
         best_cost = {initial_state: 0}
         parents: dict[tuple[int, int], tuple[int, int] | None] = {initial_state: None}
+        outage_at = {initial_state: initial_outage_s}
         expansions = 0
         generated = 1
 
@@ -144,13 +213,26 @@ class MCOAStarPlanner:
                 return MCOPathResult(
                     "success",
                     tuple(item[0] for item in states),
-                    tuple(item[1] for item in states),
+                    tuple(
+                        (
+                            int(round(outage_at[state] / 0.1))
+                            if self.paper_average
+                            else int(outage_at[state])
+                        )
+                        for state in states
+                    ),
                     cost,
                     expansions,
                     generated,
                     time.monotonic() - started,
                     True,
-                    "shortest feasible trajectory on the adapted lattice",
+                    "shortest feasible trajectory on the search lattice",
+                    cost_distance_m=(
+                        float(cost) if self.paper_average else 0.0
+                    ),
+                    outage_duration_s_path=tuple(
+                        float(outage_at[state]) for state in states
+                    ),
                 )
 
             expansions += 1
@@ -161,23 +243,55 @@ class MCOAStarPlanner:
                     node,
                     destination,
                 )
-                outage_fn = getattr(self.graph, "is_outage_at", None)
-                next_streak = streak
-                for sample in transition_samples:
-                    is_outage = (
-                        bool(outage_fn(sample))
-                        if outage_fn is not None
-                        else bool(self.outage_by_node[destination])
+                if self.paper_average:
+                    distance_m = (
+                        float(np.linalg.norm(
+                            self.graph.positions[destination]
+                            - self.graph.positions[node]
+                        ))
+                        * self.world_unit_m
                     )
-                    next_streak = next_streak + 1 if is_outage else 0
-                if next_streak > self.qos_slots:
-                    continue
-                next_state = (int(destination), next_streak)
-                next_cost = cost + len(transition_samples)
+                    probability = 0.5 * (
+                        float(self.outage_probability_by_node[node])
+                        + float(self.outage_probability_by_node[destination])
+                    )
+                    next_outage = (
+                        float(outage_at[state])
+                        + probability * distance_m / self.speed_m_s
+                        if probability >= self.outage_threshold
+                        else 0.0
+                    )
+                    if next_outage > self.qos_slots * 0.1 + 1e-9:
+                        continue
+                    next_state = (
+                        int(destination),
+                        self._bucket(next_outage),
+                    )
+                    next_cost = cost + distance_m
+                else:
+                    outage_fn = getattr(self.graph, "is_outage_at", None)
+                    next_streak = streak
+                    feasible = True
+                    for sample in transition_samples:
+                        is_outage = (
+                            bool(outage_fn(sample))
+                            if outage_fn is not None
+                            else bool(self.outage_by_node[destination])
+                        )
+                        next_streak = next_streak + 1 if is_outage else 0
+                        if next_streak > self.qos_slots:
+                            feasible = False
+                            break
+                    if not feasible:
+                        continue
+                    next_state = (int(destination), next_streak)
+                    next_cost = cost + len(transition_samples)
+                    next_outage = float(next_streak)
                 if next_cost >= best_cost.get(next_state, 1 << 60):
                     continue
                 best_cost[next_state] = next_cost
                 parents[next_state] = state
+                outage_at[next_state] = next_outage
                 generated += 1
                 heapq.heappush(
                     frontier,
@@ -186,7 +300,7 @@ class MCOAStarPlanner:
                         next_cost,
                         next(tie_breaker),
                         destination,
-                        next_streak,
+                        next_state[1],
                     ),
                 )
 
@@ -211,6 +325,7 @@ class MCOAStarGuide:
         qos_slots_override: int | None = None,
         profile: str = "hard-qos",
         freeze_path: bool = False,
+        allow_pending_target_progress: bool = False,
     ):
         self.world = world
         self.graph = graph
@@ -222,15 +337,18 @@ class MCOAStarGuide:
         self.guard_margin = float(
             (0.0 if final else 0.15) if guard_margin is None else guard_margin
         )
-        self.outage_by_node = np.asarray([
+        self.outage_probability_by_node = np.asarray([
             (
                 world.radio_maps.g2a_probability(point * 100.0)
                 if final
                 else world.radio_maps.g2a_outage_probability(point / 10.0)
             )
-            >= getattr(world, "outage_probability_threshold", 0.5)
             for point in graph.positions
-        ])
+        ], dtype=float)
+        self.outage_by_node = (
+            self.outage_probability_by_node
+            >= getattr(world, "outage_probability_threshold", 0.5)
+        )
         qos_slots = (
             int(round(world.outage_max_s / world.delta_T))
             if qos_slots_override is None
@@ -242,9 +360,27 @@ class MCOAStarGuide:
             qos_slots=qos_slots,
             max_expansions=max_expansions_per_search,
             max_runtime_s=max_runtime_s_per_search,
+            transition_step=getattr(graph, "transition_spacing", None),
+            paper_average=final,
+            outage_probability_by_node=self.outage_probability_by_node,
+            outage_threshold=float(
+                getattr(world, "outage_probability_threshold", 0.5)
+            ),
+            outage_bucket_s=0.5,
+            speed_m_s=float(
+                getattr(
+                    getattr(world, "final_protocol", None),
+                    "speed_max_mps",
+                    20.0,
+                )
+            ),
+            world_unit_m=100.0,
         )
         self.profile = str(profile)
         self.freeze_path = bool(freeze_path)
+        self.allow_pending_target_progress = bool(
+            allow_pending_target_progress
+        )
         self.route: list[np.ndarray] = []
         self.index = 0
         self.key = None
@@ -270,10 +406,23 @@ class MCOAStarGuide:
     def planner_audit(self) -> dict[str, object]:
         return {
             "algorithm": (
-                "MCO-A* adapted to final 2 m / 0.1 s execution"
+                "MCO-A* paper-average model on 10 m eight-neighbour lattice"
                 if self.final_protocol
                 else "MCO-A* adapted to 25 m / 0.5 s lattice"
             ),
+            "search_lattice_m": 10.0 if self.final_protocol else 25.0,
+            "execution_substep_m": (
+                float(getattr(self.graph, "transition_spacing", 0.0)) * 100.0
+                if self.final_protocol
+                else 25.0
+            ),
+            "neighbourhood": (
+                "eight-neighbour" if self.final_protocol else "four-neighbour"
+            ),
+            "pending_target_progress": self.allow_pending_target_progress,
+            "risk_integration": "paper_average" if self.final_protocol else "binary_substeps",
+            "outage_bucket_s": 0.5 if self.final_protocol else None,
+            "cost": "physical_distance_m" if self.final_protocol else "substep_count",
             "profile": self.profile,
             "planning_a2g": False,
             "path_frozen": self.freeze_path,
@@ -354,7 +503,7 @@ class MCOAStarGuide:
             )
             purpose = "frozen_target"
             self._record_search(result, purpose=purpose)
-        elif self.world.transmit:
+        elif self.world.transmit or self.allow_pending_target_progress:
             result = self.planner.plan(
                 start_node=source_node,
                 goal_node=target_node,
@@ -376,7 +525,9 @@ class MCOAStarGuide:
         self.index = 0
         self.key = (
             self.world.Traverse_order,
-            None if self.freeze_path else bool(self.world.transmit),
+            None
+            if self.freeze_path or self.allow_pending_target_progress
+            else bool(self.world.transmit),
         )
         self.plan_history.append({
             "traverse_order": int(self.world.Traverse_order),
@@ -386,8 +537,14 @@ class MCOAStarGuide:
             "target_node": target_node,
             "goal_node": int(result.node_path[-1]),
             "path_nodes": len(result.node_path),
-            "path_steps": int(result.cost_slots),
+            "path_steps": len(result.node_path) - 1,
+            "path_distance_m": float(result.cost_distance_m),
             "outage_streak_end_slots": result.outage_streak_slots_path[-1],
+            "outage_duration_end_s": (
+                result.outage_duration_s_path[-1]
+                if result.outage_duration_s_path
+                else 0.0
+            ),
             "status": result.status,
         })
 
@@ -400,7 +557,9 @@ class MCOAStarGuide:
         )
         expected_key = (
             world.Traverse_order,
-            None if self.freeze_path else bool(world.transmit),
+            None
+            if self.freeze_path or self.allow_pending_target_progress
+            else bool(world.transmit),
         )
         if self.key != expected_key or off_route:
             self._plan(position)
@@ -421,6 +580,7 @@ class MCOAStarGuide:
             if (
                 self.freeze_path
                 and not world.transmit
+                and not self.allow_pending_target_progress
                 and world._segment_disk_distance(
                     position,
                     target,

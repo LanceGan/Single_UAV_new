@@ -14,6 +14,7 @@ def _final_world(
     total_steps=100,
     acceptance_radius_override_m=None,
     arrival_mode="segment",
+    allow_incomplete_inspection_progress=False,
 ):
     return World(
         length=PROTOCOL.world_length,
@@ -35,6 +36,7 @@ def _final_world(
         protocol_mode="final",
         acceptance_radius_override_m=acceptance_radius_override_m,
         arrival_mode=arrival_mode,
+        allow_incomplete_inspection_progress=allow_incomplete_inspection_progress,
     )
 
 
@@ -441,4 +443,30 @@ def test_final_world_can_use_explicit_g2a_sector_override():
     world.set_g2a_sector_override(None)
     assert world.get_g2a_outage_probability(location) == pytest.approx(
         world.radio_maps.g2a_probability(location_m)
+    )
+
+
+def test_final_world_can_carry_pending_upload_to_next_inspection_point():
+    world = _final_world(
+        allow_incomplete_inspection_progress=True,
+    )
+    state, step = world.reset()
+    world.distance = 100.0
+    world.UAVs[0].x, world.UAVs[0].y = map(float, world.target_loc)
+    world.transmit = False
+    world.data_size = 10.0
+    world.current_payload = 10.0
+
+    _, _, done, _, terminal = world.step_inside(
+        np.zeros(2),
+        state,
+        step,
+    )
+
+    assert not done and not terminal
+    assert world.Traverse_order == 1
+    assert world.data_size == pytest.approx(
+        10.0
+        + PROTOCOL.payloads("low")[0]
+        - world.last_uploaded_data
     )

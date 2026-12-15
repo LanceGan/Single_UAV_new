@@ -1,0 +1,23 @@
+{
+  "pdf": "journal_results/e5-v25-drm-a2g-blind-ablation-short-100ep-v1/figures/e3_a2g_trajectories_v5_panel_a.pdf",
+  "auditable": true,
+  "verdict": "PASS",
+  "page_count": 1,
+  "visible_text_box_count": 25,
+  "text_trace_count": 25,
+  "stroke_path_count": 34,
+  "filled_region_count": 30,
+  "image_region_count": 2,
+  "summary": {
+    "fail": 0,
+    "warn": 0,
+    "contained_fill_overlays": 5,
+    "contained_image_overlays": 0
+  },
+  "thresholds": {
+    "text_inset_pt": 0.6,
+    "min_overlap_ratio": 0.05,
+    "clipping_tolerance_pt": 0.5
+  },
+  "findings": []
+}

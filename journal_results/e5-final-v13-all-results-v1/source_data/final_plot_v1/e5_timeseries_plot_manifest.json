@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "source_summary": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/summary.json",
+  "source_data_csv": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/source_data/final_plot_v1/e5_timeseries_source.csv",
+  "definitions": {
+    "contiguous_outage": "current_contiguous_outage_s from the deterministic eval-best replay",
+    "cumulative_outage": "total_outage_s from the replay",
+    "cumulative_upload": "cumulative transmitted data over completed inspection segments, computed from segment_initial_pending-pending_mb",
+    "cumulative_upload_vs_delay": "cumulative transmitted data versus cumulative upload-slot delay",
+    "outage_phase": "current_contiguous_outage_s versus total_outage_s at each 0.1 s replay sample",
+    "instantaneous_rate": "data_rate_mb_s at each 0.1 s sample",
+    "smoothed_rate": "centered moving average of instantaneous rate using a 5 s window",
+    "cumulative_transmission_delay": "time integral of the indicator pending_mb > 0; its final value is asserted against summary.json transmission_delay_s"
+  },
+  "figures": [
+    {
+      "kind": "rate_vs_delay",
+      "level": "low",
+      "x": "cumulative transmission delay (s)",
+      "y": "real-time uplink rate (MB/s)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_low"
+    },
+    {
+      "kind": "cumulative_upload_vs_delay",
+      "level": "low",
+      "x": "cumulative transmission delay (s)",
+      "y": "cumulative transmitted data (MB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_low"
+    },
+    {
+      "kind": "outage_phase",
+      "level": "low",
+      "x": "cumulative outage duration (s)",
+      "y": "current contiguous outage duration (s)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_low"
+    },
+    {
+      "kind": "time_series",
+      "level": "low",
+      "metric": "contiguous_outage",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_low"
+    },
+    {
+      "kind": "time_series",
+      "level": "low",
+      "metric": "cumulative_upload",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_low"
+    },
+    {
+      "kind": "time_series",
+      "level": "low",
+      "metric": "cumulative_outage",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_low"
+    },
+    {
+      "kind": "time_series",
+      "level": "low",
+      "metric": "instantaneous_rate",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_low"
+    },
+    {
+      "kind": "rate_vs_delay",
+      "level": "medium",
+      "x": "cumulative transmission delay (s)",
+      "y": "real-time uplink rate (MB/s)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_medium"
+    },
+    {
+      "kind": "cumulative_upload_vs_delay",
+      "level": "medium",
+      "x": "cumulative transmission delay (s)",
+      "y": "cumulative transmitted data (MB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_medium"
+    },
+    {
+      "kind": "outage_phase",
+      "level": "medium",
+      "x": "cumulative outage duration (s)",
+      "y": "current contiguous outage duration (s)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_medium"
+    },
+    {
+      "kind": "time_series",
+      "level": "medium",
+      "metric": "contiguous_outage",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_medium"
+    },
+    {
+      "kind": "time_series",
+      "level": "medium",
+      "metric": "cumulative_upload",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_medium"
+    },
+    {
+      "kind": "time_series",
+      "level": "medium",
+      "metric": "cumulative_outage",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_medium"
+    },
+    {
+      "kind": "time_series",
+      "level": "medium",
+      "metric": "instantaneous_rate",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_medium"
+    },
+    {
+      "kind": "rate_vs_delay",
+      "level": "high",
+      "x": "cumulative transmission delay (s)",
+      "y": "real-time uplink rate (MB/s)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_high"
+    },
+    {
+      "kind": "cumulative_upload_vs_delay",
+      "level": "high",
+      "x": "cumulative transmission delay (s)",
+      "y": "cumulative transmitted data (MB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_high"
+    },
+    {
+      "kind": "outage_phase",
+      "level": "high",
+      "x": "cumulative outage duration (s)",
+      "y": "current contiguous outage duration (s)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_high"
+    },
+    {
+      "kind": "time_series",
+      "level": "high",
+      "metric": "contiguous_outage",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_high"
+    },
+    {
+      "kind": "time_series",
+      "level": "high",
+      "metric": "cumulative_upload",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_high"
+    },
+    {
+      "kind": "time_series",
+      "level": "high",
+      "metric": "cumulative_outage",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_high"
+    },
+    {
+      "kind": "time_series",
+      "level": "high",
+      "metric": "instantaneous_rate",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_high"
+    }
+  ],
+  "unfeasible": [
+    {
+      "method": "CAPUD-inspired PPO",
+      "method_id": "capud_g2a_tsp_ppo",
+      "level": "high",
+      "legend_marker": "x"
+    },
+    {
+      "method": "SA-D3QN",
+      "method_id": "sa_d3qn",
+      "level": "high",
+      "legend_marker": "x"
+    },
+    {
+      "method": "MCO-A* + EEAP-PSO",
+      "method_id": "mco_astar_eeap_pso",
+      "level": "medium",
+      "legend_marker": "x"
+    },
+    {
+      "method": "MCO-A* + EEAP-PSO",
+      "method_id": "mco_astar_eeap_pso",
+      "level": "high",
+      "legend_marker": "x"
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "method": "DRM-HO",
+  "qos_values_s": [
+    2.0,
+    4.0,
+    5.0,
+    6.0,
+    8.0,
+    10.0
+  ],
+  "reference_qos_s": 5.0,
+  "source_policy": {
+    "q2_q4_q6_q8_q10": "Dedicated 1000-episode DRM-HO scan, eval-best checkpoints.",
+    "q5": "Final v13 DRM-HO eval-best result for the standard operating point."
+  },
+  "source_files": {
+    "scan_summary": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv",
+    "final_summary": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/summary.json"
+  },
+  "source_data_csv": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/source_data/final_plot_v1/e5_qos_scan_plot_data.csv",
+  "figures": {
+    "task_time": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.pdf",
+    "transmission_delay": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.pdf"
+  },
+  "records": [
+    {
+      "qos_s": 2.0,
+      "level": "low",
+      "task_time_s": 601.4,
+      "transmission_delay_s": 108.2,
+      "cmax_s": 4.000000000000002,
+      "mission_complete": true,
+      "qos_feasible": false,
+      "source_episode": 250,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 4.0,
+      "level": "low",
+      "task_time_s": 563.2,
+      "transmission_delay_s": 111.9,
+      "cmax_s": 4.100000000000001,
+      "mission_complete": true,
+      "qos_feasible": false,
+      "source_episode": 675,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 5.0,
+      "level": "low",
+      "task_time_s": 541.3000000000001,
+      "transmission_delay_s": 111.80000000000001,
+      "cmax_s": 4.4,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 200,
+      "source_kind": "final_eval_best",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/summary.json"
+    },
+    {
+      "qos_s": 6.0,
+      "level": "low",
+      "task_time_s": 545.6,
+      "transmission_delay_s": 107.9,
+      "cmax_s": 5.399999999999997,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 925,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 8.0,
+      "level": "low",
+      "task_time_s": 530.5,
+      "transmission_delay_s": 110.9,
+      "cmax_s": 5.1999999999999975,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 400,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 10.0,
+      "level": "low",
+      "task_time_s": 538.2,
+      "transmission_delay_s": 113.7,
+      "cmax_s": 6.199999999999994,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 200,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 2.0,
+      "level": "medium",
+      "task_time_s": 621.9000000000001,
+      "transmission_delay_s": 256.6,
+      "cmax_s": 4.200000000000001,
+      "mission_complete": true,
+      "qos_feasible": false,
+      "source_episode": 375,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 4.0,
+      "level": "medium",
+      "task_time_s": 618.5,
+      "transmission_delay_s": 265.0,
+      "cmax_s": 4.799999999999999,
+      "mission_complete": true,
+      "qos_feasible": false,
+      "source_episode": 650,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 5.0,
+      "level": "medium",
+      "task_time_s": 609.6,
+      "transmission_delay_s": 251.70000000000002,
+      "cmax_s": 4.999999999999998,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 300,
+      "source_kind": "final_eval_best",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/summary.json"
+    },
+    {
+      "qos_s": 6.0,
+      "level": "medium",
+      "task_time_s": 585.0,
+      "transmission_delay_s": 257.3,
+      "cmax_s": 4.300000000000001,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 150,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 8.0,
+      "level": "medium",
+      "task_time_s": 569.8000000000001,
+      "transmission_delay_s": 252.0,
+      "cmax_s": 6.499999999999993,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 150,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 10.0,
+      "level": "medium",
+      "task_time_s": 567.8000000000001,
+      "transmission_delay_s": 260.40000000000003,
+      "cmax_s": 8.599999999999985,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 50,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 2.0,
+      "level": "high",
+      "task_time_s": 676.3000000000001,
+      "transmission_delay_s": 362.3,
+      "cmax_s": 5.399999999999997,
+      "mission_complete": true,
+      "qos_feasible": false,
+      "source_episode": 25,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 4.0,
+      "level": "high",
+      "task_time_s": 645.9000000000001,
+      "transmission_delay_s": 371.70000000000005,
+      "cmax_s": 6.5999999999999925,
+      "mission_complete": true,
+      "qos_feasible": false,
+      "source_episode": 650,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 5.0,
+      "level": "high",
+      "task_time_s": 683.1,
+      "transmission_delay_s": 370.6,
+      "cmax_s": 4.999999999999998,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 200,
+      "source_kind": "final_eval_best",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/summary.json"
+    },
+    {
+      "qos_s": 6.0,
+      "level": "high",
+      "task_time_s": 673.0,
+      "transmission_delay_s": 364.5,
+      "cmax_s": 5.799999999999995,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 450,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 8.0,
+      "level": "high",
+      "task_time_s": 632.4000000000001,
+      "transmission_delay_s": 367.0,
+      "cmax_s": 5.1999999999999975,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 975,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    },
+    {
+      "qos_s": 10.0,
+      "level": "high",
+      "task_time_s": 641.8000000000001,
+      "transmission_delay_s": 377.20000000000005,
+      "cmax_s": 8.399999999999986,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "source_episode": 75,
+      "source_kind": "1000ep_qos_scan",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1/scan_summary.csv"
+    }
+  ]
+}

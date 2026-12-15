@@ -64,7 +64,8 @@ class World(object):
                  feasible_completion_reward=None,
                  infeasible_completion_penalty=None,
                  acceptance_radius_override_m=None,
-                 arrival_mode="segment"):
+                 arrival_mode="segment",
+                 allow_incomplete_inspection_progress=False):
         if variant not in self.VARIANTS:
             raise ValueError(f"unknown variant {variant!r}; expected one of {self.VARIANTS}")
         if qos_enforcement not in self.QOS_ENFORCEMENT_MODES:
@@ -75,6 +76,9 @@ class World(object):
         if protocol_mode not in ("legacy", "final"):
             raise ValueError("protocol_mode must be 'legacy' or 'final'")
         self.protocol_mode = protocol_mode
+        self.allow_incomplete_inspection_progress = bool(
+            allow_incomplete_inspection_progress
+        )
         self.final_protocol = load_protocol(map_directory) if protocol_mode == "final" else None
         self._initial_g2a_sector_override = g2a_sector_override
         self.g2a_sector_override = g2a_sector_override
@@ -1011,7 +1015,7 @@ class World(object):
         done = False
         arrival_radius_world = self.distance
         if arrival_distance <= arrival_radius_world:
-            if not self.transmit:
+            if not self.transmit and not self.allow_incomplete_inspection_progress:
                 reward += self.add_scaled_term(
                     "incomplete_upload", -self.INFEASIBLE_PENALTY
                 )
@@ -1034,9 +1038,18 @@ class World(object):
             else:
                 reward += self.add_scaled_term("arrival", self.ARRIVAL_REWARD)
                 self.target_pre_loc = self.target_loc
-                self.data_size = self.payload_for_user(
+                next_payload = self.payload_for_user(
                     self.Traverse[self.Traverse_order]
                 )
+                if self.allow_incomplete_inspection_progress:
+                    # MCO-A* does not search over payload state. Preserve any
+                    # residual upload as debt and append the newly visited
+                    # point's payload rather than discarding it.
+                    self.data_size = max(0.0, float(self.data_size)) + float(
+                        next_payload
+                    )
+                else:
+                    self.data_size = float(next_payload)
                 self.current_payload = self.data_size
                 self.transmit = self.data_size <= 0.0
                 self.trans_delay_start = self.t

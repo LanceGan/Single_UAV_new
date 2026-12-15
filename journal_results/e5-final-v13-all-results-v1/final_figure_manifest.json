@@ -1,0 +1,671 @@
+{
+  "schema_version": 1,
+  "status": "PASS",
+  "figure_count": 38,
+  "format_exports": [
+    "pdf",
+    "svg",
+    "png",
+    "tiff"
+  ],
+  "categories": {
+    "e5_map_trajectories": {
+      "directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories",
+      "expected_count": 12,
+      "actual_count": 12,
+      "source_validation": {
+        "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/qa/final_plot_v1/trajectories/source_validation.json",
+        "ready": true,
+        "counts": {
+          "PASS": 21,
+          "WARN": 0,
+          "FAIL": 0
+        }
+      },
+      "figures": [
+        {
+          "name": "e5_trajectory_capud_g2a_tsp_ppo_a2g",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_a2g.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_a2g.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_a2g.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_a2g.tiff",
+          "pdf_sha256": "9cbfdb1568c310712163e194bd2c939a26323e3f20cd9aa6120d6486a98c4a56",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_capud_g2a_tsp_ppo_g2a",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_g2a.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_g2a.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_g2a.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_g2a.tiff",
+          "pdf_sha256": "98ae4b4f7573e3248040553dbeed38e2f5cecf6a4616327547ad33ff29750955",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_distance_tsp_ca_td3_a2g",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_a2g.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_a2g.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_a2g.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_a2g.tiff",
+          "pdf_sha256": "2b89f3865d70a1652e7c6a5ec28924ef4d2de9666ef1111c3fbdc61bd36e4a0a",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_distance_tsp_ca_td3_g2a",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_g2a.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_g2a.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_g2a.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_g2a.tiff",
+          "pdf_sha256": "cdec3d2a3a46c58f88504f3534db2460e406ab1ad81b845f37f08a5fd2167040",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_drm_ho_a2g",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_a2g.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_a2g.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_a2g.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_a2g.tiff",
+          "pdf_sha256": "b7a4187159e8ff7c7fa00cca095531513d66a9f9adb3633135897ccf93c9a30b",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_drm_ho_g2a",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_g2a.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_g2a.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_g2a.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_g2a.tiff",
+          "pdf_sha256": "f9c7c6548babc4ea205fe6c3dbbd759694967fa331f50c4e11a3d92e2d20c364",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_eega_td3_a2g",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_a2g.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_a2g.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_a2g.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_a2g.tiff",
+          "pdf_sha256": "d53da317e1ad44075aec9cad6db7ad5dc8a8adebe486e7888c1abc47d7b71058",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_eega_td3_g2a",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_g2a.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_g2a.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_g2a.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_g2a.tiff",
+          "pdf_sha256": "418d565e935aaf66e3792a5c9138eb7b2e5861bf67c5eb96f1f9969bbd5eea9c",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_mco_astar_eeap_pso_a2g",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_a2g.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_a2g.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_a2g.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_a2g.tiff",
+          "pdf_sha256": "8ebab4a3b801148a0b6e37f7fc8ddd4bceeff2d93fc3d91a9e3edc6c17d09298",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_mco_astar_eeap_pso_g2a",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_g2a.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_g2a.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_g2a.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_g2a.tiff",
+          "pdf_sha256": "d28ddeb52c996d3e7e3eb3a1f3226f22e7bc79335283bdd3676308a9370b047f",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_sa_d3qn_a2g",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_a2g.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_a2g.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_a2g.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_a2g.tiff",
+          "pdf_sha256": "790aa5a732bdb63145dbd50b137649af4281e8866a648c1d5085efd2a282731d",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_trajectory_sa_d3qn_g2a",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_g2a.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_g2a.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_g2a.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_g2a.tiff",
+          "pdf_sha256": "19066a34357ded5af026ed136800f96697f5887859d7ad3e5121745b4482fff3",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        }
+      ]
+    },
+    "e5_timeseries": {
+      "directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries",
+      "expected_count": 21,
+      "actual_count": 21,
+      "source_validation": {
+        "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/qa/final_plot_v1/timeseries/source_validation.json",
+        "ready": true,
+        "counts": {
+          "PASS": 21,
+          "WARN": 0,
+          "FAIL": 0
+        }
+      },
+      "figures": [
+        {
+          "name": "e5_contiguous_outage_high",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_high.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_high.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_high.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_high.tiff",
+          "pdf_sha256": "45a70b99f0ca7f2078bd4eee245cefcb5a00e747e0b67b0f00136a2519226fbc",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_contiguous_outage_low",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_low.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_low.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_low.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_low.tiff",
+          "pdf_sha256": "6135c755974f1d67c8e884edd3df970839dfae78bc266a4670e32b5b1468ff38",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_contiguous_outage_medium",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_medium.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_medium.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_medium.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_contiguous_outage_medium.tiff",
+          "pdf_sha256": "e7b272fb2d7bc96c4b06996d8d514f60593dd3f412c1d75fc82839680a9a6de8",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_outage_high",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_high.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_high.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_high.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_high.tiff",
+          "pdf_sha256": "40e8fabfabc94966e52f0aa18b47504d80ff61aeb43d84cef0cd57ba53b8829f",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_outage_low",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_low.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_low.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_low.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_low.tiff",
+          "pdf_sha256": "77c22312773bcbd3cf15fb44950d5a2ae0626147fe557ab76ddb34eca89ad150",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_outage_medium",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_medium.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_medium.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_medium.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_outage_medium.tiff",
+          "pdf_sha256": "0d122d9812c2b4857e6c4e1f23fb0e30cfcc73dfb49fe7fbf44493172cc7f86a",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_upload_high",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_high.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_high.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_high.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_high.tiff",
+          "pdf_sha256": "bb64f634c447bd9ca6ef8143c5fccd40e0c6e6f9bf41da9a047faf2f42939551",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_upload_low",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_low.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_low.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_low.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_low.tiff",
+          "pdf_sha256": "9c0295fbd3ee074597367d8edf156c4a91c04141bba07ab6725d3c67325384f6",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_upload_medium",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_medium.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_medium.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_medium.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_medium.tiff",
+          "pdf_sha256": "3f83a697017a1e5da3b67922474dfcd02f4b59ea7d65829eb0ba8a888dc7fa6a",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_upload_vs_delay_high",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_high.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_high.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_high.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_high.tiff",
+          "pdf_sha256": "05c6b2632a76b9ff041cc54aed95bcfb61ae69bfbdbb294895f127da1085c6c6",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_upload_vs_delay_low",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_low.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_low.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_low.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_low.tiff",
+          "pdf_sha256": "9d2f82ff98a4447a730560e42b28116dd423ca30e1d62192c9563e1f5cca1129",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_cumulative_upload_vs_delay_medium",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_medium.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_medium.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_medium.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_cumulative_upload_vs_delay_medium.tiff",
+          "pdf_sha256": "c88b2d46d69ea7d5b419d2a5bb45b9f3bf90ff4841d786297f6a6946bb84cc8a",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_instantaneous_rate_high",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_high.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_high.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_high.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_high.tiff",
+          "pdf_sha256": "7316c46772bd11935eead12d9b15be56a7db3aa0944a906fc58d8f793155660e",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_instantaneous_rate_low",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_low.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_low.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_low.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_low.tiff",
+          "pdf_sha256": "5e62af92bc2609c70d22b7277fea51182588efd897fccd150482541bd04d66be",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_instantaneous_rate_medium",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_medium.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_medium.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_medium.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_instantaneous_rate_medium.tiff",
+          "pdf_sha256": "bcbc20db090459e6e8662781b866d916596b8474e715738d75465a19bfda6635",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_outage_phase_high",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_high.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_high.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_high.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_high.tiff",
+          "pdf_sha256": "8ae97b4bc67baced57d54f06fa71daca28ef416defb4cfcbefebdd696bc9ff56",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_outage_phase_low",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_low.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_low.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_low.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_low.tiff",
+          "pdf_sha256": "8b022f614cb1991348d3e72a42a3f58c03c7ee03d188a7b8dbf51a104712a717",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_outage_phase_medium",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_medium.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_medium.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_medium.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_outage_phase_medium.tiff",
+          "pdf_sha256": "d218b781d34916173a7805a09f142c7a49bde6e7f89fe297b03efeb79d9cbd7c",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_rate_vs_delay_high",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_high.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_high.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_high.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_high.tiff",
+          "pdf_sha256": "8c4dc90ac28f36043607678ff173a4b375aaac1db274cd940cd304d42a3f0ee1",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_rate_vs_delay_low",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_low.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_low.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_low.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_low.tiff",
+          "pdf_sha256": "82fd346d60e6deab4509491759a1beabfa2f116801597e219c2d49ec9fa498c4",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_rate_vs_delay_medium",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_medium.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_medium.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_medium.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/timeseries/e5_rate_vs_delay_medium.tiff",
+          "pdf_sha256": "f1dad92c0560867f762259176e7885b7b93198c024dd3c905cb598e06fee65db",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.0,
+            "below_minimum_text_count": 0
+          }
+        }
+      ]
+    },
+    "e5_qos_scan": {
+      "directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan",
+      "expected_count": 2,
+      "actual_count": 2,
+      "source_validation": {
+        "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/qa/final_plot_v1/qos_scan/source_validation.json",
+        "ready": true,
+        "counts": {
+          "PASS": 21,
+          "WARN": 0,
+          "FAIL": 0
+        }
+      },
+      "figures": [
+        {
+          "name": "e5_qos_scan_task_time",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.tiff",
+          "pdf_sha256": "ca14960f8d721ed19513057443ae3b6fef74f7a2c5d55747629926d27fd12ff8",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.6,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e5_qos_scan_transmission_delay",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.tiff",
+          "pdf_sha256": "b652552a6c65f4d1c5930b1086d8d1e42c3a8c98343567587f21a921a1c8ece0",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.6,
+            "below_minimum_text_count": 0
+          }
+        }
+      ]
+    },
+    "e1_fixed_priga": {
+      "directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures",
+      "expected_count": 3,
+      "actual_count": 3,
+      "source_validation": {
+        "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/qa/source_validation.json",
+        "ready": true,
+        "counts": {
+          "PASS": 21,
+          "WARN": 0,
+          "FAIL": 0
+        }
+      },
+      "figures": [
+        {
+          "name": "e1_trajectory_algorithms_high",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_high.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_high.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_high.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_high.tiff",
+          "pdf_sha256": "6f9e25e8e617723e0841b321a16338599fa623d6b99edb534839cc7905541b13",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e1_trajectory_algorithms_low",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_low.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_low.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_low.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_low.tiff",
+          "pdf_sha256": "f77e236b4c1988440dec158ec617af54fc544f50232af08025d451bc3ce04bbd",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        },
+        {
+          "name": "e1_trajectory_algorithms_medium",
+          "pdf": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_medium.pdf",
+          "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_medium.svg",
+          "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_medium.png",
+          "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/figures/e1_trajectory_algorithms_medium.tiff",
+          "pdf_sha256": "2b0cc6df569c5a15f023e10fbce8cfab9da38b0f439f1e49fae1fad5a8b6cc16",
+          "qa": {
+            "collision_verdict": "PASS",
+            "collision_fail": 0,
+            "collision_warn": 0,
+            "minimum_text_pt": 5.25,
+            "below_minimum_text_count": 0
+          }
+        }
+      ]
+    }
+  },
+  "data_caveats": {
+    "mco_astar_eeap_pso": "paper-average MCO-A* on a 10 m eight-neighbour lattice with 0.5 s outage buckets, physical-distance cost, and pending-upload progress; all levels reach 8/8 points, while Medium/High have incomplete uploads and all levels fail the World QoS ledger.",
+    "capud_g2a_tsp_ppo/high": "Partial 4/8-point trajectory; its endpoint is marked with a black cross in trajectory plots."
+  },
+  "metric_definitions": {
+    "trajectory_units": "positions are rendered in metres",
+    "G2A_background": "coverage probability from results/radio_maps_v6_b2_dense",
+    "A2G_background": "mean SNR in dB from results/radio_maps_v6_b2_dense",
+    "continuous_outage": "current_contiguous_outage_s from deterministic eval-best replay",
+    "cumulative_outage": "total_outage_s from deterministic replay",
+    "outage_phase": "current_contiguous_outage_s versus total_outage_s at each 0.1 s replay sample",
+    "cumulative_upload": "segment-wise uploaded data reconstructed from pending_mb",
+    "instantaneous_rate": "data_rate_mb_s at each 0.1 s sample",
+    "mean_rate": "arithmetic mean of data_rate_mb_s over every equal-duration trajectory sample",
+    "qos_scan_q5": "Q=5 uses final v13 DRM-HO eval-best; other Q values use the dedicated 1000-episode scan"
+  },
+  "reproduction_scripts": {
+    "e5_map_trajectories": "/Users/ganruijie.1/grj/Single_UAV_final_mac/plot_final_v13_trajectories.py",
+    "e5_timeseries": "/Users/ganruijie.1/grj/Single_UAV_final_mac/plot_final_v13_timeseries.py",
+    "e5_qos_scan": "/Users/ganruijie.1/grj/Single_UAV_final_mac/plot_final_v13_qos_scan.py",
+    "e1_replay": "/Users/ganruijie.1/grj/Single_UAV_final_mac/run_e1_fixed_priga_v13.py",
+    "e1_plot": "/Users/ganruijie.1/grj/Single_UAV_final_mac/plot_e1_fixed_priga_v13.py"
+  },
+  "errors": []
+}

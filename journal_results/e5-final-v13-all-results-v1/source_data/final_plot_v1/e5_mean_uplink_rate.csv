@@ -1,0 +1,19 @@
+method_id,method,level,mean_uplink_rate_mb_s,trajectory_duration_s,mission_complete,qos_feasible,trajectory_available
+drm_ho,DRM-HO,low,2.7028250376062886,541.3000000000001,True,True,True
+distance_tsp_ca_td3,Distance-TSP + CA-TD3,low,2.662300927360581,810.1,True,False,True
+eega_td3,EEGA + TD3,low,2.712896966932243,874.9000000000001,True,True,True
+capud_g2a_tsp_ppo,CAPUD + PPO,low,2.6392531326779114,463.3,True,False,True
+sa_d3qn,SA-D3QN,low,2.6939838027019265,481.40000000000003,True,False,True
+mco_astar_eeap_pso,MCO-A* + EEAP-PSO,low,2.6101695250672723,408.3,True,True,True
+drm_ho,DRM-HO,medium,2.7332611221969647,609.6,True,True,True
+distance_tsp_ca_td3,Distance-TSP + CA-TD3,medium,2.7160978848801465,825.7,True,False,True
+eega_td3,EEGA + TD3,medium,2.677045403009871,819.6,True,False,True
+capud_g2a_tsp_ppo,CAPUD + PPO,medium,2.6333285498298986,627.8000000000001,True,False,True
+sa_d3qn,SA-D3QN,medium,2.6424024791239034,479.3,True,False,True
+mco_astar_eeap_pso,MCO-A* + EEAP-PSO,medium,2.6101695250672723,408.3,False,False,True
+drm_ho,DRM-HO,high,2.6977980943393254,683.1,True,True,True
+distance_tsp_ca_td3,Distance-TSP + CA-TD3,high,2.6471390500829792,586.1,True,False,True
+eega_td3,EEGA + TD3,high,2.631198358539005,867.4000000000001,True,False,True
+capud_g2a_tsp_ppo,CAPUD + PPO,high,2.6147631192286136,219.9,False,False,True
+sa_d3qn,SA-D3QN,high,2.6395664160699357,499.5,False,False,True
+mco_astar_eeap_pso,MCO-A* + EEAP-PSO,high,2.6265999237305215,436.90000000000003,False,False,True

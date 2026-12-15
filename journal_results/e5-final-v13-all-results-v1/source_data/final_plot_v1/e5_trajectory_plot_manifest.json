@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "source_summary": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/summary.json",
+  "source_data_csv": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/source_data/final_plot_v1/e5_trajectory_source_data.csv",
+  "map_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/results/radio_maps_v6_b2_dense",
+  "backgrounds": {
+    "g2a": "G2A coverage probability",
+    "a2g": "A2G mean SNR in dB"
+  },
+  "mco_policy": "MCO-A* uses the source paper-average edge-risk model on a 10 m eight-neighbour search lattice with a 0.5 s outage bucket and physical-distance A* cost. World replay retains the final 0.1 s continuous-outage ledger and carried pending uploads.",
+  "figures": [
+    {
+      "method_id": "drm_ho",
+      "method": "DRM-HO",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "drm_ho",
+      "method": "DRM-HO",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "distance_tsp_ca_td3",
+      "method": "Distance-TSP + CA-TD3",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "distance_tsp_ca_td3",
+      "method": "Distance-TSP + CA-TD3",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "eega_td3",
+      "method": "EEGA + TD3",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "eega_td3",
+      "method": "EEGA + TD3",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "capud_g2a_tsp_ppo",
+      "method": "CAPUD + PPO",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "capud_g2a_tsp_ppo",
+      "method": "CAPUD + PPO",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "sa_d3qn",
+      "method": "SA-D3QN",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "sa_d3qn",
+      "method": "SA-D3QN",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "mco_astar_eeap_pso",
+      "method": "MCO-A* + EEAP-PSO",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    },
+    {
+      "method_id": "mco_astar_eeap_pso",
+      "method": "MCO-A* + EEAP-PSO",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "unavailable_levels": []
+    }
+  ]
+}
