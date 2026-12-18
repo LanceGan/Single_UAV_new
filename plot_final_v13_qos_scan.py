@@ -38,15 +38,17 @@ QOS_VALUES = (2.0, 4.0, 5.0, 6.0, 8.0, 10.0)
 SCAN_VALUES = (2.0, 4.0, 6.0, 8.0, 10.0)
 METRICS = ("task_time", "transmission_delay", "outage_peak")
 LEVELS = ("low", "medium", "high")
-LEVEL_LABELS = {"low": "Low", "medium": "Medium", "high": "High"}
+LEVEL_LABELS = {
+    "low": "Iˡᵒʷ",
+    "medium": "Iᵐᵉᵈⁱᵘᵐ",
+    "high": "Iʰⁱᵍʰ",
+}
 LEVEL_COLORS = {
     "low": "#202020",
     "medium": "#C2185B",
     "high": "#1565C0",
 }
 LEVEL_MARKERS = {"low": "o", "medium": "s", "high": "^"}
-QOS_LINE_COLOR = "#777777"
-QOS_LINE_STYLE = (0, (3.0, 2.5))
 INFEASIBLE_COLOR = "#111111"
 
 mpl.rcParams.update(
@@ -151,7 +153,7 @@ def _metric_spec(metric: str) -> dict:
     if metric == "task_time":
         return {
             "field": "task_time_s",
-            "ylabel": r"Task completion time $T$ (s)",
+            "ylabel": "Mission Completion Time (s)",
             "ylabel_size": 6.8,
             "offsets": {
                 "low": (0.0, -8.0, "center", "top"),
@@ -162,7 +164,7 @@ def _metric_spec(metric: str) -> dict:
     if metric == "transmission_delay":
         return {
             "field": "transmission_delay_s",
-            "ylabel": r"Transmission delay $\tau$ (s)",
+            "ylabel": "Transmission Delay (s)",
             "ylabel_size": 6.8,
             "offsets": {
                 "low": (0.0, 6.0, "center", "bottom"),
@@ -331,22 +333,6 @@ def _place_value_annotations(
                 )
             )
 
-    lower, upper = axis.get_ylim()
-    reference_segments = [
-        (
-            np.asarray(axis.transData.transform((5.0, lower)), dtype=float),
-            np.asarray(axis.transData.transform((5.0, upper)), dtype=float),
-        )
-    ]
-    if spec["field"] == "cmax_s":
-        reference_segments.append(
-            (
-                np.asarray(axis.transData.transform((1.5, 1.5)), dtype=float),
-                np.asarray(axis.transData.transform((10.5, 10.5)), dtype=float),
-            )
-        )
-    segments.extend(reference_segments)
-
     placed: list[Bbox] = []
     for level in LEVELS:
         selected = [row for row in rows if row["level"] == level]
@@ -425,7 +411,10 @@ def _plot(rows: list[dict], metric: str) -> Path:
     figure.subplots_adjust(left=0.155, right=0.965, bottom=0.18, top=0.87)
     axis.set_xlim(1.5, 10.5)
     axis.set_xticks(QOS_VALUES)
-    axis.set_xlabel(r"Contiguous-outage budget $Q$ (s)", labelpad=2.0)
+    axis.set_xlabel(
+        "Maximum allowable continuous outage time (s)",
+        labelpad=2.0,
+    )
     axis.set_ylabel(
         spec["ylabel"],
         labelpad=3.0,
@@ -442,23 +431,6 @@ def _plot(rows: list[dict], metric: str) -> Path:
         axis.set_yticks([0.0, 2.0, 4.0, 6.0, 8.0, 10.0])
     else:
         axis.set_yticks(np.linspace(lower, upper, 6))
-    axis.axvline(
-        5.0,
-        color=QOS_LINE_COLOR,
-        linewidth=0.65,
-        linestyle=QOS_LINE_STYLE,
-        zorder=1.5,
-    )
-    if metric == "outage_peak":
-        axis.plot(
-            [0.0, 10.5],
-            [0.0, 10.5],
-            color=QOS_LINE_COLOR,
-            linewidth=0.65,
-            linestyle=QOS_LINE_STYLE,
-            zorder=1.5,
-        )
-
     level_handles = {}
     for level in LEVELS:
         selected = [row for row in rows if row["level"] == level]
@@ -506,25 +478,16 @@ def _plot(rows: list[dict], metric: str) -> Path:
     infeasible_handle = _status_handle(
         marker="x",
         color=INFEASIBLE_COLOR,
-        label="Infeasible (peak > Q)",
+        label="Infeasible",
     )
-    if metric == "outage_peak":
-        boundary_handle = _status_handle(
-            color=QOS_LINE_COLOR,
-            linestyle=QOS_LINE_STYLE,
-            linewidth=0.65,
-            label="QoS limit y = Q",
-        )
-    else:
-        boundary_handle = _status_handle()
     blank_handle = _status_handle()
-    # Legend columns are filled top-to-bottom: top row shows the three
-    # data levels, while the second row explains infeasibility and y = Q.
+    # Legend columns are filled top-to-bottom: the top row shows the three
+    # data profiles, while the second row explains infeasibility.
     handles = [
         level_handles["low"],
         infeasible_handle,
         level_handles["medium"],
-        boundary_handle,
+        blank_handle,
         level_handles["high"],
         blank_handle,
     ]
@@ -536,7 +499,9 @@ def _plot(rows: list[dict], metric: str) -> Path:
         bbox_transform=figure.transFigure,
         borderaxespad=0.0,
         ncol=3,
-        prop=FontProperties(family="Times New Roman", size=5.6),
+        # DejaVu Serif includes all Unicode superscript letters used for
+        # I^low / I^medium / I^high in the profile legend.
+        prop=FontProperties(family="DejaVu Serif", size=5.6),
         frameon=True,
         fancybox=False,
         framealpha=0.84,
