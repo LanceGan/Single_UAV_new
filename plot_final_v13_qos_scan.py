@@ -175,7 +175,7 @@ def _metric_spec(metric: str) -> dict:
     if metric == "outage_peak":
         return {
             "field": "cmax_s",
-            "ylabel": "Peak contiguous G2A outage (s)",
+            "ylabel": "Peak continuous G2A outage time (s)",
             "ylabel_size": 6.8,
             "offsets": {
                 "low": (0.0, -8.0, "center", "top"),
@@ -467,7 +467,7 @@ def _plot(rows: list[dict], metric: str) -> Path:
     infeasible_handle = _status_handle(
         marker="x",
         color=INFEASIBLE_COLOR,
-        label="Infeasible",
+        label="QoS violation",
     )
     blank_handle = _status_handle()
     # Legend columns are filled top-to-bottom: the top row shows the three

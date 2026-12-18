@@ -46,6 +46,9 @@ def test_qos_scan_uses_symbol_free_axis_labels_and_power_profile_legend():
     assert qos_plot._metric_spec("transmission_delay")["ylabel"] == (
         "Transmission Delay (s)"
     )
+    assert qos_plot._metric_spec("outage_peak")["ylabel"] == (
+        "Peak continuous G2A outage time (s)"
+    )
     assert qos_plot.LEVEL_LABELS == {
         "low": "Iˡᵒʷ",
         "medium": "Iᵐᵉᵈⁱᵘᵐ",
@@ -58,5 +61,6 @@ def test_qos_scan_has_no_reference_dashed_lines_or_long_infeasible_label():
     assert "axvline(" not in source
     assert "figure.legend(" not in source
     assert "QoS limit y = Q" not in source
-    assert 'label="Infeasible"' in source
+    assert 'label="QoS violation"' in source
+    assert 'label="Infeasible"' not in source
     assert "Infeasible (peak > Q)" not in source

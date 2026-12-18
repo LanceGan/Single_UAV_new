@@ -556,7 +556,7 @@
           "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_outage_peak.svg",
           "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_outage_peak.png",
           "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_outage_peak.tiff",
-          "pdf_sha256": "288b7a680e8b797307f648e9d0f21434c32111cfb95b67ffed3c0e2c88d75f40",
+          "pdf_sha256": "cb3183b3fcf941b643877e79b1a2d92f3502fe63493c28c848edf605a974a27d",
           "qa": {
             "collision_verdict": "PASS",
             "collision_fail": 0,
@@ -571,7 +571,7 @@
           "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.svg",
           "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.png",
           "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.tiff",
-          "pdf_sha256": "fc08093b55de9691f256d6c752f72cade074ca8751ff7d4971fa8810d2b5b009",
+          "pdf_sha256": "232663e26f621eadca2ee70d3de009615965d6133f93ae57dae6d43e141d2067",
           "qa": {
             "collision_verdict": "PASS",
             "collision_fail": 0,
@@ -586,7 +586,7 @@
           "svg": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.svg",
           "png": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.png",
           "tiff": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.tiff",
-          "pdf_sha256": "e3fe6fe8f284e1c4b200b2a754a230782cedbb59c10c8bc657bd2be9738e58a1",
+          "pdf_sha256": "61e37ff422829cde98490528b975e9ec6e67fce30a1a87f63b3ddfa1c4a80bd4",
           "qa": {
             "collision_verdict": "PASS",
             "collision_fail": 0,
