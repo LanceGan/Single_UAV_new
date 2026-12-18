@@ -74,7 +74,7 @@
       "level": "PASS",
       "message": "A raster export of at least 600 dpi is configured",
       "evidence": [
-        "600"
+        "1200"
       ]
     },
     {

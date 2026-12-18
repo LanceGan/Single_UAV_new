@@ -19,6 +19,7 @@ from matplotlib.lines import Line2D
 import numpy as np
 
 from journal.final_radio_maps import FinalRadioMaps
+from manuscript_labels import METHOD_DISPLAY_LABELS, METHOD_SOURCE_LABELS
 from simulation_protocol import PROTOCOL
 from trajectory_legend import (
     align_colorbar_to_axis,
@@ -54,14 +55,7 @@ METHOD_IDS = (
     "sa_d3qn",
     "mco_astar_eeap_pso",
 )
-METHOD_DISPLAY = {
-    "drm_ho": "DRM-HO",
-    "distance_tsp_ca_td3": "Distance-TSP + CA-TD3",
-    "eega_td3": "EEGA + TD3",
-    "capud_g2a_tsp_ppo": "CAPUD + PPO",
-    "sa_d3qn": "SA-D3QN",
-    "mco_astar_eeap_pso": "MCO-A* + EEAP-PSO",
-}
+METHOD_DISPLAY = dict(METHOD_DISPLAY_LABELS)
 BACKGROUNDS = (
     ("g2a", "G2A coverage probability"),
     ("a2g", "A2G mean SNR (dB)"),
@@ -135,7 +129,7 @@ def _line_label(record: dict | None) -> str:
     return ""
 
 
-def _style_axis(axis, title: str) -> None:
+def _style_axis(axis) -> None:
     axis.set_xlim(0.0, float(PROTOCOL.area_m))
     axis.set_ylim(0.0, float(PROTOCOL.area_m))
     axis.set_aspect("equal", adjustable="box")
@@ -144,7 +138,6 @@ def _style_axis(axis, title: str) -> None:
     axis.set_yticks(ticks)
     axis.set_xlabel("X (m)", labelpad=2.0)
     axis.set_ylabel("Y (m)", labelpad=2.0)
-    axis.set_title(title, pad=4.5, fontweight="normal")
     segments = []
     for value in ticks:
         segments.append([(value, 0.0), (value, float(PROTOCOL.area_m))])
@@ -374,7 +367,11 @@ def _method_note(axis, method: str, records: dict[str, dict]) -> None:
         axis.text(
             0.5,
             0.50,
-            "Strict MCO-A*\nno complete trajectory available\nfor Low / Medium / High",
+            (
+                "Algorithm in [32]\n"
+                "no complete trajectory available\n"
+                "for Low / Medium / High"
+            ),
             transform=axis.transAxes,
             ha="center",
             va="center",
@@ -422,21 +419,21 @@ def _plot_one(
     records: dict[str, dict],
     background: str,
 ) -> Path:
-    figure = plt.figure(figsize=(89 / 25.4, 2.95))
-    axis = figure.add_axes((0.135, 0.140, 0.660, 0.780))
+    figure = plt.figure(figsize=(89 / 25.4, 2.78))
+    axis = figure.add_axes((0.135, 0.145, 0.660, 0.833))
     mesh, color_label, tick_format = _draw_background(
         axis,
         maps,
         background,
     )
-    _style_axis(axis, METHOD_DISPLAY[method])
+    _style_axis(axis)
     handles = _legend_handles(records)
     _draw_landmarks(axis)
     _draw_trajectories(axis, records)
     _add_legend(axis, handles)
     _method_note(axis, method, records)
 
-    color_axis = figure.add_axes((0.835, 0.140, 0.026, 0.780))
+    color_axis = figure.add_axes((0.835, 0.145, 0.026, 0.833))
     colorbar = figure.colorbar(mesh, cax=color_axis)
     colorbar.set_label(color_label, fontsize=6.2, labelpad=3.0)
     simplify_colorbar_ticks(colorbar, format_string=tick_format, nbins=6)
@@ -493,7 +490,7 @@ def _write_source(records: dict[str, dict[str, dict]]) -> None:
             for step, (position, time_s) in enumerate(zip(positions, times)):
                 rows.append(
                     {
-                        "method": METHOD_DISPLAY[method],
+                        "method": METHOD_SOURCE_LABELS[method],
                         "level": level,
                         "step": step,
                         "time_s": float(time_s),
@@ -541,7 +538,8 @@ def main() -> None:
             figures.append(
                 {
                     "method_id": method,
-                    "method": METHOD_DISPLAY[method],
+                    "method": METHOD_SOURCE_LABELS[method],
+                    "legend_label": METHOD_DISPLAY[method],
                     "background": background,
                     "background_label": label,
                     "stem": str(stem.resolve()),

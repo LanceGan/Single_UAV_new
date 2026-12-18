@@ -146,21 +146,18 @@ def _plot(rows: list[dict], metric: str) -> Path:
     if metric == "task_time":
         field = "task_time_s"
         ylabel = r"Task completion time $T$ (s)"
-        title = r"DRM-HO QoS sweep: $T$"
     elif metric == "transmission_delay":
         field = "transmission_delay_s"
         ylabel = r"Transmission delay $\tau$ (s)"
-        title = r"DRM-HO QoS sweep: $\tau$"
     else:
         raise ValueError(metric)
 
-    figure, axis = plt.subplots(1, 1, figsize=(89 / 25.4, 3.05))
-    figure.subplots_adjust(left=0.155, right=0.965, bottom=0.17, top=0.80)
+    figure, axis = plt.subplots(1, 1, figsize=(89 / 25.4, 2.85))
+    figure.subplots_adjust(left=0.155, right=0.965, bottom=0.18, top=0.90)
     axis.set_xlim(1.5, 10.5)
     axis.set_xticks(QOS_VALUES)
     axis.set_xlabel(r"Contiguous-outage budget $Q$ (s)", labelpad=2.0)
     axis.set_ylabel(ylabel, labelpad=3.0)
-    axis.set_title(title, pad=5.0, fontweight="normal")
     axis.grid(False)
     for side in ("left", "right", "bottom", "top"):
         axis.spines[side].set_visible(True)
@@ -216,7 +213,7 @@ def _plot(rows: list[dict], metric: str) -> Path:
     legend = figure.legend(
         handles=handles,
         loc="upper right",
-        bbox_to_anchor=(0.965, 0.950),
+        bbox_to_anchor=(0.965, 0.985),
         bbox_transform=figure.transFigure,
         borderaxespad=0.0,
         ncol=3,

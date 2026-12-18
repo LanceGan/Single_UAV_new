@@ -19,6 +19,7 @@ from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 import numpy as np
 
+from manuscript_labels import METHOD_DISPLAY_LABELS, METHOD_SOURCE_LABELS
 from simulation_protocol import PROTOCOL
 
 
@@ -42,21 +43,16 @@ METHODS = (
     "sa_d3qn",
     "mco_astar_eeap_pso",
 )
-METHOD_LABELS = {
-    "drm_ho": "DRM-HO",
-    "distance_tsp_ca_td3": "Distance-TSP + CA-TD3",
-    "eega_td3": "EEGA + TD3",
-    "capud_g2a_tsp_ppo": "CAPUD + PPO",
-    "sa_d3qn": "SA-D3QN",
-    "mco_astar_eeap_pso": "MCO-A* + EEAP-PSO",
-}
+METHOD_LABELS = dict(METHOD_DISPLAY_LABELS)
+DISTANCE_METHOD_ID = "distance_tsp_ca_td3"
+DISTANCE_FREE_PLOTS = frozenset({"rate_vs_delay", "outage_phase"})
 METHOD_BAR_LABELS = {
     "drm_ho": "DRM-HO",
     "distance_tsp_ca_td3": "Distance-TSP\n+ CA-TD3",
-    "eega_td3": "EEGA\n+ TD3",
-    "capud_g2a_tsp_ppo": "CAPUD\n+ PPO",
-    "sa_d3qn": "SA-D3QN",
-    "mco_astar_eeap_pso": "MCO-A*\n+ EEAP-PSO",
+    "mco_astar_eeap_pso": "Algorithm\nin [32]",
+    "capud_g2a_tsp_ppo": "Algorithm\nin [34]",
+    "eega_td3": "Algorithm\nin [33]",
+    "sa_d3qn": "Algorithm\nin [35]",
 }
 METHOD_COLORS = {
     "drm_ho": "#B33A3A",
@@ -286,6 +282,15 @@ def _label(record: dict, method: str) -> str:
     return label
 
 
+def _plot_methods(plot_kind: str) -> tuple[str, ...]:
+    """Return the method order used for one plot family."""
+    if plot_kind not in DISTANCE_FREE_PLOTS:
+        return METHODS
+    return tuple(
+        method for method in METHODS if method != DISTANCE_METHOD_ID
+    )
+
+
 def _legend_handle(
     record: dict,
     method: str,
@@ -312,28 +317,24 @@ def _time_metrics() -> dict[str, dict[str, str]]:
         "contiguous_outage": {
             "field": "contiguous_outage_s",
             "ylabel": "Current contiguous outage (s)",
-            "title": "Contiguous downlink outage",
             "drawstyle": "steps-post",
             "minimum": 5.0,
         },
         "cumulative_upload": {
             "field": "cumulative_upload_mb",
             "ylabel": "Cumulative transmitted data (MB)",
-            "title": "Cumulative uplink data",
             "drawstyle": "default",
             "minimum": 200.0,
         },
         "cumulative_outage": {
             "field": "cumulative_outage_s",
             "ylabel": "Cumulative outage (s)",
-            "title": "Cumulative downlink outage",
             "drawstyle": "default",
             "minimum": 20.0,
         },
         "instantaneous_rate": {
             "field": "smoothed_instantaneous_rate_mb_s",
             "ylabel": "Uplink rate (5 s moving average, MB/s)",
-            "title": "Uplink rate (5 s moving average)",
             "drawstyle": "default",
             "minimum": 3.0,
         },
@@ -387,12 +388,6 @@ def _plot_time_series(
     axis.yaxis.set_major_locator(MaxNLocator(nbins=6))
     axis.set_xlabel("Flight time (s)", labelpad=2.0)
     axis.set_ylabel(spec["ylabel"], labelpad=3.0)
-    axis.set_title(
-        f"{LEVEL_LABELS[level]} load ({LEVEL_LOAD_MB[level]:.0f} MB): "
-        f"{spec['title']}",
-        pad=4.0,
-        fontweight="normal",
-    )
     axis.tick_params(axis="x", pad=3.0)
     axis.tick_params(axis="y", pad=3.0)
     _draw_grid(axis)
@@ -528,9 +523,10 @@ def _plot_rate_vs_delay(
     series: dict[tuple[str, str], dict[str, np.ndarray]],
     level: str,
 ) -> Path:
+    plot_methods = _plot_methods("rate_vs_delay")
     selected = [
         (method, series[(method, level)])
-        for method in METHODS
+        for method in plot_methods
         if (method, level) in series
     ]
     plotted = [
@@ -562,12 +558,6 @@ def _plot_rate_vs_delay(
     axis.yaxis.set_major_locator(MaxNLocator(nbins=6))
     axis.set_xlabel("Cumulative transmission delay τ (s)", labelpad=2.0)
     axis.set_ylabel("Uplink rate (5 s moving average, MB/s)", labelpad=3.0)
-    axis.set_title(
-        f"{LEVEL_LABELS[level]} load ({LEVEL_LOAD_MB[level]:.0f} MB): "
-        "Smoothed uplink rate vs transmission delay",
-        pad=4.0,
-        fontweight="normal",
-    )
     axis.tick_params(axis="x", pad=3.0)
     axis.tick_params(axis="y", pad=3.0)
     _draw_grid(axis)
@@ -702,12 +692,6 @@ def _plot_upload_vs_delay(
     axis.yaxis.set_major_locator(MaxNLocator(nbins=6))
     axis.set_xlabel("Cumulative transmission delay τ (s)", labelpad=2.0)
     axis.set_ylabel("Cumulative transmitted data (MB)", labelpad=3.0)
-    axis.set_title(
-        f"{LEVEL_LABELS[level]} load ({LEVEL_LOAD_MB[level]:.0f} MB): "
-        "Cumulative transmitted data vs transmission delay",
-        pad=4.0,
-        fontweight="normal",
-    )
     axis.tick_params(axis="x", pad=3.0)
     axis.tick_params(axis="y", pad=3.0)
     _draw_grid(axis)
@@ -818,9 +802,10 @@ def _plot_outage_phase(
     series: dict[tuple[str, str], dict[str, np.ndarray]],
     level: str,
 ) -> Path:
+    plot_methods = _plot_methods("outage_phase")
     selected = [
         (method, series[(method, level)])
-        for method in METHODS
+        for method in plot_methods
         if (method, level) in series
     ]
     xmax = _nice_upper(
@@ -857,16 +842,10 @@ def _plot_outage_phase(
         "Current contiguous outage duration (s)",
         labelpad=3.0,
     )
-    axis.set_title(
-        f"{LEVEL_LABELS[level]} load "
-        f"({LEVEL_LOAD_MB[level]:.0f} MB): Outage-phase trajectory",
-        pad=4.0,
-        fontweight="normal",
-    )
     axis.grid(False)
 
     handles = []
-    for method in METHODS:
+    for method in plot_methods:
         if (method, level) not in series:
             continue
         record = records[(method, level)]
@@ -889,7 +868,10 @@ def _plot_outage_phase(
     )
 
     # Baselines first, proposed method last, while preserving the legend order.
-    plot_order = (*METHODS[1:], METHODS[0])
+    plot_order = (
+        tuple(method for method in plot_methods if method != "drm_ho")
+        + ("drm_ho",)
+    )
     for method in plot_order:
         if (method, level) not in series:
             continue
@@ -1007,7 +989,7 @@ def _write_sources(
         for index, time_s in enumerate(data["time_s"]):
             rows.append(
                 {
-                    "method": METHOD_LABELS[method],
+                    "method": METHOD_SOURCE_LABELS[method],
                     "level": level,
                     "step": index,
                     "time_s": float(time_s),

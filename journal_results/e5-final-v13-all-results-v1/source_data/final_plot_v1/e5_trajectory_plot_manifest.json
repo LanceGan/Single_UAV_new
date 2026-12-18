@@ -12,6 +12,7 @@
     {
       "method_id": "drm_ho",
       "method": "DRM-HO",
+      "legend_label": "DRM-HO",
       "background": "g2a",
       "background_label": "G2A coverage probability",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_g2a",
@@ -25,6 +26,7 @@
     {
       "method_id": "drm_ho",
       "method": "DRM-HO",
+      "legend_label": "DRM-HO",
       "background": "a2g",
       "background_label": "A2G mean SNR (dB)",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_drm_ho_a2g",
@@ -38,6 +40,7 @@
     {
       "method_id": "distance_tsp_ca_td3",
       "method": "Distance-TSP + CA-TD3",
+      "legend_label": "Distance-TSP + CA-TD3",
       "background": "g2a",
       "background_label": "G2A coverage probability",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_g2a",
@@ -51,6 +54,7 @@
     {
       "method_id": "distance_tsp_ca_td3",
       "method": "Distance-TSP + CA-TD3",
+      "legend_label": "Distance-TSP + CA-TD3",
       "background": "a2g",
       "background_label": "A2G mean SNR (dB)",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_distance_tsp_ca_td3_a2g",
@@ -64,6 +68,7 @@
     {
       "method_id": "eega_td3",
       "method": "EEGA + TD3",
+      "legend_label": "Algorithm in [33]",
       "background": "g2a",
       "background_label": "G2A coverage probability",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_g2a",
@@ -77,6 +82,7 @@
     {
       "method_id": "eega_td3",
       "method": "EEGA + TD3",
+      "legend_label": "Algorithm in [33]",
       "background": "a2g",
       "background_label": "A2G mean SNR (dB)",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_eega_td3_a2g",
@@ -90,6 +96,7 @@
     {
       "method_id": "capud_g2a_tsp_ppo",
       "method": "CAPUD + PPO",
+      "legend_label": "Algorithm in [34]",
       "background": "g2a",
       "background_label": "G2A coverage probability",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_g2a",
@@ -103,6 +110,7 @@
     {
       "method_id": "capud_g2a_tsp_ppo",
       "method": "CAPUD + PPO",
+      "legend_label": "Algorithm in [34]",
       "background": "a2g",
       "background_label": "A2G mean SNR (dB)",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_capud_g2a_tsp_ppo_a2g",
@@ -116,6 +124,7 @@
     {
       "method_id": "sa_d3qn",
       "method": "SA-D3QN",
+      "legend_label": "Algorithm in [35]",
       "background": "g2a",
       "background_label": "G2A coverage probability",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_g2a",
@@ -129,6 +138,7 @@
     {
       "method_id": "sa_d3qn",
       "method": "SA-D3QN",
+      "legend_label": "Algorithm in [35]",
       "background": "a2g",
       "background_label": "A2G mean SNR (dB)",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_sa_d3qn_a2g",
@@ -142,6 +152,7 @@
     {
       "method_id": "mco_astar_eeap_pso",
       "method": "MCO-A* + EEAP-PSO",
+      "legend_label": "Algorithm in [32]",
       "background": "g2a",
       "background_label": "G2A coverage probability",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_g2a",
@@ -155,6 +166,7 @@
     {
       "method_id": "mco_astar_eeap_pso",
       "method": "MCO-A* + EEAP-PSO",
+      "legend_label": "Algorithm in [32]",
       "background": "a2g",
       "background_label": "A2G mean SNR (dB)",
       "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/trajectories/e5_trajectory_mco_astar_eeap_pso_a2g",

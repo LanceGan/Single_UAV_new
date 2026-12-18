@@ -394,14 +394,6 @@ def write_panels(records: list[dict], maps: FinalRadioMaps) -> None:
         axis.set_yticks([0, 500, 1000, 1500, 2000])
         axis.set_xlabel("X (m)", labelpad=2.0)
         axis.set_ylabel("Y (m)", labelpad=2.0)
-        axis.set_title(
-            (
-                f"{LEVEL_LABELS[level]} "
-                f"({PROTOCOL.payloads(level).sum():.0f} MB)"
-            ),
-            pad=4.5,
-            fontweight="normal",
-        )
         color_axis = figure.add_axes((0.835, 0.145, 0.027, 0.745))
         colorbar = figure.colorbar(mesh, cax=color_axis)
         colorbar.set_label("A2G SNR (dB)", fontsize=7.0)
