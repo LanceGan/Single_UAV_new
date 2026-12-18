@@ -37,7 +37,7 @@ CATEGORIES = {
 EXPECTED_COUNTS = {
     "e5_map_trajectories": 12,
     "e5_timeseries": 21,
-    "e5_qos_scan": 2,
+    "e5_qos_scan": 3,
     "e1_fixed_priga": 3,
 }
 QA_ROOTS = {
@@ -143,8 +143,8 @@ def main() -> None:
             "source_validation": validation,
             "figures": entries,
         }
-    if len(all_pdf) != 38:
-        errors.append(f"expected 38 total PDFs, found {len(all_pdf)}")
+    if len(all_pdf) != 39:
+        errors.append(f"expected 39 total PDFs, found {len(all_pdf)}")
 
     payload = {
         "schema_version": 1,

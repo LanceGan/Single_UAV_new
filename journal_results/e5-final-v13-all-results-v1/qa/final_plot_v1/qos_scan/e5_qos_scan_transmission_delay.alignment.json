@@ -21,16 +21,16 @@
     "backend": "python-matplotlib",
     "figure": {
       "width_pt": 252.28346456692913,
-      "height_pt": 205.20000000000002
+      "height_pt": 212.4
     },
     "panels": [
       {
         "id": "a",
         "bbox_pt": [
           39.103937007874016,
-          36.936000000000014,
+          38.23200000000001,
           243.4535433070866,
-          184.68
+          184.788
         ],
         "grid_id": "matplotlib-grid-1",
         "row_start": 0,

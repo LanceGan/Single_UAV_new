@@ -20,6 +20,7 @@ mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
+from matplotlib.transforms import Bbox
 import numpy as np
 
 
@@ -35,6 +36,7 @@ SKILL_SCRIPTS = Path.home() / ".codex" / "skills" / "nature-figure" / "scripts"
 
 QOS_VALUES = (2.0, 4.0, 5.0, 6.0, 8.0, 10.0)
 SCAN_VALUES = (2.0, 4.0, 6.0, 8.0, 10.0)
+METRICS = ("task_time", "transmission_delay", "outage_peak")
 LEVELS = ("low", "medium", "high")
 LEVEL_LABELS = {"low": "Low", "medium": "Medium", "high": "High"}
 LEVEL_COLORS = {
@@ -43,6 +45,9 @@ LEVEL_COLORS = {
     "high": "#1565C0",
 }
 LEVEL_MARKERS = {"low": "o", "medium": "s", "high": "^"}
+QOS_LINE_COLOR = "#777777"
+QOS_LINE_STYLE = (0, (3.0, 2.5))
+INFEASIBLE_COLOR = "#111111"
 
 mpl.rcParams.update(
     {
@@ -142,42 +147,319 @@ def _ordered_rows() -> list[dict]:
     ]
 
 
-def _plot(rows: list[dict], metric: str) -> Path:
+def _metric_spec(metric: str) -> dict:
     if metric == "task_time":
-        field = "task_time_s"
-        ylabel = r"Task completion time $T$ (s)"
-    elif metric == "transmission_delay":
-        field = "transmission_delay_s"
-        ylabel = r"Transmission delay $\tau$ (s)"
-    else:
-        raise ValueError(metric)
+        return {
+            "field": "task_time_s",
+            "ylabel": r"Task completion time $T$ (s)",
+            "ylabel_size": 6.8,
+            "offsets": {
+                "low": (0.0, -8.0, "center", "top"),
+                "medium": (-5.0, 6.0, "right", "bottom"),
+                "high": (5.0, 6.0, "left", "bottom"),
+            },
+        }
+    if metric == "transmission_delay":
+        return {
+            "field": "transmission_delay_s",
+            "ylabel": r"Transmission delay $\tau$ (s)",
+            "ylabel_size": 6.8,
+            "offsets": {
+                "low": (0.0, 6.0, "center", "bottom"),
+                "medium": (-5.0, -8.0, "right", "top"),
+                "high": (5.0, 6.0, "left", "bottom"),
+            },
+        }
+    if metric == "outage_peak":
+        return {
+            "field": "cmax_s",
+            "ylabel": "Peak contiguous G2A outage (s)",
+            "ylabel_size": 6.8,
+            "offsets": {
+                "low": (0.0, -8.0, "center", "top"),
+                "medium": (-5.0, 6.0, "right", "bottom"),
+                "high": (5.0, 6.0, "left", "bottom"),
+            },
+        }
+    raise ValueError(metric)
 
-    figure, axis = plt.subplots(1, 1, figsize=(89 / 25.4, 2.85))
-    figure.subplots_adjust(left=0.155, right=0.965, bottom=0.18, top=0.90)
-    axis.set_xlim(1.5, 10.5)
-    axis.set_xticks(QOS_VALUES)
-    axis.set_xlabel(r"Contiguous-outage budget $Q$ (s)", labelpad=2.0)
-    axis.set_ylabel(ylabel, labelpad=3.0)
-    axis.grid(False)
-    for side in ("left", "right", "bottom", "top"):
-        axis.spines[side].set_visible(True)
-        axis.spines[side].set_linewidth(0.65)
 
+def _infeasible(row: dict) -> bool:
+    return not bool(row["qos_feasible"])
+
+
+def _value_label(value: float) -> str:
+    return f"{float(value):.1f}"
+
+
+def _y_limits(rows: list[dict], metric: str, field: str) -> tuple[float, float]:
+    if metric == "outage_peak":
+        return 0.0, 10.5
     all_values = np.asarray([row[field] for row in rows], dtype=float)
     lower = max(0.0, np.floor(all_values.min() / 50.0) * 50.0 - 20.0)
     upper = np.ceil(all_values.max() / 50.0) * 50.0 + 20.0
     if upper - lower < 150.0:
         upper = lower + 150.0
+    return lower, upper
+
+
+def _status_handle(
+    *,
+    marker: str | None = None,
+    color: str = "none",
+    linestyle: str | tuple = "none",
+    linewidth: float = 0.0,
+    label: str = "",
+) -> Line2D:
+    return Line2D(
+        [],
+        [],
+        marker=marker,
+        color=color,
+        linestyle=linestyle,
+        linewidth=linewidth,
+        markersize=4.8 if marker else 0.0,
+        markeredgewidth=1.0 if marker else 0.0,
+        label=label,
+    )
+
+
+def _segment_intersects_bbox(
+    point_a: np.ndarray,
+    point_b: np.ndarray,
+    bbox: Bbox,
+) -> bool:
+    """Return whether a display-space segment intersects a padded bbox."""
+    x0, y0, x1, y1 = bbox.x0, bbox.y0, bbox.x1, bbox.y1
+    dx = float(point_b[0] - point_a[0])
+    dy = float(point_b[1] - point_a[1])
+    p = (-dx, dx, -dy, dy)
+    q = (
+        float(point_a[0] - x0),
+        float(x1 - point_a[0]),
+        float(point_a[1] - y0),
+        float(y1 - point_a[1]),
+    )
+    u0, u1 = 0.0, 1.0
+    for pk, qk in zip(p, q):
+        if abs(pk) <= 1e-12:
+            if qk < 0.0:
+                return False
+            continue
+        ratio = qk / pk
+        if pk < 0.0:
+            u0 = max(u0, ratio)
+        else:
+            u1 = min(u1, ratio)
+        if u0 > u1:
+            return False
+    return True
+
+
+def _candidate_offsets(preferred: tuple[float, float, str, str]):
+    generic = [
+        (0.0, 8.0, "center", "bottom"),
+        (0.0, -9.0, "center", "top"),
+        (7.0, 7.0, "left", "bottom"),
+        (-7.0, 7.0, "right", "bottom"),
+        (7.0, -8.0, "left", "top"),
+        (-7.0, -8.0, "right", "top"),
+        (12.0, 0.0, "left", "center"),
+        (-12.0, 0.0, "right", "center"),
+        (0.0, 14.0, "center", "bottom"),
+        (0.0, -15.0, "center", "top"),
+        (11.0, 11.0, "left", "bottom"),
+        (-11.0, 11.0, "right", "bottom"),
+        (11.0, -12.0, "left", "top"),
+        (-11.0, -12.0, "right", "top"),
+        (18.0, 5.0, "left", "bottom"),
+        (-18.0, 5.0, "right", "bottom"),
+        (18.0, -6.0, "left", "top"),
+        (-18.0, -6.0, "right", "top"),
+    ]
+    seen = set()
+    candidates = []
+    for candidate in (preferred, *generic):
+        if candidate not in seen:
+            candidates.append(candidate)
+            seen.add(candidate)
+    return candidates
+
+
+def _place_value_annotations(
+    figure,
+    axis,
+    rows: list[dict],
+    spec: dict,
+) -> None:
+    """Place labels without crossing curves, the budget line, or other labels."""
+    figure.canvas.draw()
+    renderer = figure.canvas.get_renderer()
+    px_per_pt = float(figure.dpi) / 72.0
+    text_pad = 1.1 * px_per_pt
+    line_pad = 1.3 * px_per_pt
+    raw_axes_bbox = axis.get_window_extent(renderer)
+    axes_inset = 1.0 * px_per_pt
+    axes_bbox = Bbox.from_extents(
+        raw_axes_bbox.x0 + axes_inset,
+        raw_axes_bbox.y0 + axes_inset,
+        raw_axes_bbox.x1 - axes_inset,
+        raw_axes_bbox.y1 - axes_inset,
+    )
+
+    segments = []
+    marker_boxes = []
+    field = spec["field"]
+    for level in LEVELS:
+        selected = [row for row in rows if row["level"] == level]
+        points = np.asarray(
+            [
+                axis.transData.transform((row["qos_s"], row[field]))
+                for row in selected
+            ],
+            dtype=float,
+        )
+        segments.extend(zip(points[:-1], points[1:]))
+        for point, row in zip(points, selected):
+            radius = (3.2 if _infeasible(row) else 2.8) * px_per_pt
+            marker_boxes.append(
+                Bbox.from_extents(
+                    point[0] - radius,
+                    point[1] - radius,
+                    point[0] + radius,
+                    point[1] + radius,
+                )
+            )
+
+    lower, upper = axis.get_ylim()
+    reference_segments = [
+        (
+            np.asarray(axis.transData.transform((5.0, lower)), dtype=float),
+            np.asarray(axis.transData.transform((5.0, upper)), dtype=float),
+        )
+    ]
+    if spec["field"] == "cmax_s":
+        reference_segments.append(
+            (
+                np.asarray(axis.transData.transform((1.5, 1.5)), dtype=float),
+                np.asarray(axis.transData.transform((10.5, 10.5)), dtype=float),
+            )
+        )
+    segments.extend(reference_segments)
+
+    placed: list[Bbox] = []
+    for level in LEVELS:
+        selected = [row for row in rows if row["level"] == level]
+        candidates = _candidate_offsets(spec["offsets"][level])
+        for row in selected:
+            value = float(row[field])
+            point = (float(row["qos_s"]), value)
+            label = _value_label(value)
+            best = None
+            for order, (dx, dy, ha, va) in enumerate(candidates):
+                artist = axis.annotate(
+                    label,
+                    xy=point,
+                    xytext=(dx, dy),
+                    textcoords="offset points",
+                    ha=ha,
+                    va=va,
+                    color=LEVEL_COLORS[level],
+                    fontsize=5.4,
+                    fontweight="normal",
+                    zorder=11,
+                )
+                raw = artist.get_window_extent(renderer)
+                artist.remove()
+                padded = raw.expanded(
+                    1.0 + 2.0 * text_pad / max(raw.width, 1.0),
+                    1.0 + 2.0 * text_pad / max(raw.height, 1.0),
+                )
+                line_padded = raw.expanded(
+                    1.0 + 2.0 * line_pad / max(raw.width, 1.0),
+                    1.0 + 2.0 * line_pad / max(raw.height, 1.0),
+                )
+                outside = not axes_bbox.contains(
+                    padded.x0,
+                    padded.y0,
+                ) or not axes_bbox.contains(padded.x1, padded.y1)
+                text_hits = sum(padded.overlaps(other) for other in placed)
+                line_hits = sum(
+                    _segment_intersects_bbox(start, end, line_padded)
+                    for start, end in segments
+                )
+                marker_hits = sum(padded.overlaps(other) for other in marker_boxes)
+                score = (
+                    (1000 if outside else 0)
+                    + 100 * text_hits
+                    + 20 * line_hits
+                    + 8 * marker_hits
+                    + 0.02 * (dx * dx + dy * dy)
+                    + order * 0.001
+                )
+                if best is None or score < best[0]:
+                    best = (score, (dx, dy, ha, va), padded)
+                if score < 0.02 * (dx * dx + dy * dy) + order * 0.001 + 1e-9:
+                    break
+            _, (dx, dy, ha, va), padded = best
+            axis.annotate(
+                label,
+                xy=point,
+                xytext=(dx, dy),
+                textcoords="offset points",
+                ha=ha,
+                va=va,
+                color=LEVEL_COLORS[level],
+                fontsize=5.4,
+                fontweight="normal",
+                zorder=11,
+            )
+            placed.append(padded)
+
+
+def _plot(rows: list[dict], metric: str) -> Path:
+    spec = _metric_spec(metric)
+    field = spec["field"]
+
+    figure, axis = plt.subplots(1, 1, figsize=(89 / 25.4, 2.95))
+    figure.subplots_adjust(left=0.155, right=0.965, bottom=0.18, top=0.87)
+    axis.set_xlim(1.5, 10.5)
+    axis.set_xticks(QOS_VALUES)
+    axis.set_xlabel(r"Contiguous-outage budget $Q$ (s)", labelpad=2.0)
+    axis.set_ylabel(
+        spec["ylabel"],
+        labelpad=3.0,
+        fontsize=spec["ylabel_size"],
+    )
+    axis.grid(False)
+    for side in ("left", "right", "bottom", "top"):
+        axis.spines[side].set_visible(True)
+        axis.spines[side].set_linewidth(0.65)
+
+    lower, upper = _y_limits(rows, metric, field)
     axis.set_ylim(lower, upper)
-    axis.set_yticks(np.linspace(lower, upper, 6))
+    if metric == "outage_peak":
+        axis.set_yticks([0.0, 2.0, 4.0, 6.0, 8.0, 10.0])
+    else:
+        axis.set_yticks(np.linspace(lower, upper, 6))
     axis.axvline(
         5.0,
-        color="#777777",
+        color=QOS_LINE_COLOR,
         linewidth=0.65,
-        linestyle=(0, (3.0, 2.5)),
+        linestyle=QOS_LINE_STYLE,
         zorder=1.5,
     )
-    handles = []
+    if metric == "outage_peak":
+        axis.plot(
+            [0.0, 10.5],
+            [0.0, 10.5],
+            color=QOS_LINE_COLOR,
+            linewidth=0.65,
+            linestyle=QOS_LINE_STYLE,
+            zorder=1.5,
+        )
+
+    level_handles = {}
     for level in LEVELS:
         selected = [row for row in rows if row["level"] == level]
         qos = np.asarray([row["qos_s"] for row in selected], dtype=float)
@@ -196,19 +478,56 @@ def _plot(rows: list[dict], metric: str) -> Path:
             zorder=3,
             rasterized=False,
         )
-        handles.append(
-            Line2D(
-                [],
-                [],
-                color=LEVEL_COLORS[level],
-                marker=LEVEL_MARKERS[level],
-                markerfacecolor="white",
-                markeredgewidth=0.85,
-                markersize=4.2,
-                linewidth=1.05,
-                label=LEVEL_LABELS[level],
-            )
+        level_handles[level] = Line2D(
+            [],
+            [],
+            color=LEVEL_COLORS[level],
+            marker=LEVEL_MARKERS[level],
+            markerfacecolor="white",
+            markeredgewidth=0.85,
+            markersize=4.2,
+            linewidth=1.05,
+            label=LEVEL_LABELS[level],
         )
+    _place_value_annotations(figure, axis, rows, spec)
+    for row in rows:
+        if _infeasible(row):
+            axis.plot(
+                float(row["qos_s"]),
+                float(row[field]),
+                marker="x",
+                markersize=5.4,
+                markeredgewidth=1.05,
+                color=INFEASIBLE_COLOR,
+                linestyle="none",
+                zorder=12,
+            )
+
+    infeasible_handle = _status_handle(
+        marker="x",
+        color=INFEASIBLE_COLOR,
+        label="Infeasible (peak > Q)",
+    )
+    if metric == "outage_peak":
+        boundary_handle = _status_handle(
+            color=QOS_LINE_COLOR,
+            linestyle=QOS_LINE_STYLE,
+            linewidth=0.65,
+            label="QoS limit y = Q",
+        )
+    else:
+        boundary_handle = _status_handle()
+    blank_handle = _status_handle()
+    # Legend columns are filled top-to-bottom: top row shows the three
+    # data levels, while the second row explains infeasibility and y = Q.
+    handles = [
+        level_handles["low"],
+        infeasible_handle,
+        level_handles["medium"],
+        boundary_handle,
+        level_handles["high"],
+        blank_handle,
+    ]
 
     legend = figure.legend(
         handles=handles,
@@ -303,7 +622,7 @@ def main() -> None:
 
     figures = {
         metric: str(_plot(rows, metric).with_suffix(".pdf").resolve())
-        for metric in ("task_time", "transmission_delay")
+        for metric in METRICS
     }
     manifest = {
         "schema_version": 1,

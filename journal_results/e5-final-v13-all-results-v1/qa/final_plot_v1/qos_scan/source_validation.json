@@ -30,7 +30,7 @@
     {
       "check_id": "FONT-SIZE",
       "level": "PASS",
-      "message": "All detected text sizes are at least 5 pt (minimum 6 pt)",
+      "message": "All detected text sizes are at least 5 pt (minimum 5.4 pt)",
       "evidence": []
     },
     {

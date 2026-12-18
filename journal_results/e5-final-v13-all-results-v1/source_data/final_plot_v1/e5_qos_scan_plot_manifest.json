@@ -21,7 +21,8 @@
   "source_data_csv": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/source_data/final_plot_v1/e5_qos_scan_plot_data.csv",
   "figures": {
     "task_time": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_task_time.pdf",
-    "transmission_delay": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.pdf"
+    "transmission_delay": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_transmission_delay.pdf",
+    "outage_peak": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/figures/final_plot_v1/qos_scan/e5_qos_scan_outage_peak.pdf"
   },
   "records": [
     {
