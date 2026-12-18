@@ -56,6 +56,7 @@ def test_qos_scan_uses_symbol_free_axis_labels_and_power_profile_legend():
 def test_qos_scan_has_no_reference_dashed_lines_or_long_infeasible_label():
     source = Path(qos_plot.__file__).read_text(encoding="utf-8")
     assert "axvline(" not in source
+    assert "figure.legend(" not in source
     assert "QoS limit y = Q" not in source
     assert 'label="Infeasible"' in source
     assert "Infeasible (peak > Q)" not in source

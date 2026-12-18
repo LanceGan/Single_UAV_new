@@ -334,6 +334,9 @@ def _place_value_annotations(
             )
 
     placed: list[Bbox] = []
+    legend = axis.get_legend()
+    if legend is not None:
+        placed.append(legend.get_window_extent(renderer).expanded(1.04, 1.12))
     for level in LEVELS:
         selected = [row for row in rows if row["level"] == level]
         candidates = _candidate_offsets(spec["offsets"][level])
@@ -461,20 +464,6 @@ def _plot(rows: list[dict], metric: str) -> Path:
             linewidth=1.05,
             label=LEVEL_LABELS[level],
         )
-    _place_value_annotations(figure, axis, rows, spec)
-    for row in rows:
-        if _infeasible(row):
-            axis.plot(
-                float(row["qos_s"]),
-                float(row[field]),
-                marker="x",
-                markersize=5.4,
-                markeredgewidth=1.05,
-                color=INFEASIBLE_COLOR,
-                linestyle="none",
-                zorder=12,
-            )
-
     infeasible_handle = _status_handle(
         marker="x",
         color=INFEASIBLE_COLOR,
@@ -492,29 +481,42 @@ def _plot(rows: list[dict], metric: str) -> Path:
         blank_handle,
     ]
 
-    legend = figure.legend(
+    legend = axis.legend(
         handles=handles,
         loc="upper right",
-        bbox_to_anchor=(0.965, 0.985),
-        bbox_transform=figure.transFigure,
+        bbox_to_anchor=(0.985, 0.985),
         borderaxespad=0.0,
         ncol=3,
         # DejaVu Serif includes all Unicode superscript letters used for
         # I^low / I^medium / I^high in the profile legend.
-        prop=FontProperties(family="DejaVu Serif", size=5.6),
+        prop=FontProperties(family="DejaVu Serif", size=5.0),
         frameon=True,
         fancybox=False,
         framealpha=0.84,
         facecolor="white",
         edgecolor="#A6A6A6",
-        handlelength=1.45,
-        handletextpad=0.4,
-        columnspacing=0.75,
-        borderpad=0.25,
-        labelspacing=0.15,
+        handlelength=1.05,
+        handletextpad=0.25,
+        columnspacing=0.45,
+        borderpad=0.12,
+        labelspacing=0.03,
     )
     legend.get_frame().set_linewidth(0.5)
     legend.set_zorder(20)
+
+    _place_value_annotations(figure, axis, rows, spec)
+    for row in rows:
+        if _infeasible(row):
+            axis.plot(
+                float(row["qos_s"]),
+                float(row[field]),
+                marker="x",
+                markersize=5.4,
+                markeredgewidth=1.05,
+                color=INFEASIBLE_COLOR,
+                linestyle="none",
+                zorder=12,
+            )
 
     FIGURE_ROOT.mkdir(parents=True, exist_ok=True)
     QA_ROOT.mkdir(parents=True, exist_ok=True)
