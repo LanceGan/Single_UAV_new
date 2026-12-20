@@ -3,7 +3,7 @@
   "backend": "python",
   "summary": {
     "ready": true,
-    "strict": false,
+    "strict": true,
     "counts": {
       "PASS": 21,
       "WARN": 0,
@@ -31,7 +31,7 @@
     {
       "check_id": "FONT-SIZE",
       "level": "PASS",
-      "message": "All detected text sizes are at least 5 pt (minimum 7.5 pt)",
+      "message": "All detected text sizes are at least 5 pt (minimum 5.7 pt)",
       "evidence": []
     },
     {
@@ -75,13 +75,13 @@
       "level": "PASS",
       "message": "A raster export of at least 600 dpi is configured",
       "evidence": [
-        "600"
+        "1200"
       ]
     },
     {
       "check_id": "FINAL-WIDTH",
       "level": "PASS",
-      "message": "Detected width 88.9 mm matches a common journal column width",
+      "message": "Detected width 89.0 mm matches a common journal column width",
       "evidence": []
     },
     {

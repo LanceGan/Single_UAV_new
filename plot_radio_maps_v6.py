@@ -28,7 +28,7 @@ DEFAULT_MAP_DIR = ROOT / "results" / "radio_maps_v6_b2_dense"
 def _style() -> None:
     mpl.rcParams.update(
         {
-            "font.family": "sans-serif",
+            "font.family": ["Times New Roman", "Times", "DejaVu Serif"],
             "font.sans-serif": [
                 "Arial",
                 "Helvetica",
@@ -37,12 +37,18 @@ def _style() -> None:
             ],
             "svg.fonttype": "none",
             "pdf.fonttype": 42,
-            "font.size": 8.0,
-            "axes.labelsize": 8.0,
-            "axes.titlesize": 9.0,
-            "xtick.labelsize": 7.5,
-            "ytick.labelsize": 7.5,
-            "axes.linewidth": 1.2,
+            "ps.fonttype": 42,
+            "font.size": 7.0,
+            "axes.labelsize": 6.6,
+            "xtick.labelsize": 6.0,
+            "ytick.labelsize": 6.0,
+            "axes.spines.right": True,
+            "axes.spines.top": True,
+            "axes.linewidth": 0.65,
+            "xtick.direction": "in",
+            "ytick.direction": "in",
+            "xtick.major.width": 0.55,
+            "ytick.major.width": 0.55,
         }
     )
 
@@ -52,7 +58,6 @@ def _plot_map(
     kind: str,
     *,
     value_key: str,
-    title: str,
     colorbar_label: str,
     vmin: float | None = None,
     vmax: float | None = None,
@@ -64,70 +69,81 @@ def _plot_map(
         values = np.asarray(payload[value_key], dtype=float)
         metadata = json.loads(str(payload["metadata_json"]))
     config = Config(**metadata["config"])
-    bandwidth_mhz = (
-        config.bandwidth_dl_hz if kind == "G2A" else config.bandwidth_ul_hz
-    ) / 1e6
-    title = f"{title} ({bandwidth_mhz:g} MHz)"
+    if values.shape != (x.size, y.size):
+        raise ValueError(
+            f"{kind} map shape {values.shape} does not match grid {(y.size, x.size)}"
+        )
+    if not np.all(np.isfinite(values)):
+        raise ValueError(f"{kind} map contains non-finite values")
 
     figure, axis = plt.subplots(
         1,
         1,
-        figsize=(3.5, 3.25),
-        constrained_layout=True,
+        figsize=(89 / 25.4, 2.78),
     )
-    mesh = axis.contourf(
-        x,
-        y,
+    figure.subplots_adjust(left=0.135, bottom=0.145, right=0.795, top=0.978)
+    mesh = axis.imshow(
         values,
-        levels=28,
         cmap="viridis",
         vmin=vmin,
         vmax=vmax,
-        antialiased=False,
+        extent=(float(x[0]), float(x[-1]), float(y[0]), float(y[-1])),
+        origin="lower",
+        interpolation="bilinear",
+        aspect="equal",
+        rasterized=True,
     )
-    mesh.set_edgecolor("none")
     axis.set_xlim(0, config.area_m)
     axis.set_ylim(0, config.area_m)
-    axis.set_xticks([0, 1000, 2000])
-    axis.set_yticks([0, 1000, 2000])
-    axis.set_xlabel("X (m)")
-    axis.set_ylabel("Y (m)")
+    ticks = [0, 500, 1000, 1500, 2000]
+    axis.set_xticks(ticks)
+    axis.set_yticks(ticks)
+    axis.set_xlabel("X (m)", labelpad=2.0)
+    axis.set_ylabel("Y (m)", labelpad=2.0)
     axis.set_aspect("equal")
-    axis.set_title(title, loc="left", pad=4, fontweight="bold")
     for spine in axis.spines.values():
-        spine.set_linewidth(1.2)
+        spine.set_visible(True)
+        spine.set_linewidth(0.65)
     axis.tick_params(
         axis="both",
-        direction="out",
-        width=1.2,
-        length=5.0,
+        direction="in",
+        width=0.55,
+        length=2.4,
     )
-    colorbar = figure.colorbar(
-        mesh,
-        ax=axis,
-        fraction=0.05,
-        pad=0.025,
-    )
-    colorbar.set_label(colorbar_label)
+    color_axis = figure.add_axes((0.835, 0.145, 0.026, 0.833))
+    colorbar = figure.colorbar(mesh, cax=color_axis)
+    colorbar.set_label(colorbar_label, fontsize=6.2, labelpad=3.0)
+    if kind == "G2A":
+        colorbar.set_ticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        colorbar.ax.yaxis.set_major_formatter(
+            mpl.ticker.FormatStrFormatter("%.1f")
+        )
+    else:
+        colorbar.locator = mpl.ticker.MaxNLocator(nbins=6)
+        colorbar.formatter = mpl.ticker.FormatStrFormatter("%.0f")
+        colorbar.update_ticks()
+    colorbar.ax.tick_params(labelsize=5.7, width=0.5, length=2.2)
     stem = directory / f"RadioMap_{kind}"
     figure.canvas.draw()
     if require_matplotlib_panel_alignment is None:
         raise RuntimeError("nature-figure panel alignment helper is unavailable")
     require_matplotlib_panel_alignment(
         figure,
+        axes=[axis],
+        panel_ids=["a"],
+        exclude_axes=[color_axis],
         json_out=stem.with_suffix(".alignment.json"),
         overlay_svg=stem.with_suffix(".alignment.svg"),
         tolerance_pt=1.5,
         gutter_tolerance_pt=1.5,
         require_panel_labels=False,
-        exclude_axes=[colorbar.ax],
         strict=True,
     )
     for suffix in (".pdf", ".svg"):
         figure.savefig(
             stem.with_suffix(suffix),
+            dpi=1200,
             bbox_inches=None,
-            metadata={"Title": stem.name},
         )
     figure.savefig(
         stem.with_suffix(".png"),
@@ -138,6 +154,7 @@ def _plot_map(
         stem.with_suffix(".tiff"),
         dpi=600,
         bbox_inches=None,
+        pil_kwargs={"compression": "tiff_lzw"},
     )
     plt.close(figure)
     return stem.with_suffix(".pdf")
@@ -153,7 +170,6 @@ def main() -> None:
         directory,
         "G2A",
         value_key="coverage_probability",
-        title="G2A coverage probability",
         colorbar_label="Coverage probability",
         vmin=0.0,
         vmax=1.0,
@@ -162,8 +178,7 @@ def main() -> None:
         directory,
         "A2G",
         value_key="mean_snr_db",
-        title="A2G nominal SNR (dB)",
-        colorbar_label="Mean-power SNR (dB)",
+        colorbar_label="Mean SNR (dB)",
     )
     print(
         json.dumps(

@@ -15,6 +15,10 @@
 | G2A | Outage probability | 0.0–0.9996 | median 0.1773 |
 | A2G | Mean-power SNR | 17.16–40.60 dB | median 33.41 dB |
 
+The standalone figures show G2A coverage probability (`1 - outage
+probability`) and A2G mean SNR, matching the fields used as backgrounds in
+the final trajectory figures.
+
 ## Regeneration
 
 ```bash
