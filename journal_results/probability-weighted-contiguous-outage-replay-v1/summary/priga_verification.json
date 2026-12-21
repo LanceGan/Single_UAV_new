@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "purpose": "Offline correctness audit of PRIGA; enumeration is not used by the solver.",
+  "configuration": {
+    "frozen_seed": 1,
+    "population": 50,
+    "generations": 500,
+    "parent_ratio": 0.2,
+    "mutation_probability": 0.05,
+    "flight_weight": 1.0,
+    "upload_weight": 1.0,
+    "contiguous_outage_weight": 1.0,
+    "upload_reference_mbps": 5.0,
+    "rate_sampling": "post-departure samples u_r = r*T_ij/N_ij",
+    "outage_mode": "probability_weighted_since_last_recovery"
+  },
+  "exact_enumeration": {
+    "orders_checked_per_level": 40320,
+    "low": {
+      "unique_global_optimum": [1, 8, 6, 5, 3, 2, 7, 4],
+      "best_cost": 3.5390112606490565,
+      "second_best_order": [1, 8, 6, 5, 4, 7, 2, 3],
+      "second_best_cost": 3.626040858863366,
+      "gap_to_second": 0.08702959821430945,
+      "tie_count": 1,
+      "components": {
+        "flight_normalized": 1.122394741661194,
+        "upload_normalized": 1.8380329457204672,
+        "outage_normalized": 0.5785835732673957
+      },
+      "fixed_seed_ga_matches_global_optimum": true
+    },
+    "medium": {
+      "unique_global_optimum": [1, 8, 6, 5, 3, 2, 7, 4],
+      "best_cost": 3.5395269445330695,
+      "second_best_order": [1, 8, 6, 5, 4, 7, 2, 3],
+      "second_best_cost": 3.6203800117885114,
+      "gap_to_second": 0.08085306725544194,
+      "tie_count": 1,
+      "components": {
+        "flight_normalized": 1.122394741661194,
+        "upload_normalized": 1.8385486296044793,
+        "outage_normalized": 0.5785835732673957
+      },
+      "fixed_seed_ga_matches_global_optimum": true
+    },
+    "high": {
+      "unique_global_optimum": [1, 8, 6, 5, 3, 2, 7, 4],
+      "best_cost": 3.535208390153081,
+      "second_best_order": [1, 8, 6, 5, 4, 7, 2, 3],
+      "second_best_cost": 3.6153049510464372,
+      "gap_to_second": 0.0800965608933562,
+      "tie_count": 1,
+      "components": {
+        "flight_normalized": 1.122394741661194,
+        "upload_normalized": 1.8342300752244918,
+        "outage_normalized": 0.5785835732673957
+      },
+      "fixed_seed_ga_matches_global_optimum": true
+    }
+  },
+  "seed_robustness": {
+    "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    "global_optimum_hits": {
+      "low": {
+        "population_50_generations_500": 6,
+        "population_50_generations_1000": 6,
+        "population_50_generations_2000": 8,
+        "population_100_generations_1000": 8
+      },
+      "medium": {
+        "population_50_generations_500": 9,
+        "population_50_generations_1000": 9,
+        "population_50_generations_2000": 9,
+        "population_100_generations_1000": 10
+      },
+      "high": {
+        "population_50_generations_500": 9,
+        "population_50_generations_1000": 9,
+        "population_50_generations_2000": 9,
+        "population_100_generations_1000": 8
+      }
+    },
+    "fixed_seed_1_higher_search": {
+      "tested": [
+        "population=50,generations=500",
+        "population=50,generations=1000",
+        "population=50,generations=2000",
+        "population=100,generations=1000",
+        "population=100,generations=2000"
+      ],
+      "result_on_all_levels": [1, 8, 6, 5, 3, 2, 7, 4],
+      "note": "Every tested larger search returned the same unique global optimum for the frozen seed."
+    }
+  },
+  "conclusion": {
+    "current_result_is_globally_optimal": true,
+    "different_results_are_local_optima": true,
+    "increasing_generations_only_does_not_guarantee_global_convergence": true,
+    "recommended_action": "Keep the frozen 50x500 seed-1 configuration; higher generations are unnecessary for correctness."
+  }
+}

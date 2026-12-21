@@ -12,13 +12,13 @@
         7,
         4
       ],
-      "best_cost": 5.377197366380202,
+      "best_cost": 3.5390112606490565,
       "route_contiguous_outage_proxy_s": 2.892917866336979,
       "contiguous_outage_mode": "probability_weighted_since_last_recovery",
       "flight_reference_s": 333.68584939260484,
-      "upload_reference_s": 30.0,
+      "upload_reference_s": 60.0,
       "outage_reference_s": 5.0,
-      "formula": "flight time / distance-TSP reference time + departure-payload/A2G mean rate / (total payload / 10 MB/s) + full-route maximum probability-weighted contiguous G2A outage / outage budget"
+      "formula": "flight time / distance-TSP reference time + departure-payload/A2G mean rate / (total payload / 5 MB/s) + full-route maximum probability-weighted contiguous G2A outage / outage budget"
     },
     {
       "level": "medium",
@@ -32,13 +32,13 @@
         7,
         4
       ],
-      "best_cost": 5.378190188623748,
+      "best_cost": 3.5395269445330695,
       "route_contiguous_outage_proxy_s": 2.892917866336979,
       "contiguous_outage_mode": "probability_weighted_since_last_recovery",
       "flight_reference_s": 333.68584939260484,
-      "upload_reference_s": 70.0,
+      "upload_reference_s": 140.0,
       "outage_reference_s": 5.0,
-      "formula": "flight time / distance-TSP reference time + departure-payload/A2G mean rate / (total payload / 10 MB/s) + full-route maximum probability-weighted contiguous G2A outage / outage budget"
+      "formula": "flight time / distance-TSP reference time + departure-payload/A2G mean rate / (total payload / 5 MB/s) + full-route maximum probability-weighted contiguous G2A outage / outage budget"
     },
     {
       "level": "high",
@@ -52,13 +52,13 @@
         7,
         4
       ],
-      "best_cost": 5.369573672875943,
+      "best_cost": 3.535208390153081,
       "route_contiguous_outage_proxy_s": 2.892917866336979,
       "contiguous_outage_mode": "probability_weighted_since_last_recovery",
       "flight_reference_s": 333.68584939260484,
-      "upload_reference_s": 100.0,
+      "upload_reference_s": 200.0,
       "outage_reference_s": 5.0,
-      "formula": "flight time / distance-TSP reference time + departure-payload/A2G mean rate / (total payload / 10 MB/s) + full-route maximum probability-weighted contiguous G2A outage / outage budget"
+      "formula": "flight time / distance-TSP reference time + departure-payload/A2G mean rate / (total payload / 5 MB/s) + full-route maximum probability-weighted contiguous G2A outage / outage budget"
     }
   ]
 }

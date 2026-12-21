@@ -163,7 +163,9 @@ QoS 扫描图当前规范：
   状态下确定性重放，不进行任何训练；
 - `summary/combined_summary.json`、`combined_*.csv/json`：E5、E1、E2、
   A2G 消融和 QoS 扫描的新旧对照汇总；
-- `summary/priga_recompute.{json,csv}`：PRIGA 新代理的三档结果。
+- `summary/priga_recompute.{json,csv}`：PRIGA 新代理的三档结果；
+- `summary/priga_verification.json`：全部 40320 个排列的离线穷举审计和
+  多随机种子/高代数扫描结果。
 
 两套结果必须区分：旧轨迹直接重算保持路径不变，因此同一路径上的概率加权
 峰值必不大于二值峰值；旧 actor 重放时，actor 观测到的连续中断状态已经改变，
@@ -171,7 +173,7 @@ QoS 扫描图当前规范：
 
 本次没有修改论文，也没有重新训练任何模型。原二值口径代码、actor 与结果均
 作为历史对照保留；当前 `World.py` 与 `final_sequences.py` 默认使用概率加权
-连续中断。完整回归测试为 562 passed, 14 skipped。
+连续中断。完整回归测试为 564 passed, 14 skipped。
 
 后续冻结 profile 已更新为
 `e5-official-v14-weighted-no-slowdown-d3qn-8x5`：
@@ -182,6 +184,13 @@ QoS 扫描图当前规范：
   `hover (0 m/s) + 8 个绝对航向 × {5,10,15,20} m/s`（航向间隔 45°）；
 - 旧 33 动作 `hover + 16 航向 × {10,20} m/s` 仅作为 legacy schema 保留，
   用于历史 checkpoint 回放；新训练产生的 checkpoint 必须按新 schema 重新训练。
+
+PRIGA 已进一步按论文修正：上传归一化参考速率改为 5 MB/s，A2G 平均速率只
+使用起点之后的后 \(N_{ij}\) 个参考采样点。离线穷举确认当前
+`[1,8,6,5,3,2,7,4]` 在三档下都是唯一全局最优解；固定 seed=1 时，把
+population/generations 提高到 `100/2000` 仍返回同一顺序。提高代数本身不能
+保证消除其他随机种子的局部最优，因此正式配置继续保持 `population=50`、
+`generations=500`。
 
 ## 4. 最终图稿与代码规范
 

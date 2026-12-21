@@ -1,3 +1,5 @@
+import itertools
+
 import numpy as np
 import pytest
 
@@ -145,8 +147,8 @@ def test_priga_cost_uses_continuous_peak_not_cumulative_exposure(monkeypatch):
     finally:
         seq._weighted_matrices.cache_clear()
 
-    # Flight is normalized by the 900 m reference route and upload by 10 MB/s.
-    assert cost[1, 2] == pytest.approx(1.0 / 9.0 + 1.0)
+    # Flight is normalized by the 900 m reference route and upload by 5 MB/s.
+    assert cost[1, 2] == pytest.approx(1.0 / 9.0 + 0.5)
     assert cost[1, 2] != pytest.approx(
         5.0 + 1.0 + features["outage_risk_s"][1, 2]
     )
@@ -161,3 +163,49 @@ def test_priga_accepts_an_explicit_custom_payload_vector():
 
     assert sorted(order) == list(range(1, 9))
     assert meta["method"] == "PRIGA (pure GA, best-so-far)"
+
+
+def test_priga_rate_average_uses_only_post_departure_samples():
+    class DepartureRateMap:
+        @staticmethod
+        def a2g_nominal_rate_mb_s(point):
+            return 100.0 if float(point[0]) == 0.0 else 10.0
+
+        @staticmethod
+        def g2a_probability(_point):
+            return 0.0
+
+    features = seq._sample_edge_features(
+        DepartureRateMap(),
+        np.asarray([[0.0, 0.0], [10.0, 0.0]], dtype=float),
+        sample_spacing_m=2.0,
+    )
+
+    assert features["mean_rate_mb_s"][0, 1] == pytest.approx(10.0)
+
+
+def test_priga_order_is_the_unique_global_optimum_over_all_permutations():
+    expected = {
+        "low": 3.5390112606490565,
+        "medium": 3.5395269445330695,
+        "high": 3.535208390153081,
+    }
+    optimum = (1, 8, 6, 5, 3, 2, 7, 4)
+
+    for level, expected_cost in expected.items():
+        _, features, base, _, _ = seq._weighted_matrices(level)
+        costs = [
+            (
+                seq._path_cost(base, order)
+                + seq._route_contiguous_outage_s(order, features)
+                / features["priga_outage_reference_s"],
+                order,
+            )
+            for order in itertools.permutations(range(1, 9))
+        ]
+        costs.sort(key=lambda item: item[0])
+
+        assert costs[0][1] == optimum
+        assert costs[0][0] == pytest.approx(expected_cost, abs=1e-12)
+        assert costs[1][0] - costs[0][0] > 0.08
+        assert sum(abs(cost - costs[0][0]) <= 1e-12 for cost, _ in costs) == 1

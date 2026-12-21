@@ -33,7 +33,7 @@ SPEED_MPS = PROTOCOL.speed_max_mps
 PRIGA_FLIGHT_WEIGHT = 1.0
 PRIGA_UPLOAD_WEIGHT = 1.0
 PRIGA_CONTIGUOUS_OUTAGE_WEIGHT = 1.0
-PRIGA_UPLOAD_REFERENCE_MBPS = 10.0
+PRIGA_UPLOAD_REFERENCE_MBPS = 5.0
 
 
 def final_nodes_km() -> np.ndarray:
@@ -125,7 +125,7 @@ def _sample_edge_features(
             )
             points = np.linspace(start, end, samples)
             rates = np.asarray(
-                [maps.a2g_nominal_rate_mb_s(point) for point in points],
+                [maps.a2g_nominal_rate_mb_s(point) for point in points[1:]],
                 dtype=float,
             )
             probabilities = np.asarray(
@@ -389,7 +389,8 @@ def solve_final_priga(
         "mutation": "segment reversal",
         "formula": (
             "flight time / distance-TSP reference time + "
-            "departure-payload/A2G mean rate / (total payload / 10 MB/s) + "
+            "departure-payload/A2G mean rate / "
+            f"(total payload / {PRIGA_UPLOAD_REFERENCE_MBPS:g} MB/s) + "
             "full-route maximum probability-weighted contiguous G2A outage / "
             "outage budget"
         ),
