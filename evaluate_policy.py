@@ -920,6 +920,13 @@ def rollout(context, world, act, action_repeat=None):
         "algorithm": context.algorithm,
         "policy_mode": "deterministic actor only (no MapGuide, no exploration noise)",
         "qos_constraint": "max_contiguous_outage",
+        "contiguous_outage_mode": getattr(
+            world,
+            "contiguous_outage_mode",
+            "probability_weighted_since_last_recovery"
+            if context.protocol_mode == "final"
+            else "binary_threshold_slots",
+        ),
         "outage_probability_threshold": context.outage_probability_threshold,
         "qos_enforcement": context.qos_enforcement,
         "success": success,
@@ -953,6 +960,7 @@ def rollout(context, world, act, action_repeat=None):
         "flight_distance_m": flight_distance_m,
         "average_speed_mps": flight_distance_m / time_s if time_s else 0.0,
         "outage_time_s": float(world.max_contiguous_outage_s),
+        "max_contiguous_outage_s": float(world.max_contiguous_outage_s),
         "total_outage_time_s": float(world.out_time),
         "current_contiguous_outage_s": float(world.current_contiguous_outage_s),
         "outage_limit_s": context.outage_max_s,

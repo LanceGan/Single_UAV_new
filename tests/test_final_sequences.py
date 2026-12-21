@@ -30,7 +30,14 @@ def test_final_priga_is_reproducible_and_has_no_exact_fallback():
     assert first_meta["exact_fallback_used"] is False
     assert first_meta["population"] == 8
     assert first_meta["generations"] == 15
-    assert "full-route maximum contiguous" in first_meta["formula"]
+    assert (
+        "full-route maximum probability-weighted contiguous"
+        in first_meta["formula"]
+    )
+    assert (
+        first_meta["contiguous_outage_mode"]
+        == "probability_weighted_since_last_recovery"
+    )
     assert first_meta["qos_enforced_by"].startswith("trajectory evaluation")
     assert first_meta["cumulative_outage_used_in_p1"] is False
     assert first_meta["route_contiguous_outage_proxy_s"] >= 0.0
@@ -50,7 +57,7 @@ def test_each_load_level_produces_a_legal_priga_order():
     assert len(orders) == 3
 
 
-def test_priga_outage_features_count_full_binary_slots():
+def test_priga_uses_probability_weighted_outage_episodes():
     class PiecewiseMap:
         @staticmethod
         def a2g_nominal_rate_mb_s(_point):
@@ -71,11 +78,14 @@ def test_priga_outage_features_count_full_binary_slots():
         sample_spacing_m=2.0,
     )
 
-    # 51 geometrically spaced samples over 100 m give 0.1 s per sample.
-    # The second outage run contains 21 samples, separated from the first by
-    # one recovered sample.
+    # 50 post-departure samples over 100 m give 0.1 s per sample.
+    # Outage runs are weighted by their probability: .8 * 14 * .1 and
+    # (.6 * 20 + .8) * .1.  Legacy binary fields remain available for baselines.
     assert features["outage_risk_s"][0, 1] == pytest.approx(3.5)
     assert features["outage_peak_s"][0, 1] == pytest.approx(2.1)
+    assert features["outage_weighted_prefix_s"][0, 1] == pytest.approx(1.12)
+    assert features["outage_weighted_suffix_s"][0, 1] == pytest.approx(1.28)
+    assert features["outage_weighted_peak_s"][0, 1] == pytest.approx(1.28)
 
 
 def test_priga_route_cmax_connects_outage_across_inspection_points():
@@ -86,7 +96,7 @@ def test_priga_route_cmax_connects_outage_across_inspection_points():
 
         @staticmethod
         def g2a_probability(_point):
-            return 1.0
+            return 0.8
 
     features = seq._sample_edge_features(
         AllOutageMap(),
@@ -98,7 +108,8 @@ def test_priga_route_cmax_connects_outage_across_inspection_points():
     )
 
     assert features["outage_peak_s"][0, 1] == pytest.approx(1.0)
-    assert seq._route_contiguous_outage_s((1,), features) == pytest.approx(2.0)
+    assert features["outage_weighted_peak_s"][0, 1] == pytest.approx(0.8)
+    assert seq._route_contiguous_outage_s((1,), features) == pytest.approx(1.6)
 
 
 def test_priga_cost_uses_continuous_peak_not_cumulative_exposure(monkeypatch):

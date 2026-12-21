@@ -10,6 +10,74 @@ DEFAULT_EVAL_DELTA_T_S = 0.1
 DEFAULT_POLICY_INTERVAL_S = TRAINING_CONTROL_INTERVAL_S
 DEFAULT_BANDWIDTH_MHZ = 10.0
 BYTES_PER_MEGABYTE = 8.0
+CONTIGUOUS_OUTAGE_MODE = "probability_weighted_since_last_recovery"
+
+
+def update_probability_weighted_contiguous_outage(
+    current_outage_s: float,
+    outage_probability: float,
+    delta_t_s: float,
+    threshold: float,
+) -> float:
+    """Update the probability-weighted continuous outage state.
+
+    A slot whose outage probability reaches ``threshold`` contributes
+    ``outage_probability * delta_t_s`` to the current episode.  A recovered
+    slot resets the episode to zero.  This is the discrete-time counterpart of
+    integrating ``P_out`` from the most recent stable instant.
+    """
+    current_outage_s = float(current_outage_s)
+    outage_probability = float(outage_probability)
+    delta_t_s = float(delta_t_s)
+    threshold = float(threshold)
+    if current_outage_s < 0.0 or not math.isfinite(current_outage_s):
+        raise ValueError("current outage must be finite and non-negative")
+    if not 0.0 <= outage_probability <= 1.0:
+        raise ValueError("outage probability must lie in [0, 1]")
+    if delta_t_s <= 0.0 or not math.isfinite(delta_t_s):
+        raise ValueError("delta_t_s must be finite and positive")
+    if not 0.0 < threshold <= 1.0:
+        raise ValueError("outage threshold must lie in (0, 1]")
+    if outage_probability < threshold:
+        return 0.0
+    return current_outage_s + outage_probability * delta_t_s
+
+
+def probability_weighted_contiguous_outage_trace(
+    outage_probabilities,
+    delta_t_s,
+    threshold: float,
+):
+    """Return per-sample current and peak probability-weighted outage times.
+
+    ``delta_t_s`` may be a scalar or an iterable with one interval per sample.
+    Samples are processed in temporal order, so the first element starts an
+    episode rather than contributing an interval before the first observation.
+    """
+    probabilities = [float(value) for value in outage_probabilities]
+    if isinstance(delta_t_s, (int, float)):
+        intervals = [float(delta_t_s)] * len(probabilities)
+    else:
+        intervals = [float(value) for value in delta_t_s]
+        if len(intervals) != len(probabilities):
+            raise ValueError(
+                "delta_t_s must provide one interval for every outage sample"
+            )
+    current_values = []
+    peak_values = []
+    current = 0.0
+    peak = 0.0
+    for probability, delta_t in zip(probabilities, intervals):
+        current = update_probability_weighted_contiguous_outage(
+            current,
+            probability,
+            delta_t,
+            threshold,
+        )
+        peak = max(peak, current)
+        current_values.append(current)
+        peak_values.append(peak)
+    return current_values, peak_values
 
 
 def data_rate_mb_s(sinr_db: float, bandwidth_mhz: float) -> float:

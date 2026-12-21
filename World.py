@@ -7,7 +7,12 @@ import copy
 from fixed_radio_maps import FixedRadioMaps
 from numpy import linalg as LA
 from rural_world import Rural_world
-from evaluation_protocol import DEFAULT_BANDWIDTH_MHZ, data_rate_mb_s
+from evaluation_protocol import (
+    CONTIGUOUS_OUTAGE_MODE,
+    DEFAULT_BANDWIDTH_MHZ,
+    data_rate_mb_s,
+    update_probability_weighted_contiguous_outage,
+)
 from simulation_protocol import load_protocol
 
 
@@ -86,6 +91,11 @@ class World(object):
             raise ValueError("the frozen final protocol requires qos_enforcement='continue'")
         self.variant = variant
         self.qos_enforcement = qos_enforcement
+        self.contiguous_outage_mode = (
+            CONTIGUOUS_OUTAGE_MODE
+            if protocol_mode == "final"
+            else "binary_threshold_slots"
+        )
         self.relative_heading = variant in ("A", "AB")
         self.map_neighborhood = variant == "AB"
         self.map_neighborhood_steps = int(map_neighborhood_steps)
@@ -170,16 +180,17 @@ class World(object):
         self.boundary_event_penalty_s = 0.0
         self.terminal = False
         self.total_engy = 0.0
-        # Cumulative outage is retained as a diagnostic.  The hard QoS
-        # constraint is the longest uninterrupted outage segment.
+        # ``out_time`` is retained as whole-mission expected outage exposure.
+        # The hard QoS ledger is the probability-weighted duration since the
+        # most recent stable slot.
         self.out_time = 0.0
         self.current_contiguous_outage_s = 0.0
         self.max_contiguous_outage_s = 0.0
         self.qos_violated = False
         self.outage_max_s = outage_max_s
         # Training and deployment normally share one budget.  A separate state
-        # scale can keep the current-contiguous-outage observation fixed during
-        # post-hoc evaluation under a different feasibility cutoff.
+        # scale can keep the current probability-weighted continuous-outage
+        # observation fixed during post-hoc evaluation under another cutoff.
         self.state_outage_max_s = (
             outage_max_s if state_outage_max_s is None else float(state_outage_max_s)
         )
@@ -957,18 +968,23 @@ class World(object):
         self.current_g2a_sinr = self.get_date_rate_G2A(location)
         self.current_g2a_outage_probability = self.get_g2a_outage_probability(location)
         outage_probability = float(self.current_g2a_outage_probability)
-        # The paper defines contiguous outage from the binary outage indicator:
-        # every outage slot contributes one full delta_t, independently of the
-        # magnitude of its outage probability above the classification threshold.
+        # ``out_time`` is the non-resetting expected outage exposure over the
+        # whole mission.  The continuous-QoS ledger instead integrates
+        # P_out from the most recent stable slot and therefore contributes
+        # P_out * delta_t to an unstable episode.
         self.out_time += outage_probability * self.delta_T
-        if outage_probability >= self.outage_probability_threshold:
-            self.current_contiguous_outage_s += self.delta_T
-            self.max_contiguous_outage_s = max(
-                self.max_contiguous_outage_s,
+        self.current_contiguous_outage_s = (
+            update_probability_weighted_contiguous_outage(
                 self.current_contiguous_outage_s,
+                outage_probability,
+                self.delta_T,
+                self.outage_probability_threshold,
             )
-        else:
-            self.current_contiguous_outage_s = 0.0
+        )
+        self.max_contiguous_outage_s = max(
+            self.max_contiguous_outage_s,
+            self.current_contiguous_outage_s,
+        )
 
         rate_mb_s, uploaded, selected_sector, instantaneous_snr = self._final_upload()
         self.data_rate = rate_mb_s

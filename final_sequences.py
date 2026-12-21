@@ -9,6 +9,10 @@ from pathlib import Path
 
 import numpy as np
 
+from evaluation_protocol import (
+    CONTIGUOUS_OUTAGE_MODE,
+    update_probability_weighted_contiguous_outage,
+)
 from journal.final_radio_maps import FinalRadioMaps
 from sequence_optimizers import (
     distance_matrix_m,
@@ -105,6 +109,10 @@ def _sample_edge_features(
     outage_first_run = np.zeros((count, count), dtype=int)
     outage_last_run = np.zeros((count, count), dtype=int)
     outage_max_run = np.zeros((count, count), dtype=int)
+    outage_weighted_prefix = np.zeros((count, count), dtype=float)
+    outage_weighted_suffix = np.zeros((count, count), dtype=float)
+    outage_weighted_peak = np.zeros((count, count), dtype=float)
+    outage_weighted_all = np.zeros((count, count), dtype=bool)
     for source in range(count):
         for target in range(count):
             if source == target:
@@ -124,10 +132,8 @@ def _sample_edge_features(
                 [maps.g2a_probability(point) for point in points],
                 dtype=float,
             )
-            outage_mask = (
-                probabilities[1:]
-                >= PROTOCOL.outage_probability_threshold
-            )
+            sampled_probabilities = probabilities[1:]
+            outage_mask = sampled_probabilities >= PROTOCOL.outage_probability_threshold
             run_lengths = []
             current_run = 0
             for is_outage in outage_mask:
@@ -141,6 +147,31 @@ def _sample_edge_features(
 
             max_run = max(run_lengths, default=0)
             step_count = int(outage_mask.size)
+            slot_s = distance[source, target] / (SPEED_MPS * step_count)
+            weighted_runs = []
+            weighted_run = 0.0
+            weighted_current = 0.0
+            weighted_peak = 0.0
+            for probability, is_outage in zip(
+                sampled_probabilities,
+                outage_mask,
+            ):
+                weighted_current = (
+                    update_probability_weighted_contiguous_outage(
+                        weighted_current,
+                        probability,
+                        slot_s,
+                        PROTOCOL.outage_probability_threshold,
+                    )
+                )
+                weighted_peak = max(weighted_peak, weighted_current)
+                if is_outage:
+                    weighted_run += float(probability) * slot_s
+                elif weighted_run:
+                    weighted_runs.append(weighted_run)
+                    weighted_run = 0.0
+            if weighted_run:
+                weighted_runs.append(weighted_run)
             first_run = (
                 int(run_lengths[0])
                 if outage_mask.size and outage_mask[0]
@@ -162,6 +193,20 @@ def _sample_edge_features(
             outage_first_run[source, target] = first_run
             outage_last_run[source, target] = last_run
             outage_max_run[source, target] = max_run
+            outage_weighted_prefix[source, target] = (
+                weighted_runs[0]
+                if outage_mask.size and outage_mask[0]
+                else 0.0
+            )
+            outage_weighted_suffix[source, target] = (
+                weighted_runs[-1]
+                if outage_mask.size and outage_mask[-1]
+                else 0.0
+            )
+            outage_weighted_peak[source, target] = weighted_peak
+            outage_weighted_all[source, target] = bool(
+                outage_mask.size and outage_mask.all()
+            )
     return {
         "distance_m": distance,
         "mean_rate_mb_s": mean_rate,
@@ -171,29 +216,38 @@ def _sample_edge_features(
         "outage_first_run_steps": outage_first_run,
         "outage_last_run_steps": outage_last_run,
         "outage_max_run_steps": outage_max_run,
+        "outage_weighted_prefix_s": outage_weighted_prefix,
+        "outage_weighted_suffix_s": outage_weighted_suffix,
+        "outage_weighted_peak_s": outage_weighted_peak,
+        "outage_weighted_all": outage_weighted_all,
     }
 
 
 def _route_contiguous_outage_s(order, features) -> float:
-    """Maximum binary outage run for the entire connected reference route."""
+    """Maximum probability-weighted outage episode on the reference route."""
     count = features["outage_step_count"].shape[0]
     route = (0, *map(int, order), count - 1)
-    current = 0
-    peak = 0
+    current = 0.0
+    peak = 0.0
     for source, target in zip(route, route[1:]):
-        step_count = int(features["outage_step_count"][source, target])
-        if step_count <= 0:
+        if not int(features["outage_step_count"][source, target]):
             continue
-        first_run = int(features["outage_first_run_steps"][source, target])
-        last_run = int(features["outage_last_run_steps"][source, target])
-        max_run = int(features["outage_max_run_steps"][source, target])
-        if first_run == step_count:
-            current += step_count
+        if bool(features["outage_weighted_all"][source, target]):
+            current += float(
+                features["outage_weighted_suffix_s"][source, target]
+            )
             peak = max(peak, current)
             continue
-        peak = max(peak, current + first_run, max_run)
-        current = last_run
-    return float(peak * PROTOCOL.delta_t_s)
+        peak = max(
+            peak,
+            current
+            + float(features["outage_weighted_prefix_s"][source, target]),
+            float(features["outage_weighted_peak_s"][source, target]),
+        )
+        current = float(
+            features["outage_weighted_suffix_s"][source, target]
+        )
+    return float(peak)
 
 
 def _priga_objective(order, base_matrix, features) -> float:
@@ -336,8 +390,10 @@ def solve_final_priga(
         "formula": (
             "flight time / distance-TSP reference time + "
             "departure-payload/A2G mean rate / (total payload / 10 MB/s) + "
-            "full-route maximum contiguous G2A outage / outage budget"
+            "full-route maximum probability-weighted contiguous G2A outage / "
+            "outage budget"
         ),
+        "contiguous_outage_mode": CONTIGUOUS_OUTAGE_MODE,
         "qos_enforced_by": (
             "trajectory evaluation on the complete executed mission"
         ),

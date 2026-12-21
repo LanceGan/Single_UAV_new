@@ -1,6 +1,6 @@
 # Single_UAV_final_mac 开发交接文档
 
-> 交接日期：2026-12-19  
+> 交接日期：2026-12-19；最近更新：2026-12-20
 > 代码仓：`/Users/ganruijie.1/grj/Single_UAV_final_mac`  
 > 当前分支：`feat/final-mac`  
 > 远端：`origin feat/final-mac`（`git@github.com:LanceGan/Single_UAV_new.git`）  
@@ -41,10 +41,12 @@
 - 上行数据单位：MB
 - QoS 约束：最长连续 G2A 中断时间 \(C_{\max}\le 5~\mathrm{s}\)
 - G2A 中断阈值：\(P_{\mathrm{out}}\ge0.5\)
-- 连续中断的最终 World 口径：
-  - 若 \(P_{\mathrm{out}}\ge0.5\)，当前连续中断增加完整 0.1 s；
+- 连续中断的最终 World 口径（2026-12-20 起）：
+  - 若 \(P_{\mathrm{out}}\ge0.5\)，当前连续中断增加
+    \(P_{\mathrm{out}}\Delta t\)；
   - 否则清零；
-  - 记录整段任务中的最大连续值。
+  - 记录整段任务中的最大概率加权连续值；
+  - 原二值“整时隙计入”结果保留在历史归档目录中，没有覆盖。
 
 三个数据档位：
 
@@ -72,6 +74,10 @@ PRIGA 最终配置：
 - 三个归一化目标权重均为 1
 - 上传参考速率：10 MB/s
 - 无 exact enumeration fallback；距离 TSP 枚举仅用于计算归一化参考值
+- PRIGA 的路线级连续中断代理已改为概率加权连续段；每条参考边使用真实
+  采样间隔 \(T_{ij}/N_{ij}\)，并在跨越巡检点时保持前缀/后缀连续性。
+  当前三档重新求解后顺序仍为 `[1, 8, 6, 5, 3, 2, 7, 4]`，参考路线概率
+  加权峰值为约 2.893 s。
 
 ## 3. 最终结果和交付目录
 
@@ -147,6 +153,26 @@ QoS 扫描图当前规范：
 - 不可行标记图例：`QoS violation`
 - 图例必须在坐标区内部右上角，不得越出坐标框
 
+### 3.6 概率加权连续中断的无重训重算
+
+`journal_results/probability-weighted-contiguous-outage-replay-v1/`
+
+- `existing_trace_recompute/`：57 条已有轨迹保持路径不变，仅按概率加权
+  连续段公式重算连续中断和 QoS；
+- `eval_best_actor_replay/`：54 个保留的 eval-best actor 场景在新 World
+  状态下确定性重放，不进行任何训练；
+- `summary/combined_summary.json`、`combined_*.csv/json`：E5、E1、E2、
+  A2G 消融和 QoS 扫描的新旧对照汇总；
+- `summary/priga_recompute.{json,csv}`：PRIGA 新代理的三档结果。
+
+两套结果必须区分：旧轨迹直接重算保持路径不变，因此同一路径上的概率加权
+峰值必不大于二值峰值；旧 actor 重放时，actor 观测到的连续中断状态已经改变，
+所以其动作和轨迹可能与旧轨迹不同，新峰值也可能高于旧二值峰值。
+
+本次没有修改论文，也没有重新训练任何模型。原二值口径代码、actor 与结果均
+作为历史对照保留；当前 `World.py` 与 `final_sequences.py` 默认使用概率加权
+连续中断。完整回归测试为 560 passed, 14 skipped。
+
 ## 4. 最终图稿与代码规范
 
 当前主要绘图脚本：
@@ -189,6 +215,10 @@ b232355 figures: standardize manuscript labels and remove titles
 ```
 
 ## 5. 当前最重要的未决问题：MCO-A*
+
+> 2026-12-20 更新：最终 World 已改为概率加权连续段，与 MCO-A* 的
+> `paper_average=True` 搜索模型在口径上更接近。以下 5.1–5.5 记录的是
+> 改动前的历史审计结论，旧结果仍保留；新的无重训重放见 3.6。
 
 ### 5.1 现状
 

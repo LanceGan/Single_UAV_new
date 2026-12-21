@@ -273,7 +273,7 @@ def test_complete_mission_with_qos_violation_gets_conditional_penalty(
     assert terms["infeasible_completion"] == pytest.approx(-20.0)
 
 
-def test_contiguous_outage_counts_full_binary_slots_and_resets_on_recovery():
+def test_contiguous_outage_is_probability_weighted_and_resets_on_recovery():
     world = _final_world()
     state, step = world.reset()
     probabilities = iter((0.8, 0.6, 0.4))
@@ -281,16 +281,16 @@ def test_contiguous_outage_counts_full_binary_slots_and_resets_on_recovery():
 
     state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
     assert world.current_contiguous_outage_s == pytest.approx(
-        PROTOCOL.delta_t_s
+        0.8 * PROTOCOL.delta_t_s
     )
     state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
     assert world.current_contiguous_outage_s == pytest.approx(
-        2.0 * PROTOCOL.delta_t_s
+        1.4 * PROTOCOL.delta_t_s
     )
     state, _, _, step, _ = world.step_inside([20.0, 0.0], state, step)
     assert world.current_contiguous_outage_s == 0.0
     assert world.max_contiguous_outage_s == pytest.approx(
-        2.0 * PROTOCOL.delta_t_s
+        1.4 * PROTOCOL.delta_t_s
     )
     # The cumulative probability integral remains a separate diagnostic.
     assert world.out_time == pytest.approx((0.8 + 0.6 + 0.4) * PROTOCOL.delta_t_s)
