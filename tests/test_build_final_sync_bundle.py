@@ -120,7 +120,10 @@ def _run_dir(tmp_path, *, algorithm="td3_bc", dist_max=None):
         config.update(
             {
                 "action_count": 33,
-                "action_schema": "hover + 16 absolute headings at 10 and 20 m/s",
+                "action_schema": (
+                    "hover (0 m/s) + 8 absolute headings at "
+                    "5, 10, 15 and 20 m/s"
+                ),
                 "state_schema": D3QN_G2A_STATE_SCHEMA,
                 "pretrain_demo_episodes": profile.pretrain_demo_episodes,
                 "pretrain_updates": profile.pretrain_updates,

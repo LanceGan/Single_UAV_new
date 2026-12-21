@@ -12,7 +12,13 @@ from D3QN import (
     double_dqn_targets,
     dqfd_margin_loss,
 )
-from discrete_actions import DiscreteActionCodec, FinalDiscreteActionCodec
+from discrete_actions import (
+    DiscreteActionCodec,
+    FINAL_ACTION_SCHEMA,
+    FINAL_ACTION_SCHEMA_LEGACY,
+    FinalDiscreteActionCodec,
+    final_discrete_action_codec,
+)
 
 
 def test_action_codec_has_hover_and_32_unique_bounded_moves():
@@ -55,6 +61,32 @@ def test_encode_round_trips_and_snaps_to_nearest_action():
     # Nearest legal step length, clipping anything past the 0.25 bound.
     assert codec.encode([0.0, 0.2]) == 17
     assert codec.encode([0.0, 1.0]) == 17
+
+
+def test_final_codec_uses_five_speed_levels_and_eight_headings():
+    codec = FinalDiscreteActionCodec()
+    actions = codec.actions
+
+    assert codec.schema == FINAL_ACTION_SCHEMA
+    assert len(codec) == 33
+    assert codec.SPEEDS_MPS == (0.0, 5.0, 10.0, 15.0, 20.0)
+    assert codec.HEADING_COUNT == 8
+    assert len({tuple(action) for action in actions}) == 33
+    np.testing.assert_allclose(actions[0], [0.0, 0.0])
+    assert set(np.round(actions[1:, 0], 6)) == {5.0, 10.0, 15.0, 20.0}
+    for speed in (5.0, 10.0, 15.0, 20.0):
+        assert np.count_nonzero(np.isclose(actions[:, 0], speed)) == 8
+    for index in range(len(codec)):
+        assert codec.encode(codec.decode(index)) == index
+
+
+def test_final_codec_factory_keeps_legacy_16x2_mapping_evaluable():
+    codec = final_discrete_action_codec(FINAL_ACTION_SCHEMA_LEGACY)
+
+    assert codec.schema == FINAL_ACTION_SCHEMA_LEGACY
+    assert codec.heading_count == 16
+    assert codec.moving_speeds_mps == (10.0, 20.0)
+    assert len(codec) == 33
 
 
 def test_replay_demo_partition_mixes_fraction_and_survives_online_wraparound():

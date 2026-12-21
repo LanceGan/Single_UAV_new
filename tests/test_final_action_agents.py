@@ -22,6 +22,8 @@ def _assert_final_bounds(action):
 def test_final_discrete_codec_is_speed_then_absolute_heading():
     codec = FinalDiscreteActionCodec()
     assert len(codec) == 33
+    assert codec.HEADING_COUNT == 8
+    assert codec.SPEEDS_MPS == (0.0, 5.0, 10.0, 15.0, 20.0)
     assert np.array_equal(codec.decode(0), [0.0, 0.0])
     for index in range(1, len(codec)):
         speed, heading = codec.decode(index)

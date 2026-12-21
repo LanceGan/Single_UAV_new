@@ -499,9 +499,11 @@ if not 0.0 <= args.a2g_upload_slowdown_speed_mps <= PROTOCOL.speed_max_mps:
 if args.a2g_upload_margin_weight > 0.0:
     if args.a2g_blind:
         parser.error("A2G upload-margin guidance requires A2G observability")
-    if args.a2g_upload_slowdown_speed_mps <= 0.0:
-        parser.error("A2G upload-margin guidance requires a slowdown speed")
-    if args.a2g_upload_slowdown_speed_mps >= args.navigation_speed_floor_mps:
+    if (
+        args.a2g_upload_slowdown_speed_mps > 0.0
+        and args.a2g_upload_slowdown_speed_mps
+        >= args.navigation_speed_floor_mps
+    ):
         parser.error(
             "A2G upload slowdown speed must be below the normal navigation floor"
         )

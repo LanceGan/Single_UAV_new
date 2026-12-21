@@ -54,7 +54,7 @@ def test_scan_builds_fifteen_commands_with_adaptive_terms(tmp_path):
     assert command[command.index("--infeasible_completion_penalty") + 1] == "12500"
     assert command[command.index("--contiguous_outage_weight") + 1] == "200"
     assert command[command.index("--a2g_upload_margin_weight") + 1] == "100"
-    assert command[command.index("--a2g_upload_slowdown_speed_mps") + 1] == "5"
+    assert "--a2g_upload_slowdown_speed_mps" not in command
     assert command[command.index("--heading_residual_limit_deg") + 1] == "30"
     assert "--boundary_heading_projection" not in command
     assert command[command.index("--progress_speed_weight") + 1] == "0.0"

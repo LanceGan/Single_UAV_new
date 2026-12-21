@@ -20,7 +20,11 @@ from Train_D3QN import (
     navigation_action_mask,
     run_training,
 )
-from discrete_actions import DiscreteActionCodec, FinalDiscreteActionCodec
+from discrete_actions import (
+    DiscreteActionCodec,
+    FINAL_ACTION_SCHEMA,
+    FinalDiscreteActionCodec,
+)
 from evaluate_d3qn import load_d3qn_checkpoint, load_d3qn_run_context
 from simulation_protocol import PROTOCOL
 
@@ -167,7 +171,7 @@ def test_final_d3qn_run_context_and_world_use_frozen_protocol(tmp_path):
         "uav_h": PROTOCOL.uav_altitude_m / 100.0,
         "variant": "baseline",
         "action_count": 33,
-        "action_schema": "hover + 16 absolute headings at 10 and 20 m/s",
+        "action_schema": FINAL_ACTION_SCHEMA,
         "protocol_mode": "final",
         "protocol_version": PROTOCOL.version,
         "protocol": PROTOCOL.as_dict(),

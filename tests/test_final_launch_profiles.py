@@ -149,13 +149,15 @@ def test_drm_ho_removes_lookahead_and_strengthens_guidance():
     assert profile.a2g_potential_weight == 20.0
     assert profile.a2g_upload_margin_weight == 100.0
     assert profile.a2g_upload_safety_margin_s == 2.0
-    assert profile.a2g_upload_slowdown_speed_mps == 5.0
+    assert profile.a2g_upload_slowdown_speed_mps == 0.0
     assert profile.upload_rate_weight == 10.0
 
 
-def test_a2g_upload_margin_and_slowdown_are_drm_only():
+def test_a2g_upload_margin_is_drm_only_and_slowdown_is_disabled():
     args = profiles.navigation_cli_args(profiles.DRM_HO_PROFILE)
-    assert args[args.index("--a2g_upload_slowdown_speed_mps") + 1] == "5"
+    assert "--a2g_upload_slowdown_speed_mps" not in args
+    assert profiles.DRM_HO_PROFILE.a2g_upload_margin_weight == 100.0
+    assert profiles.DRM_HO_PROFILE.a2g_upload_slowdown_speed_mps == 0.0
 
     for profile in (
         profiles.CA_TD3_E5_BLIND_PROFILE,

@@ -20,7 +20,11 @@ import torch
 from D3QN import D3QNAgent, DiscreteReplayBuffer, NStepAssembler
 from World import World
 from demonstration import linear_decay
-from discrete_actions import DiscreteActionCodec, FinalDiscreteActionCodec
+from discrete_actions import (
+    DiscreteActionCodec,
+    FINAL_ACTION_SCHEMA,
+    FinalDiscreteActionCodec,
+)
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
     STATE_SCHEMA,
@@ -709,9 +713,9 @@ def run_training(
         "total_steps": int(getattr(args, "total_steps", PROTOCOL.horizon_steps if final else 1000)),
         "qos_enforcement": str(getattr(args, "qos_enforcement", "hard")),
         "qos_constraint": "max_contiguous_outage",
-        "action_count": 33,
+        "action_count": len(codec),
         "action_schema": (
-            "hover + 16 absolute headings at 10 and 20 m/s"
+            FINAL_ACTION_SCHEMA
             if final else ACTION_SCHEMA
         ),
         "order": order,
@@ -1123,12 +1127,20 @@ def run_training(
             decision_state = state
             block_reward = 0.0
             for offset in range(action_repeat):
+                previous_a2g_snr_db = getattr(
+                    training_world,
+                    "current_a2g_snr",
+                    None,
+                )
+                if previous_a2g_snr_db is not None:
+                    previous_a2g_snr_db = float(previous_a2g_snr_db)
                 next_state, reward, done, step, _ = training_world.step_inside(
                     codec.decode(action_index), state, step
                 )
                 reward += apply_training_reward_shaping(
                     training_world,
                     training_reward_config,
+                    previous_a2g_snr_db=previous_a2g_snr_db,
                 )
                 block_reward += (float(args.gamma) ** offset) * float(reward)
                 episode_reward += float(reward)

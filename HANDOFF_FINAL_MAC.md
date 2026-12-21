@@ -171,7 +171,17 @@ QoS 扫描图当前规范：
 
 本次没有修改论文，也没有重新训练任何模型。原二值口径代码、actor 与结果均
 作为历史对照保留；当前 `World.py` 与 `final_sequences.py` 默认使用概率加权
-连续中断。完整回归测试为 560 passed, 14 skipped。
+连续中断。完整回归测试为 562 passed, 14 skipped。
+
+后续冻结 profile 已更新为
+`e5-official-v14-weighted-no-slowdown-d3qn-8x5`：
+
+- DRM-HO 取消“上传紧张时把正常 10 m/s 下限放宽到 5 m/s”的动作侧规则，
+  但保留 A2G upload-margin 奖励；
+- 正式 SA-D3QN 的 33 个唯一动作改为
+  `hover (0 m/s) + 8 个绝对航向 × {5,10,15,20} m/s`（航向间隔 45°）；
+- 旧 33 动作 `hover + 16 航向 × {10,20} m/s` 仅作为 legacy schema 保留，
+  用于历史 checkpoint 回放；新训练产生的 checkpoint 必须按新 schema 重新训练。
 
 ## 4. 最终图稿与代码规范
 

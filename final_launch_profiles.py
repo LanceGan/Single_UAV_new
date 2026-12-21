@@ -6,7 +6,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 
-PROFILE_VERSION = "e5-official-v13-a2g-upload-feasibility"
+PROFILE_VERSION = "e5-official-v14-weighted-no-slowdown-d3qn-8x5"
 
 
 @dataclass(frozen=True)
@@ -96,7 +96,7 @@ DRM_HO_PROFILE = replace(
     a2g_potential_weight=20.0,
     a2g_upload_margin_weight=100.0,
     a2g_upload_safety_margin_s=2.0,
-    a2g_upload_slowdown_speed_mps=5.0,
+    a2g_upload_slowdown_speed_mps=0.0,
     upload_rate_weight=10.0,
 )
 

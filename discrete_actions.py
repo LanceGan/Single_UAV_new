@@ -61,28 +61,59 @@ class DiscreteActionCodec:
         return np.asarray([_wrap_angle(float(target_bearing) + heading), distance], dtype=float)
 
 
+FINAL_ACTION_SCHEMA_LEGACY = (
+    "hover + 16 absolute headings at 10 and 20 m/s"
+)
+FINAL_ACTION_SCHEMA = (
+    "hover (0 m/s) + 8 absolute headings at 5, 10, 15 and 20 m/s"
+)
+
+
 class FinalDiscreteActionCodec:
-    """Hover plus 16 absolute headings at each of two legal speeds.
+    """Hover plus eight absolute headings at four positive speeds.
 
     The final protocol defines the continuous action as ``[speed, heading]``.
     The discrete baseline therefore uses absolute headings and physical speed
     in m/s rather than the archived target-relative displacement encoding.
+    Hover and the eight zero-speed headings are equivalent, so hover is stored
+    once rather than duplicated.
     """
 
-    HEADING_COUNT = 16
-    SPEEDS_MPS = (10.0, 20.0)
-    ACTION_COUNT = 1 + HEADING_COUNT * len(SPEEDS_MPS)
+    HEADING_COUNT = 8
+    SPEEDS_MPS = (0.0, 5.0, 10.0, 15.0, 20.0)
+    MOVING_SPEEDS_MPS = SPEEDS_MPS[1:]
+    ACTION_COUNT = 1 + HEADING_COUNT * len(MOVING_SPEEDS_MPS)
 
-    def __init__(self):
+    def __init__(
+        self,
+        *,
+        heading_count: int = HEADING_COUNT,
+        moving_speeds_mps=MOVING_SPEEDS_MPS,
+        schema: str | None = None,
+    ):
+        self.heading_count = int(heading_count)
+        self.moving_speeds_mps = tuple(
+            float(speed) for speed in moving_speeds_mps
+        )
+        if self.heading_count <= 0 or not self.moving_speeds_mps:
+            raise ValueError("final discrete codec needs headings and moving speeds")
+        if any(
+            speed <= 0.0 or speed > 20.0
+            for speed in self.moving_speeds_mps
+        ):
+            raise ValueError("final moving speeds must lie in (0, 20] m/s")
+        if tuple(sorted(set(self.moving_speeds_mps))) != self.moving_speeds_mps:
+            raise ValueError("final moving speeds must be unique and increasing")
+        self.schema = FINAL_ACTION_SCHEMA if schema is None else str(schema)
         headings = [
-            _wrap_angle(2.0 * math.pi * index / self.HEADING_COUNT)
-            for index in range(self.HEADING_COUNT)
+            _wrap_angle(2.0 * math.pi * index / self.heading_count)
+            for index in range(self.heading_count)
         ]
         self._actions = np.asarray(
             [[0.0, 0.0]]
             + [
                 [speed, heading]
-                for speed in self.SPEEDS_MPS
+                for speed in self.moving_speeds_mps
                 for heading in headings
             ],
             dtype=np.float64,
@@ -93,7 +124,7 @@ class FinalDiscreteActionCodec:
         return self._actions.copy()
 
     def __len__(self):
-        return self.ACTION_COUNT
+        return len(self._actions)
 
     def decode(self, action_index):
         action_index = int(action_index)
@@ -103,15 +134,28 @@ class FinalDiscreteActionCodec:
 
     def encode(self, action):
         speed, heading = float(action[0]), float(action[1])
-        if speed < self.SPEEDS_MPS[0] / 2.0:
+        if speed < self.moving_speeds_mps[0] / 2.0:
             return 0
         speed_index = min(
-            range(len(self.SPEEDS_MPS)),
-            key=lambda index: abs(speed - self.SPEEDS_MPS[index]),
+            range(len(self.moving_speeds_mps)),
+            key=lambda index: abs(speed - self.moving_speeds_mps[index]),
         )
-        step = 2.0 * math.pi / self.HEADING_COUNT
-        heading_index = int(round(_wrap_angle(heading) / step)) % self.HEADING_COUNT
-        return 1 + speed_index * self.HEADING_COUNT + heading_index
+        step = 2.0 * math.pi / self.heading_count
+        heading_index = int(round(_wrap_angle(heading) / step)) % self.heading_count
+        return 1 + speed_index * self.heading_count + heading_index
 
     def to_absolute(self, action_index, target_bearing=None):
         return self.decode(action_index)
+
+
+def final_discrete_action_codec(action_schema=None):
+    """Return the final codec selected by a stored schema label."""
+    if action_schema in (None, FINAL_ACTION_SCHEMA):
+        return FinalDiscreteActionCodec()
+    if action_schema == FINAL_ACTION_SCHEMA_LEGACY:
+        return FinalDiscreteActionCodec(
+            heading_count=16,
+            moving_speeds_mps=(10.0, 20.0),
+            schema=FINAL_ACTION_SCHEMA_LEGACY,
+        )
+    raise ValueError(f"unsupported final D3QN action schema: {action_schema!r}")

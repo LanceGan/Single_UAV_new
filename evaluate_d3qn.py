@@ -12,7 +12,12 @@ import torch
 
 from D3QN import D3QNAgent, DuelingQNetwork
 from World import World
-from discrete_actions import DiscreteActionCodec, FinalDiscreteActionCodec
+from discrete_actions import (
+    DiscreteActionCodec,
+    FINAL_ACTION_SCHEMA,
+    FINAL_ACTION_SCHEMA_LEGACY,
+    final_discrete_action_codec,
+)
 from evaluation_protocol import (
     DEFAULT_BANDWIDTH_MHZ,
     DEFAULT_EVAL_DELTA_T_S,
@@ -35,7 +40,6 @@ ROOT = Path(__file__).resolve().parent
 D3QN_STATE_SCHEMA = STATE_SCHEMA
 D3QN_G2A_STATE_SCHEMA = A2G_BLIND_STATE_SCHEMA
 ACTION_SCHEMA = "hover + 16 relative headings at 0.125 + 16 relative headings at 0.25"
-FINAL_ACTION_SCHEMA = "hover + 16 absolute headings at 10 and 20 m/s"
 REQUIRED_CONFIG_FIELDS = {
     "algorithm", "data_level", "episodes", "map_hashes", "net_width", "order",
     "outage_max_s", "payloads_mb", "state_dim", "state_schema", "qos_constraint",
@@ -129,12 +133,21 @@ def load_d3qn_run_context(
         raise ValueError("D3QN state schema is incompatible with the current World")
     if config["qos_constraint"] != "max_contiguous_outage":
         raise ValueError("D3QN run does not use max_contiguous_outage")
-    expected_action_schema = FINAL_ACTION_SCHEMA if final else ACTION_SCHEMA
-    if (
-        int(config["action_count"]) != 33
-        or config["action_schema"] != expected_action_schema
-    ):
-        raise ValueError("D3QN action schema is incompatible with the 33-action codec")
+    if final:
+        if config["action_schema"] not in (
+            FINAL_ACTION_SCHEMA,
+            FINAL_ACTION_SCHEMA_LEGACY,
+        ):
+            raise ValueError("D3QN final action schema is unsupported")
+        expected_action_count = len(
+            final_discrete_action_codec(config["action_schema"])
+        )
+    else:
+        expected_action_count = 33
+        if config["action_schema"] != ACTION_SCHEMA:
+            raise ValueError("D3QN legacy action schema is incompatible")
+    if int(config["action_count"]) != expected_action_count:
+        raise ValueError("D3QN action count disagrees with its action schema")
     order = tuple(int(value) for value in config["order"])
     payloads = np.asarray(config["payloads_mb"], dtype=float)
     if len(order) != len(payloads) or sorted(order) != list(range(1, len(payloads) + 1)):
@@ -336,7 +349,9 @@ def evaluate_checkpoint(context, checkpoint):
         checkpoint, context.state_dim, context.action_count, context.net_width
     )
     codec = (
-        FinalDiscreteActionCodec()
+        final_discrete_action_codec(
+            context.config.get("action_schema")
+        )
         if context.protocol_mode == "final"
         else DiscreteActionCodec()
     )
