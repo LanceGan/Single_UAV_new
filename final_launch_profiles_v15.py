@@ -25,7 +25,13 @@ DRM_HO_V15_PROFILE = replace(
     heading_residual_limit_deg=30.0,
     random_heading_residual_init=True,
     navigation_speed_floor_mps=5.0,
+    a2g_potential_weight=5.0,
+    a2g_upload_margin_weight=20.0,
+    a2g_upload_safety_margin_s=2.0,
     a2g_upload_slowdown_speed_mps=0.0,
+    upload_delay_weight=10.0,
+    upload_rate_weight=5.0,
+    upload_rate_reference_mb_s=10.0,
 )
 
 EEGA_TD3_V15_PROFILE = replace(
@@ -93,6 +99,14 @@ def validate_v15_profiles() -> None:
         raise ValueError("v15 DRM-HO remote speed floor must be 5 m/s")
     if DRM_HO_V15_PROFILE.a2g_upload_slowdown_speed_mps != 0.0:
         raise ValueError("v15 DRM-HO upload-tightening slowdown must be off")
+    if DRM_HO_V15_PROFILE.a2g_potential_weight != 5.0:
+        raise ValueError("v15 DRM-HO A2G potential weight must be 5")
+    if DRM_HO_V15_PROFILE.a2g_upload_margin_weight != 20.0:
+        raise ValueError("v15 DRM-HO upload-margin weight must be 20")
+    if DRM_HO_V15_PROFILE.upload_delay_weight != 10.0:
+        raise ValueError("shared upload-delay weight must remain 10")
+    if DRM_HO_V15_PROFILE.upload_rate_weight != 5.0:
+        raise ValueError("v15 DRM-HO upload-rate weight must be 5")
 
 
 validate_v15_profiles()

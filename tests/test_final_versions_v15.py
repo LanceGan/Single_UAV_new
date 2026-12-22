@@ -62,6 +62,10 @@ def test_v15_drm_matches_continuous_benchmark_navigation_settings():
     assert profile.random_heading_residual_init is True
     assert profile.navigation_speed_floor_mps == 5.0
     assert profile.a2g_upload_slowdown_speed_mps == 0.0
+    assert profile.a2g_potential_weight == 5.0
+    assert profile.a2g_upload_margin_weight == 20.0
+    assert profile.upload_delay_weight == 10.0
+    assert profile.upload_rate_weight == 5.0
 
 
 def test_v15_priga_orders_under_upload_gap_objective():

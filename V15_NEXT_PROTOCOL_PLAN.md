@@ -51,6 +51,19 @@ High 是代表性 High 交换点 6、7 后得到的分布。
 - remote speed floor：`5 m/s`
 - upload-tightening slowdown：关闭，`a2g_upload_slowdown_speed_mps=0`
 
+### A2G 塑形权重调整（仅 v15 DRM-HO）
+
+| 参数 | 冻结 v14 | v15 候选 | 原因 |
+|---|---:|---:|---|
+| `a2g_potential_weight` | 20 | 5 | 降低追随局部SNR梯度的绕飞压力 |
+| `a2g_upload_margin_weight` | 100 | 20 | v14下1 s缺口单步惩罚为-0.1，是时间惩罚100倍；降至20后仍显著但不过度主导 |
+| `a2g_upload_safety_margin_s` | 2 | 2 | 保持2 s安全裕量语义 |
+| `upload_rate_weight` | 10 | 5 | 保留高A2G速率偏好，减少与upload-delay重复激励 |
+| `upload_rate_reference_mb_s` | 10 | 10 | 保持速率归一化尺度一致 |
+| `upload_delay_weight` | 10 | 10 | 所有学习器共有的上传时延塑形，为公平比较保持不变 |
+
+其他 A2G-blind benchmark 的三项 A2G 权重仍全部为0。
+
 ## 5. 航向参数化澄清
 
 v14 中并非“只有 DRM-HO 是目标方位残差 ±30°”：
