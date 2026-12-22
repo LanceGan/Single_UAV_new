@@ -173,7 +173,7 @@ QoS 扫描图当前规范：
 
 本次没有修改论文，也没有重新训练任何模型。原二值口径代码、actor 与结果均
 作为历史对照保留；当前 `World.py` 与 `final_sequences.py` 默认使用概率加权
-连续中断。完整回归测试为 577 passed, 14 skipped。
+连续中断。完整回归测试为 583 passed, 14 skipped。
 
 后续冻结 profile 已更新为
 `e5-official-v14-weighted-no-slowdown-d3qn-8x5`：

@@ -34,12 +34,15 @@ class World(object):
     BOUNDARY_SOFT_PENALTY_S = 2.0
     PROGRESS_WEIGHT = 2.0  # full-speed approach nets +dt per slot, hovering -dt
     PROGRESS_SPEED_WEIGHT = 0.0
-    # Ablation variants: baseline = absolute heading; A = heading relative to the
-    # target bearing; AB = A plus dual-map samples on a target-frame ring.
-    VARIANTS = ("baseline", "A", "AB")
+    # Variants: baseline = absolute heading; A = target-relative heading;
+    # AB = legacy target-frame ring extrema (14D);
+    # paper_lookahead = J=8, L=5 path-summary directions (12D).
+    VARIANTS = ("baseline", "A", "AB", "paper_lookahead")
     BASE_STATE_DIM = 8
     NEIGHBOR_DIRECTIONS = 8
     MAP_GUIDANCE_FEATURE_DIM = 6
+    PAPER_LOOKAHEAD_FEATURE_DIM = 4
+    PAPER_LOOKAHEAD_SAMPLES = 5
     STALL_DISTANCE = 1e-3  # slots moving less than this count as motionless
     QOS_ENFORCEMENT_MODES = ("hard", "continue")
     ARRIVAL_MODES = ("segment", "endpoint")
@@ -96,11 +99,21 @@ class World(object):
             if protocol_mode == "final"
             else "binary_threshold_slots"
         )
-        self.relative_heading = variant in ("A", "AB")
-        self.map_neighborhood = variant == "AB"
+        self.paper_lookahead = variant == "paper_lookahead"
+        self.relative_heading = variant in ("A", "AB", "paper_lookahead")
+        self.map_neighborhood = variant in ("AB", "paper_lookahead")
         self.map_neighborhood_steps = int(map_neighborhood_steps)
         if self.map_neighborhood_steps <= 0:
             raise ValueError("map_neighborhood_steps must be positive")
+        if (
+            self.paper_lookahead
+            and self.map_neighborhood_steps != self.PAPER_LOOKAHEAD_SAMPLES
+        ):
+            raise ValueError(
+                "paper_lookahead requires exactly five samples per direction"
+            )
+        if self.paper_lookahead and protocol_mode != "final":
+            raise ValueError("paper_lookahead requires the final protocol")
         # Weighted objective w1*T + w2*tau; (0.5, 0.5) reproduces the legacy
         # equal-weight reward exactly because both per-slot terms scale by 2*w.
         self.objective_w1 = float(objective_w1)
@@ -115,13 +128,17 @@ class World(object):
         # receive no A2G-rate-shaped positive reward.
         self.reward_a2g_aware = not self.a2g_blind
         if self.a2g_blind and self.map_neighborhood:
-            raise ValueError("a2g_blind is not supported with the AB map-neighborhood variant")
+            raise ValueError(
+                "a2g_blind is not supported with a map-lookahead variant"
+            )
         self.state_dim = (
             self.BASE_STATE_DIM
             - (1 if self.a2g_blind else 0)
             + (
                 self.MAP_GUIDANCE_FEATURE_DIM
-                if self.map_neighborhood
+                if self.variant == "AB"
+                else self.PAPER_LOOKAHEAD_FEATURE_DIM
+                if self.paper_lookahead
                 else 0
             )
         )
@@ -410,7 +427,7 @@ class World(object):
             return s
         s[6] = np.clip((self.current_a2g_snr - self.a2g_snr_min) / snr_span, 0.0, 1.0)
         s[7] = np.clip(self.current_g2a_outage_probability, 0.0, 1.0)
-        if self.map_neighborhood:
+        if self.variant == "AB":
             # Sample a fixed-horizon ring and expose only its two actionable
             # extrema: best A2G direction/quality and safest G2A direction/
             # quality. Unit vectors avoid angle-wrap discontinuities.
@@ -459,7 +476,84 @@ class World(object):
             s[10] = a2g_values[best_a2g]
             s[11:13] = directions[safest_g2a]
             s[13] = g2a_values[safest_g2a]
+        elif self.paper_lookahead:
+            g2a_direction, a2g_direction = (
+                self._paper_lookahead_directions()
+            )
+            s[8:10] = g2a_direction
+            if self.data_size > 1e-12:
+                s[10:12] = a2g_direction
         return s
+
+    def _paper_lookahead_directions(
+        self,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Exact J=8, L=5 dual-map lookahead used by the paper candidate."""
+        if not self.paper_lookahead:
+            raise RuntimeError("paper lookahead queried on another variant")
+        directions_count = self.NEIGHBOR_DIRECTIONS
+        sample_count = self.PAPER_LOOKAHEAD_SAMPLES
+        angles = (
+            np.arange(directions_count, dtype=float)
+            * (2.0 * math.pi / directions_count)
+        )
+        directions = np.column_stack((np.cos(angles), np.sin(angles)))
+        world_step = (
+            self.final_protocol.speed_max_mps
+            * self.final_protocol.delta_t_s
+            / 100.0
+        )
+        offsets = (
+            np.arange(1, sample_count + 1, dtype=float)
+            * world_step
+        )
+        position = np.asarray(
+            [self.UAVs[0].x, self.UAVs[0].y],
+            dtype=float,
+        )
+        samples = (
+            position[None, None, :]
+            + offsets[None, :, None]
+            * directions[:, None, :]
+        )
+        valid = (
+            (samples[..., 0] >= self.min_x)
+            & (samples[..., 0] <= self.max_x)
+            & (samples[..., 1] >= self.min_y)
+            & (samples[..., 1] <= self.max_y)
+        ).all(axis=1)
+        if not np.any(valid):
+            zero = np.zeros(2, dtype=float)
+            return zero, zero.copy()
+        valid_directions = np.flatnonzero(valid)
+        points_m = samples[valid].reshape(-1, 2) * 100.0
+        outage_probabilities = (
+            self.radio_maps.g2a_probability_batch(points_m)
+        )
+        upload_rates = (
+            self.radio_maps.a2g_nominal_rate_mb_s_batch(points_m)
+        )
+        outage_scores = np.full(
+            directions_count,
+            np.inf,
+            dtype=float,
+        )
+        rate_scores = np.full(
+            directions_count,
+            -np.inf,
+            dtype=float,
+        )
+        outage_scores[valid_directions] = (
+            outage_probabilities.reshape(-1, sample_count)
+            .sum(axis=1)
+        )
+        rate_scores[valid_directions] = (
+            upload_rates.reshape(-1, sample_count)
+            .mean(axis=1)
+        )
+        safest_g2a = int(np.argmin(outage_scores))
+        best_a2g = int(np.argmax(rate_scores))
+        return directions[safest_g2a].copy(), directions[best_a2g].copy()
 
     def action_to_absolute(self, action):
         """Convert a policy action to the absolute [heading, distance] World executes."""

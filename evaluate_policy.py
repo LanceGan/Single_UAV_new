@@ -43,6 +43,12 @@ DUAL_LOOKAHEAD_STATE_SCHEMA = (
     "AB adds best-A2G direction xy and quality, then safest-G2A "
     "direction xy and outage quality from a 10 m eight-direction ring"
 )
+PAPER_LOOKAHEAD_STATE_SCHEMA = (
+    "v7-paper-dual-map-lookahead: uav xy, target-minus-uav xy, pending payload, "
+    "current contiguous outage usage, A2G SNR, G2A outage probability; "
+    "paper_lookahead adds safest-G2A direction xy and best-A2G direction "
+    "xy selected over eight directions and five samples per direction"
+)
 A2G_BLIND_STATE_SCHEMA = ("v4-max-contiguous-blind: uav xy, target-minus-uav xy, pending payload, "
                           "current contiguous outage usage, "
                           "G2A outage probability (A2G SNR feature denied to sequence baselines)")
@@ -382,8 +388,10 @@ def load_run_context(
         radio_maps = FinalRadioMaps(PROTOCOL.map_directory)
         a2g_snr_min_db = float(np.min(radio_maps.a2g_mean_snr_db_grid))
         a2g_snr_max_db = float(np.max(radio_maps.a2g_mean_snr_db_grid))
-    if a2g_blind and config["variant"] == "AB":
-        raise ValueError("a2g_blind runs cannot use the AB map-neighborhood variant")
+    if a2g_blind and config["variant"] in ("AB", "paper_lookahead"):
+        raise ValueError(
+            "a2g_blind runs cannot use a map-lookahead variant"
+        )
     map_neighborhood_steps = int(
         config.get("map_neighborhood_steps", 1)
     )
@@ -391,16 +399,20 @@ def load_run_context(
         raise ValueError("map_neighborhood_steps must be positive")
     if (
         final
-        and config["variant"] == "AB"
+        and config["variant"] in ("AB", "paper_lookahead")
         and map_neighborhood_steps != 5
     ):
-        raise ValueError("final AB look-ahead must use exactly five steps")
+        raise ValueError(
+            "final map look-ahead must use exactly five samples"
+        )
     expected_dim = (
         World.BASE_STATE_DIM
         - (1 if a2g_blind else 0)
         + (
             World.MAP_GUIDANCE_FEATURE_DIM
             if config["variant"] == "AB"
+            else World.PAPER_LOOKAHEAD_FEATURE_DIM
+            if config["variant"] == "paper_lookahead"
             else 0
         )
     )
@@ -409,6 +421,8 @@ def load_run_context(
     expected_schema = (
         A2G_BLIND_STATE_SCHEMA
         if a2g_blind
+        else PAPER_LOOKAHEAD_STATE_SCHEMA
+        if config["variant"] == "paper_lookahead"
         else DUAL_LOOKAHEAD_STATE_SCHEMA
         if config["variant"] == "AB"
         else STATE_SCHEMA

@@ -54,6 +54,9 @@ def test_v15_protocol_has_requested_payloads_budget_and_seed():
 
 def test_v15_drm_matches_continuous_benchmark_navigation_settings():
     profile = profiles_v15.DRM_HO_V15_PROFILE
+    assert profile.variant == "paper_lookahead"
+    assert profile.state_dim == 12
+    assert profile.map_neighborhood_steps == 5
     assert profile.heading_representation == "target_bearing_residual"
     assert profile.heading_residual_limit_deg == 30.0
     assert profile.random_heading_residual_init is True

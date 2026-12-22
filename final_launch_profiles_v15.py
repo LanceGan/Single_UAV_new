@@ -12,12 +12,15 @@ import final_launch_profiles as v14
 
 
 PROFILE_VERSION = (
-    "e5-next-v15-priga2-hotspots-3000ep-seed42-lookahead-pending"
+    "e5-official-v15-priga2-hotspots-3000ep-seed42-paper-lookahead"
 )
 
 DRM_HO_V15_PROFILE = replace(
     v14.DRM_HO_PROFILE,
-    name="drm_ho_v15_random_residual_lookahead_pending",
+    name="drm_ho_v15_paper_lookahead",
+    state_dim=12,
+    variant="paper_lookahead",
+    map_neighborhood_steps=5,
     heading_representation="target_bearing_residual",
     heading_residual_limit_deg=30.0,
     random_heading_residual_init=True,
@@ -74,6 +77,12 @@ def profile_metadata(profile: v14.LaunchProfile | str) -> dict:
 
 
 def validate_v15_profiles() -> None:
+    if DRM_HO_V15_PROFILE.state_dim != 12:
+        raise ValueError("v15 DRM-HO paper lookahead requires 12D state")
+    if DRM_HO_V15_PROFILE.variant != "paper_lookahead":
+        raise ValueError("v15 DRM-HO must use paper_lookahead")
+    if DRM_HO_V15_PROFILE.map_neighborhood_steps != 5:
+        raise ValueError("v15 DRM-HO must use five lookahead samples")
     if not DRM_HO_V15_PROFILE.random_heading_residual_init:
         raise ValueError("v15 DRM-HO must use random residual-head init")
     if DRM_HO_V15_PROFILE.heading_representation != "target_bearing_residual":

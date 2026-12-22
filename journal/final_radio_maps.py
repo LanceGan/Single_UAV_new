@@ -120,6 +120,86 @@ class FinalRadioMaps:
     def a2g_nominal_rate_mb_s(self, xy_m) -> float:
         return float(self.bundle.a2g_nominal_rate_mb_s(xy_m))
 
+    def _points(self, xy_m) -> tuple[np.ndarray, np.ndarray]:
+        points = np.asarray(xy_m, dtype=float)
+        if points.ndim == 1:
+            points = points.reshape(1, -1)
+        if points.ndim != 2 or points.shape[1] < 2:
+            raise ValueError("batch map query must have shape [N, 2]")
+        points = points[:, :2]
+        if not np.isfinite(points).all():
+            raise ValueError("batch map query coordinates must be finite")
+        x = np.clip(points[:, 0], self.x_m[0], self.x_m[-1])
+        y = np.clip(points[:, 1], self.y_m[0], self.y_m[-1])
+        return x, y
+
+    def _bilinear_batch(
+        self,
+        field: np.ndarray,
+        x: np.ndarray,
+        y: np.ndarray,
+    ) -> np.ndarray:
+        xi = np.floor((x - self.x_m[0]) / self.bundle.grid_m).astype(int)
+        yi = np.floor((y - self.y_m[0]) / self.bundle.grid_m).astype(int)
+        x0 = np.clip(xi, 0, len(self.x_m) - 2)
+        y0 = np.clip(yi, 0, len(self.y_m) - 2)
+        x1 = x0 + 1
+        y1 = y0 + 1
+        tx = np.clip(
+            (x - self.x_m[0]) / self.bundle.grid_m - x0,
+            0.0,
+            1.0,
+        )
+        ty = np.clip(
+            (y - self.y_m[0]) / self.bundle.grid_m - y0,
+            0.0,
+            1.0,
+        )
+        extra_axes = (1,) * (field.ndim - 2)
+        tx_view = tx.reshape(tx.shape + extra_axes)
+        ty_view = ty.reshape(ty.shape + extra_axes)
+        lower = (
+            field[y0, x0] * (1.0 - tx_view)
+            + field[y0, x1] * tx_view
+        )
+        upper = (
+            field[y1, x0] * (1.0 - tx_view)
+            + field[y1, x1] * tx_view
+        )
+        return lower * (1.0 - ty_view) + upper * ty_view
+
+    def g2a_probability_batch(self, xy_m) -> np.ndarray:
+        x, y = self._points(xy_m)
+        return np.clip(
+            self._bilinear_batch(
+                self.bundle.g2a["outage_probability"],
+                x,
+                y,
+            ),
+            0.0,
+            1.0,
+        )
+
+    def a2g_sector_mean_snr_batch(self, xy_m) -> np.ndarray:
+        x, y = self._points(xy_m)
+        return np.maximum(
+            self._bilinear_batch(
+                self.bundle.a2g["sector_mean_snr_linear"],
+                x,
+                y,
+            ),
+            0.0,
+        )
+
+    def a2g_nominal_rate_mb_s_batch(self, xy_m) -> np.ndarray:
+        sector_snr = self.a2g_sector_mean_snr_batch(xy_m)
+        best_snr = np.max(sector_snr, axis=1)
+        return (
+            float(self.bundle.config.bandwidth_ul_hz)
+            * np.log2(1.0 + best_snr)
+            / 8.0e6
+        )
+
     def a2g_sector_vector(self, xy_m) -> np.ndarray:
         return self.bundle.query_a2g(xy_m).sector_mean_snr_linear
 
