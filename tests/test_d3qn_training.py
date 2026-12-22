@@ -7,6 +7,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+from tensorboard.backend.event_processing.event_accumulator import (
+    EventAccumulator,
+)
 
 from D3QN import D3QNAgent
 from Train_D3QN import (
@@ -284,6 +287,9 @@ class _TinyWorld:
         self.step_number += 1
         return np.full(8, self.step_number, dtype=float), 1.0, self.step_number >= 2, self.step_number, False
 
+    def reward_summary(self):
+        return {"progress": float(self.step_number)}
+
 
 class _BlindTinyWorld(_TinyWorld):
     state_dim = 7
@@ -335,6 +341,26 @@ def test_tiny_training_writes_reproducible_artifacts_and_uses_fixed_order(tmp_pa
     assert evaluation["best"]["episode"] == 2
     assert history["episode_rewards"].shape == (2,)
     assert history["episode_losses"].shape == (2,)
+    event_files = sorted((run_dir / "logs").glob("events.out.tfevents*"))
+    assert len(event_files) == 1
+    accumulator = EventAccumulator(
+        str(event_files[0]),
+        size_guidance={"scalars": 0},
+    )
+    accumulator.Reload()
+    scalar_tags = set(accumulator.Tags().get("scalars", []))
+    assert {
+        "episode/reward",
+        "episode/reward_moving_average",
+        "reward_terms/progress",
+        "reward_terms/total",
+        "eval/success",
+        "eval/objective_s",
+    }.issubset(scalar_tags)
+    assert [item.value for item in accumulator.Scalars("episode/reward")] == [
+        2.0,
+        2.0,
+    ]
     for path in checkpoint_paths(run_dir).values():
         assert path.is_file()
 

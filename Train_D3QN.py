@@ -16,6 +16,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
+from torch.utils.tensorboard import SummaryWriter
 
 from D3QN import D3QNAgent, DiscreteReplayBuffer, NStepAssembler
 from World import World
@@ -39,6 +40,7 @@ from navigation_pretraining import (
     make_discrete_navigation_dataset,
     make_target_bearing_dataset,
 )
+from reward_logging import log_reward_terms
 from training_reward import (
     apply_training_reward_shaping,
     reward_config_from_args,
@@ -867,6 +869,7 @@ def run_training(
     )
     if getattr(args, "preflight_only", False):
         return run_dir
+    writer = SummaryWriter(run_dir / "logs")
     # World construction may alter NumPy's global RNG through legacy terrain code.
     np.random.seed(args.seed)
     random.seed(args.seed)
@@ -1293,6 +1296,18 @@ def run_training(
         rewards.append(episode_reward)
         episode_losses.append(float(np.mean(losses)) if losses else np.nan)
         epsilons.append(epsilon)
+        moving_window = min(100, len(rewards))
+        writer.add_scalar("episode/reward", episode_reward, episode)
+        writer.add_scalar(
+            "episode/reward_moving_average",
+            float(np.mean(rewards[-moving_window:])),
+            episode,
+        )
+        writer.add_scalar("episode/loss", episode_losses[-1], episode)
+        writer.add_scalar("episode/epsilon", epsilon, episode)
+        reward_summary = getattr(training_world, "reward_summary", None)
+        if callable(reward_summary):
+            log_reward_terms(writer, reward_summary(), episode)
         metadata = {"episode": episode, "global_step": global_step, "data_level": args.data_level}
         if episode_reward > best_reward:
             best_reward = episode_reward
@@ -1309,6 +1324,23 @@ def run_training(
                 np.random.set_state(numpy_state)
                 random.setstate(python_state)
             report = evaluator(agent, codec, context, evaluation_world)
+            writer.add_scalar(
+                "eval/success",
+                float(report["success"]),
+                episode,
+            )
+            writer.add_scalar(
+                "eval/objective_s",
+                float(report["task_time_s"])
+                + float(report["transmission_delay_s"]),
+                episode,
+            )
+            if "outage_time_s" in report:
+                writer.add_scalar(
+                    "eval/max_contiguous_outage_s",
+                    float(report["outage_time_s"]),
+                    episode,
+                )
             item = {"episode": episode, **report}
             eval_history.append(item)
             current_selection_key = selection_key(report)
@@ -1364,6 +1396,7 @@ def run_training(
         ),
     )
     _write_training_plot(run_dir, rewards, episode_losses, epsilons)
+    writer.close()
     return run_dir
 
 
