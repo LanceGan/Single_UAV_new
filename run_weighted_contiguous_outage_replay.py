@@ -717,8 +717,11 @@ def _priga_rows() -> list[dict]:
                     "route_contiguous_outage_proxy_s"
                 ],
                 "contiguous_outage_mode": meta["contiguous_outage_mode"],
+                "objective_variant": meta["objective_variant"],
                 "flight_reference_s": meta["flight_reference_s"],
-                "upload_reference_s": meta["upload_reference_s"],
+                "legacy_upload_reference_s": meta[
+                    "legacy_upload_reference_s"
+                ],
                 "outage_reference_s": meta["outage_reference_s"],
                 "formula": meta["formula"],
             }

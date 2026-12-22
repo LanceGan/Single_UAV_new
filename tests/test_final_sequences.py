@@ -43,8 +43,17 @@ def test_final_priga_is_reproducible_and_has_no_exact_fallback():
     assert first_meta["qos_enforced_by"].startswith("trajectory evaluation")
     assert first_meta["cumulative_outage_used_in_p1"] is False
     assert first_meta["route_contiguous_outage_proxy_s"] >= 0.0
-    assert first_meta["upload_weight"] == pytest.approx(1.0)
+    assert (
+        first_meta["objective_variant"]
+        == "upload_gap_unified_time_v1"
+    )
+    assert first_meta["segment_time_weight"] == pytest.approx(1.0)
+    assert first_meta["upload_delay_weight"] == pytest.approx(1.0)
     assert first_meta["contiguous_outage_weight"] == pytest.approx(1.0)
+    assert (
+        first_meta["legacy_upload_reference_used_in_objective"]
+        is False
+    )
 
 
 def test_each_load_level_produces_a_legal_priga_order():
@@ -147,11 +156,51 @@ def test_priga_cost_uses_continuous_peak_not_cumulative_exposure(monkeypatch):
     finally:
         seq._weighted_matrices.cache_clear()
 
-    # Flight is normalized by the 900 m reference route and upload by 5 MB/s.
-    assert cost[1, 2] == pytest.approx(1.0 / 9.0 + 0.5)
+    # The 100 m edge takes 5 s at 20 m/s and the 10 MB upload takes 1 s.
+    # Scheme 2 uses (max(5, 1) + 1) / 45 s = 6 / 45.
+    assert cost[1, 2] == pytest.approx(6.0 / 45.0)
     assert cost[1, 2] != pytest.approx(
         5.0 + 1.0 + features["outage_risk_s"][1, 2]
     )
+
+
+def test_priga_scheme2_counts_upload_gap_when_upload_exceeds_flight(
+    monkeypatch,
+):
+    class SlowA2GMap:
+        @staticmethod
+        def a2g_nominal_rate_mb_s(_point):
+            return 1.0
+
+        @staticmethod
+        def g2a_probability(_point):
+            return 0.0
+
+    nodes_m = np.column_stack(
+        (
+            np.zeros(10, dtype=float),
+            np.asarray(
+                [0, 20, 60, 80, 100, 120, 140, 160, 180, 200],
+                dtype=float,
+            ),
+        )
+    )
+    payloads = np.asarray([20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    monkeypatch.setattr(seq, "final_nodes_km", lambda: nodes_m / 1000.0)
+    monkeypatch.setattr(seq, "FinalRadioMaps", lambda _directory: SlowA2GMap())
+    monkeypatch.setattr(
+        seq,
+        "_priga_reference_scales",
+        lambda _payloads: (4.0, 100.0, 5.0),
+    )
+    _, features, cost, _, _ = seq._weighted_matrices_from_payloads(
+        payloads
+    )
+
+    # 1 -> 2 is 40 m: T=2 s while upload delay is 20 s.
+    # max(2,20) + 20 = 40; normalized by a 4 s reference.
+    assert features["priga_upload_gap_s"][1, 2] == pytest.approx(18.0)
+    assert cost[1, 2] == pytest.approx(10.0)
 
 
 def test_priga_accepts_an_explicit_custom_payload_vector():
@@ -186,9 +235,14 @@ def test_priga_rate_average_uses_only_post_departure_samples():
 
 def test_priga_order_is_the_unique_global_optimum_over_all_permutations():
     expected = {
-        "low": 3.5390112606490565,
-        "medium": 3.5395269445330695,
-        "high": 3.535208390153081,
+        "low": 2.031474729277505,
+        "medium": 2.4809248913406665,
+        "high": 3.005063655454543,
+    }
+    expected_gaps = {
+        "low": 0.06838701978759376,
+        "medium": 0.07921611226272862,
+        "high": 0.005609232787643581,
     }
     optimum = (1, 8, 6, 5, 3, 2, 7, 4)
 
@@ -207,5 +261,8 @@ def test_priga_order_is_the_unique_global_optimum_over_all_permutations():
 
         assert costs[0][1] == optimum
         assert costs[0][0] == pytest.approx(expected_cost, abs=1e-12)
-        assert costs[1][0] - costs[0][0] > 0.08
+        assert costs[1][0] - costs[0][0] == pytest.approx(
+            expected_gaps[level],
+            abs=1e-12,
+        )
         assert sum(abs(cost - costs[0][0]) <= 1e-12 for cost, _ in costs) == 1

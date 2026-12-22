@@ -30,8 +30,9 @@ from simulation_protocol import PROTOCOL
 
 ROOT = Path(__file__).resolve().parent
 SPEED_MPS = PROTOCOL.speed_max_mps
-PRIGA_FLIGHT_WEIGHT = 1.0
-PRIGA_UPLOAD_WEIGHT = 1.0
+PRIGA_OBJECTIVE_VARIANT = "upload_gap_unified_time_v1"
+PRIGA_SEGMENT_TIME_WEIGHT = 1.0
+PRIGA_UPLOAD_DELAY_WEIGHT = 1.0
 PRIGA_CONTIGUOUS_OUTAGE_WEIGHT = 1.0
 PRIGA_UPLOAD_REFERENCE_MBPS = 5.0
 
@@ -269,15 +270,25 @@ def _weighted_matrices_from_payloads(payloads):
     upload = node_payloads[:, None] / np.maximum(
         features["mean_rate_mb_s"], 1e-12
     )
-    flight_reference_s, upload_reference_s, outage_reference_s = (
+    flight_reference_s, legacy_upload_reference_s, outage_reference_s = (
         _priga_reference_scales(payloads)
     )
+    upload_gap = np.maximum(upload - flight, 0.0)
+    segment_execution_time = np.maximum(flight, upload)
     priga = (
-        PRIGA_FLIGHT_WEIGHT * flight / flight_reference_s
-        + PRIGA_UPLOAD_WEIGHT * upload / upload_reference_s
+        PRIGA_SEGMENT_TIME_WEIGHT * segment_execution_time
+        + PRIGA_UPLOAD_DELAY_WEIGHT * upload
+    ) / flight_reference_s
+    features["priga_segment_execution_time_s"] = (
+        segment_execution_time
     )
+    features["priga_upload_gap_s"] = upload_gap
+    features["priga_flight_proxy_s"] = flight
+    features["priga_upload_delay_s"] = upload
     features["priga_flight_reference_s"] = flight_reference_s
-    features["priga_upload_reference_s"] = upload_reference_s
+    features["priga_legacy_upload_reference_s"] = (
+        legacy_upload_reference_s
+    )
     features["priga_outage_reference_s"] = outage_reference_s
     communication = upload + features["outage_risk_s"] + 1e-6 * flight
     weighted = flight + upload + 0.5 * features["outage_risk_s"]
@@ -376,9 +387,26 @@ def solve_final_priga(
                 {"generation": generation, "best_cost": float(best_cost)}
             )
     base_cost = _path_cost(base_matrix, best_order)
+    route_flight_s = _path_cost(
+        features["priga_flight_proxy_s"],
+        best_order,
+    )
+    route_upload_s = _path_cost(
+        features["priga_upload_delay_s"],
+        best_order,
+    )
+    route_upload_gap_s = _path_cost(
+        features["priga_upload_gap_s"],
+        best_order,
+    )
+    route_segment_execution_s = _path_cost(
+        features["priga_segment_execution_time_s"],
+        best_order,
+    )
     route_cmax = _route_contiguous_outage_s(best_order, features)
     return [int(node) for node in best_order], {
         "method": "PRIGA (pure GA, best-so-far)",
+        "objective_variant": PRIGA_OBJECTIVE_VARIANT,
         "seed": int(seed),
         "population": int(population),
         "generations": int(generations),
@@ -388,9 +416,8 @@ def solve_final_priga(
         "crossover": "two-point permutation",
         "mutation": "segment reversal",
         "formula": (
-            "flight time / distance-TSP reference time + "
-            "departure-payload/A2G mean rate / "
-            f"(total payload / {PRIGA_UPLOAD_REFERENCE_MBPS:g} MB/s) + "
+            "(max(flight_time, upload_delay) + upload_delay) / "
+            "distance-TSP reference time + "
             "full-route maximum probability-weighted contiguous G2A outage / "
             "outage budget"
         ),
@@ -400,18 +427,26 @@ def solve_final_priga(
         ),
         "best_cost": float(best_cost),
         "normalized_flight_upload_proxy": float(base_cost),
+        "normalized_segment_time_proxy": float(base_cost),
+        "route_flight_proxy_s": float(route_flight_s),
+        "route_upload_delay_proxy_s": float(route_upload_s),
+        "route_upload_gap_proxy_s": float(route_upload_gap_s),
+        "route_segment_execution_proxy_s": float(
+            route_segment_execution_s
+        ),
         "route_contiguous_outage_proxy_s": float(route_cmax),
-        "flight_weight": float(PRIGA_FLIGHT_WEIGHT),
-        "upload_weight": float(PRIGA_UPLOAD_WEIGHT),
+        "segment_time_weight": float(PRIGA_SEGMENT_TIME_WEIGHT),
+        "upload_delay_weight": float(PRIGA_UPLOAD_DELAY_WEIGHT),
         "contiguous_outage_weight": float(
             PRIGA_CONTIGUOUS_OUTAGE_WEIGHT
         ),
         "flight_reference_s": float(
             features["priga_flight_reference_s"]
         ),
-        "upload_reference_s": float(
-            features["priga_upload_reference_s"]
+        "legacy_upload_reference_s": float(
+            features["priga_legacy_upload_reference_s"]
         ),
+        "legacy_upload_reference_used_in_objective": False,
         "outage_reference_s": float(
             features["priga_outage_reference_s"]
         ),
