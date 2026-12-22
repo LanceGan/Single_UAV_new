@@ -7,6 +7,7 @@ module explicitly so an old default can never silently enter a final result.
 
 from __future__ import annotations
 
+import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Mapping
@@ -194,7 +195,22 @@ def load_protocol(
     return protocol
 
 
-PROTOCOL = load_protocol()
+PROTOCOL_V14 = load_protocol()
+RUNTIME_PROTOCOL_VERSION = os.environ.get(
+    "SIMULATION_PROTOCOL_VERSION",
+    "v14",
+).strip().lower()
+if RUNTIME_PROTOCOL_VERSION == "v14":
+    PROTOCOL = PROTOCOL_V14
+elif RUNTIME_PROTOCOL_VERSION == "v15":
+    from simulation_protocol_v15_config import OVERRIDES as _V15_OVERRIDES
+
+    PROTOCOL = load_protocol(overrides=_V15_OVERRIDES)
+else:
+    raise RuntimeError(
+        "SIMULATION_PROTOCOL_VERSION must be 'v14' or 'v15', got "
+        f"{RUNTIME_PROTOCOL_VERSION!r}"
+    )
 INSPECTION_XY_M = np.asarray(PROTOCOL.inspection_xy_m, dtype=float)
 PAYLOADS_MB = {
     level: PROTOCOL.payloads(level)

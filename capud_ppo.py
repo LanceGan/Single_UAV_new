@@ -32,6 +32,9 @@ class CAPUDAdaptationConfig:
     zone_rewards: tuple[float, float, float] = (-0.02, 0.0, 0.02)
     progress_reward_weight: float = 0.02
     outage_penalty_weight: float = 0.05
+    reward_scale: float = 1.0
+    exploration_mode: str = "legacy_post_sample"
+    policy_std_gain: float = 1.0
 
     def validate(self):
         if not self.poor_sinr_db < self.good_sinr_db:
@@ -52,8 +55,19 @@ class CAPUDAdaptationConfig:
             self.outage_penalty_weight,
         ) < 0.0:
             raise ValueError("noise and reward weights must be non-negative")
+        if self.reward_scale < 0.0 or self.policy_std_gain < 0.0:
+            raise ValueError(
+                "reward_scale and policy_std_gain must be non-negative"
+            )
         if len(self.zone_rewards) != 3:
             raise ValueError("zone_rewards must contain poor/fair/good values")
+        if self.exploration_mode not in (
+            "legacy_post_sample",
+            "policy_std",
+        ):
+            raise ValueError(
+                "exploration_mode must be 'legacy_post_sample' or 'policy_std'"
+            )
 
 
 def _config(config):
@@ -94,9 +108,14 @@ def communication_auxiliary_reward(
         np.clip(progress_m / full_speed_progress_m, -1.0, 1.0)
     )
     probability = float(np.clip(outage_probability, 0.0, 1.0))
-    zone_term = float(config.zone_rewards[zone_index])
-    progress_term = float(config.progress_reward_weight * normalized_progress)
-    outage_term = float(-config.outage_penalty_weight * probability)
+    scale = float(config.reward_scale)
+    zone_term = float(config.zone_rewards[zone_index] * scale)
+    progress_term = float(
+        config.progress_reward_weight * normalized_progress * scale
+    )
+    outage_term = float(
+        -config.outage_penalty_weight * probability * scale
+    )
     return {
         "zone": zone,
         "zone_reward": zone_term,
@@ -127,6 +146,27 @@ def adaptive_exploration_profile(
         "zone": zone,
         "gate_probability": float(probabilities[zone]),
         "noise_scale": float(scales[zone]),
+    }
+
+
+def adaptive_policy_std_profile(
+    sinr_db: float,
+    config: CAPUDAdaptationConfig | None = None,
+) -> dict[str, float | str]:
+    """Map channel quality to an on-policy Gaussian standard-deviation scale.
+
+    This is the on-policy counterpart of post-sample execution perturbation:
+    the same state-dependent standard deviation is used both when sampling the
+    rollout action and when recomputing its PPO likelihood during updates.
+    """
+    config = _config(config)
+    profile = adaptive_exploration_profile(sinr_db, config)
+    multiplier = 1.0 + float(config.policy_std_gain) * float(
+        profile["gate_probability"]
+    ) * float(profile["noise_scale"])
+    return {
+        **profile,
+        "std_multiplier": float(multiplier),
     }
 
 
@@ -221,6 +261,8 @@ class CAPUDPPOAgent:
         navigation_speed_floor_mps=0.0,
         navigation_goal_radius_m=10.0,
         zero_heading_residual_init=True,
+        initial_log_std=(-1.4, -1.5),
+        log_std_min=(-5.0, -5.0),
     ):
         if action_order != "final":
             raise ValueError(
@@ -249,6 +291,8 @@ class CAPUDPPOAgent:
             navigation_speed_floor_mps=self.navigation_speed_floor_mps,
             navigation_goal_radius_m=self.navigation_goal_radius_m,
             zero_heading_residual_init=zero_heading_residual_init,
+            initial_log_std=initial_log_std,
+            log_std_min=log_std_min,
         )
 
     def _apply_navigation_speed_floor(self, state, action):
@@ -268,16 +312,40 @@ class CAPUDPPOAgent:
 
     def sample_action(self, state, *, sinr_db=None, rng=None):
         """Sample a latent PPO action, then optionally perturb execution."""
+        if (
+            sinr_db is not None
+            and self.adaptation.exploration_mode == "policy_std"
+        ):
+            profile = adaptive_policy_std_profile(
+                sinr_db,
+                self.adaptation,
+            )
+            latent, log_prob, value = self.policy.sample_action(
+                state,
+                policy_std_scale=float(profile["std_multiplier"]),
+            )
+            executed = latent.copy()
+            return latent, executed, log_prob, value, {
+                **profile,
+                "mode": "policy_std",
+                "applied": bool(profile["gate_probability"] > 0.0),
+                "latent_action": latent.tolist(),
+                "executed_action": executed.tolist(),
+                "policy_std_scale": float(profile["std_multiplier"]),
+            }
+
         latent, log_prob, value = self.policy.sample_action(state)
         if sinr_db is None:
             executed = self._apply_navigation_speed_floor(state, latent)
             return latent, executed, log_prob, value, {
+                "mode": "disabled",
                 "zone": "disabled",
                 "applied": False,
                 "latent_action": latent.tolist(),
                 "executed_action": executed.tolist(),
                 "gate_probability": 0.0,
                 "noise_scale": 0.0,
+                "policy_std_scale": 1.0,
             }
         executed, metadata = apply_adaptive_exploration(
             latent,
@@ -289,7 +357,9 @@ class CAPUDPPOAgent:
         executed = self._apply_navigation_speed_floor(state, executed)
         metadata = {
             **metadata,
+            "mode": "legacy_post_sample",
             "executed_action": executed.tolist(),
+            "policy_std_scale": 1.0,
         }
         return latent, executed, log_prob, value, metadata
 
@@ -299,8 +369,17 @@ class CAPUDPPOAgent:
     def value_of(self, state):
         return self.policy.value_of(state)
 
-    def evaluate_actions(self, states, latent_actions):
-        return self.policy.evaluate_actions(states, latent_actions)
+    def evaluate_actions(
+        self,
+        states,
+        latent_actions,
+        policy_std_scales=None,
+    ):
+        return self.policy.evaluate_actions(
+            states,
+            latent_actions,
+            policy_std_scales,
+        )
 
     def update(self, **kwargs):
         return self.policy.update(**kwargs)

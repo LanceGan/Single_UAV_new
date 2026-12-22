@@ -13,6 +13,7 @@ class TrainingRewardConfig:
     progress_speed_weight: float = 0.0
     outage_risk_weight: float = 20.0
     contiguous_outage_weight: float = 0.0
+    contiguous_outage_penalty_cap: float | None = None
     a2g_potential_weight: float = 0.0
     a2g_upload_margin_weight: float = 0.0
     a2g_upload_safety_margin_s: float = 2.0
@@ -21,9 +22,19 @@ class TrainingRewardConfig:
     upload_rate_reference_mb_s: float = 10.0
 
     def validate(self) -> None:
-        values = tuple(self.__dict__.values())
+        values = tuple(
+            value
+            for key, value in self.__dict__.items()
+            if key != "contiguous_outage_penalty_cap"
+        )
         if any(float(value) < 0.0 for value in values):
             raise ValueError("training reward weights must be non-negative")
+        if self.contiguous_outage_penalty_cap is not None:
+            cap = float(self.contiguous_outage_penalty_cap)
+            if not cap > 0.0:
+                raise ValueError(
+                    "contiguous_outage_penalty_cap must be positive when set"
+                )
         if not 0.0 <= self.progress_speed_weight <= 1.0:
             raise ValueError("progress_speed_weight must be in [0, 1]")
         if self.upload_rate_reference_mb_s <= 0.0:
@@ -43,6 +54,11 @@ def reward_config_from_args(args) -> TrainingRewardConfig:
         ),
         contiguous_outage_weight=float(
             getattr(args, "contiguous_outage_weight", 0.0)
+        ),
+        contiguous_outage_penalty_cap=(
+            None
+            if getattr(args, "contiguous_outage_penalty_cap", None) is None
+            else float(args.contiguous_outage_penalty_cap)
         ),
         a2g_potential_weight=float(
             getattr(args, "a2g_potential_weight", 0.0)
@@ -100,6 +116,11 @@ def apply_training_reward_shaping(
     contiguous_outage_risk_s = 0.0
     if is_outage and outage_limit_s > 0.0 and contiguous_outage_s > 0.0:
         normalized_usage = contiguous_outage_s / outage_limit_s
+        if config.contiguous_outage_penalty_cap is not None:
+            normalized_usage = min(
+                normalized_usage,
+                float(config.contiguous_outage_penalty_cap),
+            )
         contiguous_outage_risk_s = (
             -config.contiguous_outage_weight
             * normalized_usage

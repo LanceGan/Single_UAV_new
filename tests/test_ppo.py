@@ -2,6 +2,7 @@ import math
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 import torch
 
 from PPO import PPOAgent, generalized_advantage_estimate
@@ -77,6 +78,33 @@ def test_ppo_final_exploration_scale_does_not_collapse_speed_noise():
 
     assert distribution.stddev[0, 0].item() > 0.1
     assert distribution.stddev[0, 1].item() < 0.1
+
+
+def test_ppo_configurable_initial_and_floor_log_std():
+    agent = PPOAgent(
+        state_dim=8,
+        action_dim=2,
+        max_action=np.array([20.0, math.pi], dtype=np.float32),
+        net_width=32,
+        seed=5,
+        device="cpu",
+        action_order="final",
+        initial_log_std=(-1.2, 0.15),
+        log_std_min=(-1.5, -0.4),
+    )
+    assert agent.log_std.detach().numpy() == pytest.approx([-1.2, 0.15])
+
+    with torch.no_grad():
+        agent.log_std[0] = -4.0
+        agent.log_std[1] = -4.0
+        _, distribution = agent._distribution(torch.zeros((1, 8)))
+
+    assert torch.exp(torch.tensor(-1.5)).item() == pytest.approx(
+        distribution.stddev[0, 0].item()
+    )
+    assert torch.exp(torch.tensor(-0.4)).item() * 0.1 == pytest.approx(
+        distribution.stddev[0, 1].item()
+    )
 
 
 def test_ppo_target_bearing_residual_action_and_log_prob_are_consistent():

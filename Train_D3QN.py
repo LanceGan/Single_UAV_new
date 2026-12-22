@@ -124,6 +124,16 @@ def create_parser():
     parser.add_argument("--epsilon_start", type=float, default=1.0)
     parser.add_argument("--epsilon_end", type=float, default=0.05)
     parser.add_argument("--epsilon_decay_steps", type=int, default=300_000)
+    parser.add_argument(
+        "--epsilon_schedule",
+        choices=("step", "episode"),
+        default="step",
+    )
+    parser.add_argument(
+        "--epsilon_decay_fraction",
+        type=float,
+        default=0.6,
+    )
     parser.add_argument("--checkpoint_interval", type=int, default=50)
     parser.add_argument("--teacher", choices=("astar", "mapguide", "none"), default="mapguide",
                         help="demonstration source: A* pairs for the margin loss, whole-episode "
@@ -243,6 +253,31 @@ def epsilon_at_step(step, start, end, decay_steps):
     if decay_steps <= 0:
         return float(end)
     fraction = min(max(float(step) / float(decay_steps), 0.0), 1.0)
+    return float(start + fraction * (end - start))
+
+
+def epsilon_at_episode(
+    episode,
+    total_episodes,
+    start,
+    end,
+    decay_fraction=0.6,
+):
+    if int(total_episodes) <= 0 or not 0.0 < float(decay_fraction) <= 1.0:
+        raise ValueError(
+            "total_episodes and decay_fraction must be positive"
+        )
+    decay_episodes = max(
+        2,
+        float(decay_fraction) * float(total_episodes),
+    )
+    fraction = min(
+        max(
+            (float(episode) - 1.0) / max(decay_episodes - 1.0, 1.0),
+            0.0,
+        ),
+        1.0,
+    )
     return float(start + fraction * (end - start))
 
 
@@ -572,6 +607,13 @@ def run_training(
         raise ValueError("episodes must be positive")
     if args.eval_interval <= 0 or args.checkpoint_interval <= 0:
         raise ValueError("evaluation and checkpoint intervals must be positive")
+    if getattr(args, "epsilon_schedule", "step") not in ("step", "episode"):
+        raise ValueError("epsilon_schedule must be 'step' or 'episode'")
+    epsilon_decay_fraction = float(
+        getattr(args, "epsilon_decay_fraction", 0.6)
+    )
+    if not 0.0 < epsilon_decay_fraction <= 1.0:
+        raise ValueError("epsilon_decay_fraction must be in (0, 1]")
     guided_enabled = getattr(args, "teacher", "none") == "mapguide"
     guide_prob = float(getattr(args, "guide_prob", 0.5))
     guide_min_prob = float(getattr(args, "guide_min_prob", 0.5))
@@ -1103,12 +1145,38 @@ def run_training(
         done = False
         episode_reward = 0.0
         losses = []
-        epsilon = epsilon_at_step(
-            global_step, args.epsilon_start, args.epsilon_end, args.epsilon_decay_steps
+        epsilon = (
+            epsilon_at_episode(
+                episode,
+                args.episodes,
+                args.epsilon_start,
+                args.epsilon_end,
+                args.epsilon_decay_fraction,
+            )
+            if getattr(args, "epsilon_schedule", "step") == "episode"
+            else epsilon_at_step(
+                global_step,
+                args.epsilon_start,
+                args.epsilon_end,
+                args.epsilon_decay_steps,
+            )
         )
         while not done:
-            epsilon = epsilon_at_step(
-                global_step, args.epsilon_start, args.epsilon_end, args.epsilon_decay_steps
+            epsilon = (
+                epsilon_at_episode(
+                    episode,
+                    args.episodes,
+                    args.epsilon_start,
+                    args.epsilon_end,
+                    args.epsilon_decay_fraction,
+                )
+                if getattr(args, "epsilon_schedule", "step") == "episode"
+                else epsilon_at_step(
+                    global_step,
+                    args.epsilon_start,
+                    args.epsilon_end,
+                    args.epsilon_decay_steps,
+                )
             )
             action_index = (
                 guided_action_index(episode)

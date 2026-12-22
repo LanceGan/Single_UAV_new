@@ -9,10 +9,12 @@ from __future__ import annotations
 from dataclasses import asdict, replace
 
 import final_launch_profiles as v14
+from discrete_actions import FINAL_ACTION_SCHEMA
 
 
 PROFILE_VERSION = (
-    "e5-official-v15-priga2-hotspots-3000ep-seed42-paper-lookahead"
+    "e5-official-v15-priga2-hotspots-3000ep-seed42-"
+    "paper-lookahead-absolute-heading-high-exploration"
 )
 
 DRM_HO_V15_PROFILE = replace(
@@ -21,10 +23,20 @@ DRM_HO_V15_PROFILE = replace(
     state_dim=12,
     variant="paper_lookahead",
     map_neighborhood_steps=5,
-    heading_representation="target_bearing_residual",
-    heading_residual_limit_deg=30.0,
-    random_heading_residual_init=True,
+    heading_representation="absolute",
+    heading_residual_limit_deg=None,
+    random_heading_residual_init=False,
     navigation_speed_floor_mps=5.0,
+    exploration_strategy="scheduled_adaptive",
+    exploration_angle_start_rad=0.35,
+    exploration_angle_end_rad=0.15,
+    exploration_speed_start_mps=1.5,
+    exploration_speed_end_mps=0.75,
+    exploration_decay_fraction=0.65,
+    exploration_stagnation_window=50,
+    exploration_stagnation_patience=3,
+    exploration_stagnation_boost=1.5,
+    exploration_stagnation_max_boost=2.0,
     a2g_potential_weight=5.0,
     a2g_upload_margin_weight=20.0,
     a2g_upload_safety_margin_s=2.0,
@@ -37,21 +49,69 @@ DRM_HO_V15_PROFILE = replace(
 EEGA_TD3_V15_PROFILE = replace(
     v14.EEGA_TD3_REPAIR_PROFILE,
     name="eega_td3_v15",
+    heading_representation="absolute",
+    heading_residual_limit_deg=None,
+    random_heading_residual_init=False,
+    exploration_strategy="scheduled_adaptive",
+    exploration_angle_start_rad=0.35,
+    exploration_angle_end_rad=0.15,
+    exploration_speed_start_mps=1.5,
+    exploration_speed_end_mps=0.75,
+    exploration_decay_fraction=0.65,
+    exploration_stagnation_window=50,
+    exploration_stagnation_patience=3,
+    exploration_stagnation_boost=1.5,
+    exploration_stagnation_max_boost=2.0,
 )
 
 CAPUD_PPO_V15_PROFILE = replace(
     v14.CAPUD_PPO_E5_PROFILE,
     name="capud_ppo_v15",
+    heading_representation="absolute",
+    heading_residual_limit_deg=None,
+    random_heading_residual_init=False,
+    capud_exploration_mode="policy_std",
+    capud_auxiliary_reward_scale=0.01,
+    capud_zone_reward_magnitude=2.0,
+    capud_progress_reward_weight=0.0,
+    capud_outage_penalty_weight=5.0,
+    capud_policy_std_gain=2.0,
+    ppo_entropy_coef=0.02,
+    ppo_initial_log_std_speed=-1.2,
+    ppo_initial_log_std_heading=0.15,
+    ppo_log_std_min_speed=-1.5,
+    ppo_log_std_min_heading=-0.4,
+    contiguous_outage_penalty_cap=1.5,
+    infeasible_penalty=5000.0,
+    unvisited_point_penalty=200.0,
 )
 
 SA_D3QN_V15_PROFILE = replace(
     v14.SA_D3QN_REPAIR_PROFILE,
     name="sa_d3qn_v15",
+    discrete_action_schema=FINAL_ACTION_SCHEMA,
+    navigation_heading_limit_deg=180.0,
+    epsilon_end=0.15,
+    epsilon_schedule="episode",
+    epsilon_decay_fraction=0.65,
 )
 
 CA_TD3_BLIND_V15_PROFILE = replace(
     v14.CA_TD3_E5_BLIND_PROFILE,
     name="ca_td3_e5_blind_v15",
+    heading_representation="absolute",
+    heading_residual_limit_deg=None,
+    random_heading_residual_init=False,
+    exploration_strategy="scheduled_adaptive",
+    exploration_angle_start_rad=0.35,
+    exploration_angle_end_rad=0.15,
+    exploration_speed_start_mps=1.5,
+    exploration_speed_end_mps=0.75,
+    exploration_decay_fraction=0.65,
+    exploration_stagnation_window=50,
+    exploration_stagnation_patience=3,
+    exploration_stagnation_boost=1.5,
+    exploration_stagnation_max_boost=2.0,
 )
 
 PROFILES_V15 = {
@@ -64,6 +124,25 @@ PROFILES_V15 = {
         CA_TD3_BLIND_V15_PROFILE,
     )
 }
+
+# Compatibility aliases consumed by the shared final-E5 launcher.
+DRM_HO_PROFILE = DRM_HO_V15_PROFILE
+EEGA_TD3_REPAIR_PROFILE = EEGA_TD3_V15_PROFILE
+CAPUD_PPO_E5_PROFILE = CAPUD_PPO_V15_PROFILE
+SA_D3QN_REPAIR_PROFILE = SA_D3QN_V15_PROFILE
+CA_TD3_E5_BLIND_PROFILE = CA_TD3_BLIND_V15_PROFILE
+CA_TD3_PROFILE = CA_TD3_BLIND_V15_PROFILE
+CA_TD3_REPAIR_PROFILE = CA_TD3_BLIND_V15_PROFILE
+PROFILES = {
+    profile.name: profile for profile in PROFILES_V15.values()
+}
+
+navigation_cli_args = v14.navigation_cli_args
+reward_cli_args = v14.reward_cli_args
+sinr_behavior_cli_args = v14.sinr_behavior_cli_args
+d3qn_behavior_cli_args = v14.d3qn_behavior_cli_args
+capud_behavior_cli_args = v14.capud_behavior_cli_args
+run_config_matches_profile = v14.run_config_matches_profile
 
 
 def get_profile(name: str) -> v14.LaunchProfile:
@@ -89,12 +168,42 @@ def validate_v15_profiles() -> None:
         raise ValueError("v15 DRM-HO must use paper_lookahead")
     if DRM_HO_V15_PROFILE.map_neighborhood_steps != 5:
         raise ValueError("v15 DRM-HO must use five lookahead samples")
-    if not DRM_HO_V15_PROFILE.random_heading_residual_init:
-        raise ValueError("v15 DRM-HO must use random residual-head init")
-    if DRM_HO_V15_PROFILE.heading_representation != "target_bearing_residual":
-        raise ValueError("v15 DRM-HO must keep relative target bearing")
-    if DRM_HO_V15_PROFILE.heading_residual_limit_deg != 30.0:
-        raise ValueError("v15 DRM-HO residual limit must be 30 degrees")
+    continuous_profiles = (
+        DRM_HO_V15_PROFILE,
+        EEGA_TD3_V15_PROFILE,
+        CAPUD_PPO_V15_PROFILE,
+        CA_TD3_BLIND_V15_PROFILE,
+    )
+    for profile in continuous_profiles:
+        if profile.heading_representation != "absolute":
+            raise ValueError(
+                f"{profile.name} must use unconstrained absolute heading"
+            )
+        if profile.heading_residual_limit_deg is not None:
+            raise ValueError(
+                f"{profile.name} must not use a heading residual cone"
+            )
+        if profile.random_heading_residual_init:
+            raise ValueError(
+                f"{profile.name} must not initialize a residual heading head"
+            )
+    for profile in (
+        DRM_HO_V15_PROFILE,
+        EEGA_TD3_V15_PROFILE,
+        CA_TD3_BLIND_V15_PROFILE,
+    ):
+        if profile.exploration_strategy != "scheduled_adaptive":
+            raise ValueError(
+                f"{profile.name} must use scheduled adaptive exploration"
+            )
+        if (
+            profile.exploration_angle_start_rad != 0.35
+            or profile.exploration_angle_end_rad != 0.15
+            or profile.exploration_decay_fraction != 0.65
+        ):
+            raise ValueError(
+                f"{profile.name} exploration schedule drifted"
+            )
     if DRM_HO_V15_PROFILE.navigation_speed_floor_mps != 5.0:
         raise ValueError("v15 DRM-HO remote speed floor must be 5 m/s")
     if DRM_HO_V15_PROFILE.a2g_upload_slowdown_speed_mps != 0.0:
@@ -107,6 +216,43 @@ def validate_v15_profiles() -> None:
         raise ValueError("shared upload-delay weight must remain 10")
     if DRM_HO_V15_PROFILE.upload_rate_weight != 5.0:
         raise ValueError("v15 DRM-HO upload-rate weight must be 5")
+    if CAPUD_PPO_V15_PROFILE.capud_exploration_mode != "policy_std":
+        raise ValueError("v15 CAPUD must use on-policy policy-std exploration")
+    if CAPUD_PPO_V15_PROFILE.capud_auxiliary_reward_scale != 0.01:
+        raise ValueError("v15 CAPUD auxiliary reward must use World scale")
+    if CAPUD_PPO_V15_PROFILE.capud_zone_reward_magnitude != 2.0:
+        raise ValueError("v15 CAPUD zone reward magnitude must be 2")
+    if CAPUD_PPO_V15_PROFILE.capud_progress_reward_weight != 0.0:
+        raise ValueError("v15 CAPUD must not duplicate progress reward")
+    if CAPUD_PPO_V15_PROFILE.capud_outage_penalty_weight != 5.0:
+        raise ValueError("v15 CAPUD outage penalty weight must be 5")
+    if CAPUD_PPO_V15_PROFILE.capud_policy_std_gain != 2.0:
+        raise ValueError("v15 CAPUD policy std gain must be 2")
+    if CAPUD_PPO_V15_PROFILE.ppo_entropy_coef != 0.02:
+        raise ValueError("v15 CAPUD entropy coefficient must be 0.02")
+    if (
+        CAPUD_PPO_V15_PROFILE.ppo_initial_log_std_speed != -1.2
+        or CAPUD_PPO_V15_PROFILE.ppo_initial_log_std_heading != 0.15
+    ):
+        raise ValueError("v15 CAPUD initial policy std drifted")
+    if CAPUD_PPO_V15_PROFILE.contiguous_outage_penalty_cap != 1.5:
+        raise ValueError("v15 CAPUD dense outage penalty must be capped")
+    if CAPUD_PPO_V15_PROFILE.infeasible_penalty != 5000.0:
+        raise ValueError("v15 CAPUD infeasible penalty must be 5000")
+    if CAPUD_PPO_V15_PROFILE.unvisited_point_penalty != 200.0:
+        raise ValueError("v15 CAPUD unvisited penalty must be 200")
+    if SA_D3QN_V15_PROFILE.discrete_action_schema != FINAL_ACTION_SCHEMA:
+        raise ValueError(
+            "v15 SA-D3QN must use the 8-heading x 4-speed action schema"
+        )
+    if SA_D3QN_V15_PROFILE.navigation_heading_limit_deg != 180.0:
+        raise ValueError("v15 SA-D3QN must allow the full heading circle")
+    if (
+        SA_D3QN_V15_PROFILE.epsilon_schedule != "episode"
+        or SA_D3QN_V15_PROFILE.epsilon_end != 0.15
+        or SA_D3QN_V15_PROFILE.epsilon_decay_fraction != 0.65
+    ):
+        raise ValueError("v15 SA-D3QN epsilon schedule drifted")
 
 
 validate_v15_profiles()

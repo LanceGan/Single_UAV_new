@@ -34,7 +34,18 @@ class LaunchProfile:
     rollback_on_regression: bool = False
     learning_rate: float | None = None
     navigation_heading_limit_deg: float | None = None
+    discrete_action_schema: str | None = None
     teacher: str = "none"
+    exploration_strategy: str = "guided"
+    exploration_angle_start_rad: float | None = None
+    exploration_angle_end_rad: float | None = None
+    exploration_speed_start_mps: float | None = None
+    exploration_speed_end_mps: float | None = None
+    exploration_decay_fraction: float = 0.6
+    exploration_stagnation_window: int = 50
+    exploration_stagnation_patience: int = 3
+    exploration_stagnation_boost: float = 1.5
+    exploration_stagnation_max_boost: float = 2.0
     guide_prob: float = 0.0
     guide_min_prob: float = 0.0
     guided_warmup_episodes: int = 0
@@ -49,6 +60,8 @@ class LaunchProfile:
     epsilon_start: float | None = None
     epsilon_end: float | None = None
     epsilon_decay_steps: int | None = None
+    epsilon_schedule: str = "step"
+    epsilon_decay_fraction: float = 0.6
     target_bearing_outage_weight: float | None = None
     target_bearing_dagger_iterations: int | None = None
     mapguide_navigation_pretrain_trajectories: int | None = None
@@ -63,6 +76,20 @@ class LaunchProfile:
     upload_delay_weight: float = 10.0
     upload_rate_weight: float = 0.0
     upload_rate_reference_mb_s: float = 10.0
+    contiguous_outage_penalty_cap: float | None = None
+    infeasible_penalty: float = 1000.0
+    unvisited_point_penalty: float = 0.0
+    capud_exploration_mode: str = "legacy_post_sample"
+    capud_auxiliary_reward_scale: float = 1.0
+    capud_zone_reward_magnitude: float = 0.02
+    capud_progress_reward_weight: float = 0.02
+    capud_outage_penalty_weight: float = 0.05
+    capud_policy_std_gain: float = 1.0
+    ppo_entropy_coef: float = 0.01
+    ppo_initial_log_std_speed: float = -1.4
+    ppo_initial_log_std_heading: float = -1.5
+    ppo_log_std_min_speed: float = -5.0
+    ppo_log_std_min_heading: float = -5.0
 
 
 CA_TD3_PROFILE = LaunchProfile(
@@ -412,6 +439,8 @@ def sinr_behavior_cli_args(profile: LaunchProfile | str) -> list[str]:
     if profile.algorithm not in ("td3", "td3_bc"):
         raise ValueError(f"{profile.name} is not a Train_SINR profile")
     args = [
+        "--exploration_strategy",
+        profile.exploration_strategy,
         "--algorithm",
         profile.algorithm,
         "--teacher",
@@ -447,6 +476,69 @@ def sinr_behavior_cli_args(profile: LaunchProfile | str) -> list[str]:
         args.append("--rollback_on_regression")
     if profile.random_heading_residual_init:
         args.append("--random_heading_residual_init")
+    if profile.exploration_angle_start_rad is not None:
+        args.extend(
+            [
+                "--exploration_angle_start_rad",
+                _number(profile.exploration_angle_start_rad),
+            ]
+        )
+    if profile.exploration_angle_end_rad is not None:
+        args.extend(
+            [
+                "--exploration_angle_end_rad",
+                _number(profile.exploration_angle_end_rad),
+            ]
+        )
+    if profile.exploration_speed_start_mps is not None:
+        args.extend(
+            [
+                "--exploration_speed_start_mps",
+                _number(profile.exploration_speed_start_mps),
+            ]
+        )
+    if profile.exploration_speed_end_mps is not None:
+        args.extend(
+            [
+                "--exploration_speed_end_mps",
+                _number(profile.exploration_speed_end_mps),
+            ]
+        )
+    if not _close(profile.exploration_decay_fraction, 0.6):
+        args.extend(
+            [
+                "--exploration_decay_fraction",
+                _number(profile.exploration_decay_fraction),
+            ]
+        )
+    if profile.exploration_stagnation_window != 50:
+        args.extend(
+            [
+                "--exploration_stagnation_window",
+                str(profile.exploration_stagnation_window),
+            ]
+        )
+    if profile.exploration_stagnation_patience != 3:
+        args.extend(
+            [
+                "--exploration_stagnation_patience",
+                str(profile.exploration_stagnation_patience),
+            ]
+        )
+    if not _close(profile.exploration_stagnation_boost, 1.5):
+        args.extend(
+            [
+                "--exploration_stagnation_boost",
+                _number(profile.exploration_stagnation_boost),
+            ]
+        )
+    if not _close(profile.exploration_stagnation_max_boost, 2.0):
+        args.extend(
+            [
+                "--exploration_stagnation_max_boost",
+                _number(profile.exploration_stagnation_max_boost),
+            ]
+        )
     return args
 
 
@@ -474,6 +566,10 @@ def d3qn_behavior_cli_args(
         _number(profile.epsilon_end),
         "--epsilon_decay_steps",
         str(profile.epsilon_decay_steps),
+        "--epsilon_schedule",
+        profile.epsilon_schedule,
+        "--epsilon_decay_fraction",
+        _number(profile.epsilon_decay_fraction),
         "--target_bearing_outage_weight",
         _number(profile.target_bearing_outage_weight),
         "--target_bearing_dagger_iterations",
@@ -507,6 +603,104 @@ def capud_behavior_cli_args(profile: LaunchProfile | str = CAPUD_PPO_PROFILE) ->
     ]
     if profile.random_heading_residual_init:
         args.append("--random_heading_residual_init")
+    if profile.capud_exploration_mode != "legacy_post_sample":
+        args.extend(
+            [
+                "--capud_exploration_mode",
+                profile.capud_exploration_mode,
+            ]
+        )
+    if not _close(profile.capud_auxiliary_reward_scale, 1.0):
+        args.extend(
+            [
+                "--capud_auxiliary_reward_scale",
+                _number(profile.capud_auxiliary_reward_scale),
+            ]
+        )
+    if not _close(profile.capud_zone_reward_magnitude, 0.02):
+        args.extend(
+            [
+                "--capud_zone_reward_magnitude",
+                _number(profile.capud_zone_reward_magnitude),
+            ]
+        )
+    if not _close(profile.capud_progress_reward_weight, 0.02):
+        args.extend(
+            [
+                "--capud_progress_reward_weight",
+                _number(profile.capud_progress_reward_weight),
+            ]
+        )
+    if not _close(profile.capud_outage_penalty_weight, 0.05):
+        args.extend(
+            [
+                "--capud_outage_penalty_weight",
+                _number(profile.capud_outage_penalty_weight),
+            ]
+        )
+    if not _close(profile.capud_policy_std_gain, 1.0):
+        args.extend(
+            [
+                "--capud_policy_std_gain",
+                _number(profile.capud_policy_std_gain),
+            ]
+        )
+    if profile.contiguous_outage_penalty_cap is not None:
+        args.extend(
+            [
+                "--contiguous_outage_penalty_cap",
+                _number(profile.contiguous_outage_penalty_cap),
+            ]
+        )
+    if not _close(profile.infeasible_penalty, 1000.0):
+        args.extend(
+            [
+                "--infeasible_penalty",
+                _number(profile.infeasible_penalty),
+            ]
+        )
+    if profile.unvisited_point_penalty != 0.0:
+        args.extend(
+            [
+                "--unvisited_point_penalty",
+                _number(profile.unvisited_point_penalty),
+            ]
+        )
+    if not _close(profile.ppo_entropy_coef, 0.01):
+        args.extend(
+            [
+                "--entropy_coef",
+                _number(profile.ppo_entropy_coef),
+            ]
+        )
+    if not _close(profile.ppo_initial_log_std_speed, -1.4):
+        args.extend(
+            [
+                "--initial_log_std_speed",
+                _number(profile.ppo_initial_log_std_speed),
+            ]
+        )
+    if not _close(profile.ppo_initial_log_std_heading, -1.5):
+        args.extend(
+            [
+                "--initial_log_std_heading",
+                _number(profile.ppo_initial_log_std_heading),
+            ]
+        )
+    if not _close(profile.ppo_log_std_min_speed, -5.0):
+        args.extend(
+            [
+                "--log_std_min_speed",
+                _number(profile.ppo_log_std_min_speed),
+            ]
+        )
+    if not _close(profile.ppo_log_std_min_heading, -5.0):
+        args.extend(
+            [
+                "--log_std_min_heading",
+                _number(profile.ppo_log_std_min_heading),
+            ]
+        )
     return args
 
 
@@ -635,6 +829,42 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
             profile.rollback_on_regression
         ):
             return False
+        if (
+            config.get("exploration_strategy", "guided")
+            != profile.exploration_strategy
+        ):
+            return False
+        for key in (
+            "exploration_decay_fraction",
+            "exploration_stagnation_boost",
+            "exploration_stagnation_max_boost",
+        ):
+            if not _close(
+                config.get(key, getattr(profile, key)),
+                getattr(profile, key),
+            ):
+                return False
+        for key in (
+            "exploration_stagnation_window",
+            "exploration_stagnation_patience",
+        ):
+            if int(config.get(key, getattr(profile, key))) != getattr(
+                profile, key
+            ):
+                return False
+        for key in (
+            "exploration_angle_start_rad",
+            "exploration_angle_end_rad",
+            "exploration_speed_start_mps",
+            "exploration_speed_end_mps",
+        ):
+            expected = getattr(profile, key)
+            configured = config.get(key, expected)
+            if expected is None:
+                if configured is not None:
+                    return False
+            elif not _close(configured, expected):
+                return False
         for key in (
             "actor_learning_rate",
             "critic_learning_rate",
@@ -693,6 +923,22 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
             profile.rollback_on_regression
         ):
             return False
+        if config.get("epsilon_schedule", "step") != profile.epsilon_schedule:
+            return False
+        if not _close(
+            config.get(
+                "epsilon_decay_fraction",
+                profile.epsilon_decay_fraction,
+            ),
+            profile.epsilon_decay_fraction,
+        ):
+            return False
+        if (
+            profile.discrete_action_schema is not None
+            and config.get("action_schema")
+            != profile.discrete_action_schema
+        ):
+            return False
     elif profile.algorithm == "ppo":
         if config.get("method") != "capud_ppo":
             return False
@@ -701,6 +947,58 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         if not isinstance(config.get("capud_adaptation"), dict):
             return False
         if config.get("teacher") != "none":
+            return False
+        for key in (
+            "infeasible_penalty",
+            "unvisited_point_penalty",
+            "capud_auxiliary_reward_scale",
+            "capud_zone_reward_magnitude",
+            "capud_progress_reward_weight",
+            "capud_outage_penalty_weight",
+            "capud_policy_std_gain",
+            "ppo_entropy_coef",
+            "ppo_initial_log_std_speed",
+            "ppo_initial_log_std_heading",
+            "ppo_log_std_min_speed",
+            "ppo_log_std_min_heading",
+        ):
+            config_key = (
+                "entropy_coef"
+                if key == "ppo_entropy_coef"
+                else "initial_log_std_speed"
+                if key == "ppo_initial_log_std_speed"
+                else "initial_log_std_heading"
+                if key == "ppo_initial_log_std_heading"
+                else "log_std_min_speed"
+                if key == "ppo_log_std_min_speed"
+                else "log_std_min_heading"
+                if key == "ppo_log_std_min_heading"
+                else key
+            )
+            if not _close(
+                config.get(config_key, getattr(profile, key)),
+                getattr(profile, key),
+            ):
+                return False
+        if (
+            config.get(
+                "capud_exploration_mode",
+                "legacy_post_sample",
+            )
+            != profile.capud_exploration_mode
+        ):
+            return False
+        configured_cap = config.get(
+            "contiguous_outage_penalty_cap",
+            profile.contiguous_outage_penalty_cap,
+        )
+        if profile.contiguous_outage_penalty_cap is None:
+            if configured_cap is not None:
+                return False
+        elif not _close(
+            configured_cap,
+            profile.contiguous_outage_penalty_cap,
+        ):
             return False
     else:
         return False

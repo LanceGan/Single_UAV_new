@@ -53,6 +53,8 @@ class PPOAgent:
         navigation_speed_floor_mps=0.0,
         navigation_goal_radius_m=10.0,
         zero_heading_residual_init=True,
+        initial_log_std=(-1.4, -1.5),
+        log_std_min=(-5.0, -5.0),
     ):
         if action_order not in ("legacy", "final"):
             raise ValueError("action_order must be 'legacy' or 'final'")
@@ -85,8 +87,27 @@ class PPOAgent:
             )
         if self.navigation_goal_radius_m <= 0.0:
             raise ValueError("navigation_goal_radius_m must be positive")
+        initial_log_std = tuple(float(value) for value in initial_log_std)
+        log_std_min = tuple(float(value) for value in log_std_min)
+        if len(initial_log_std) != 2 or len(log_std_min) != 2:
+            raise ValueError("initial_log_std and log_std_min need two values")
+        if any(value < -5.0 or value > 1.0 for value in initial_log_std):
+            raise ValueError("initial_log_std values must be in [-5, 1]")
+        if any(
+            minimum < -5.0
+            or minimum > initial
+            for minimum, initial in zip(log_std_min, initial_log_std)
+        ):
+            raise ValueError(
+                "log_std_min must be in [-5, 1] and no larger than initial_log_std"
+            )
         self.device = torch.device(
             device or ("cuda" if torch.cuda.is_available() else "cpu")
+        )
+        self.log_std_min = torch.tensor(
+            log_std_min,
+            dtype=torch.float32,
+            device=self.device,
         )
         torch.manual_seed(seed)
         max_action = torch.as_tensor(max_action, dtype=torch.float32, device=self.device)
@@ -132,7 +153,11 @@ class PPOAgent:
                 ).to(self.device)
         self.value = ValueNetwork(state_dim, net_width).to(self.device)
         self.log_std = nn.Parameter(
-            torch.tensor([-1.4, -1.5], dtype=torch.float32, device=self.device)
+            torch.tensor(
+                initial_log_std,
+                dtype=torch.float32,
+                device=self.device,
+            )
         )
         # The first action component keeps physical scale; heading/distance noise
         # is deliberately smaller because those components use radians or a
@@ -301,13 +326,42 @@ class PPOAgent:
         ) + torch.log(scale)
         return (distribution.log_prob(raw) - correction).sum(dim=-1)
 
-    def _distribution(self, states):
+    def _distribution(self, states, policy_std_scales=None):
         raw_mean = self._raw_mean(states)
         std = (
-            torch.exp(torch.clamp(self.log_std, -5.0, 1.0))
+            torch.exp(
+                torch.maximum(
+                    torch.clamp(self.log_std, -5.0, 1.0),
+                    self.log_std_min,
+                )
+            )
             .expand_as(raw_mean)
             * self.std_scale
         )
+        if policy_std_scales is not None:
+            scales = torch.as_tensor(
+                policy_std_scales,
+                dtype=torch.float32,
+                device=self.device,
+            )
+            if scales.ndim == 0:
+                scales = scales.reshape(1, 1)
+            elif scales.ndim == 1:
+                scales = scales.reshape(-1, 1)
+            elif scales.ndim != 2 or scales.shape[1] != 1:
+                raise ValueError(
+                    "policy_std_scales must be scalar, [N], or [N, 1]"
+                )
+            if (
+                scales.shape[0] not in (1, raw_mean.shape[0])
+                or not bool(torch.isfinite(scales).all())
+                or bool((scales <= 0.0).any())
+            ):
+                raise ValueError(
+                    "policy_std_scales must be positive finite values "
+                    "matching the state batch"
+                )
+            std = std * scales
         return raw_mean, torch.distributions.Normal(raw_mean, std)
 
     def _behavior_cloning_loss(self, prediction, target):
@@ -339,10 +393,13 @@ class PPOAgent:
         with torch.no_grad():
             return float(self.value(self._tensor_state(state)).item())
 
-    def sample_action(self, state):
+    def sample_action(self, state, policy_std_scale=1.0):
         with torch.no_grad():
             states = self._tensor_state(state)
-            _, distribution = self._distribution(states)
+            _, distribution = self._distribution(
+                states,
+                policy_std_scale,
+            )
             raw = distribution.rsample()
             action = self._bounded_action(raw, states)
             log_prob = self._transformed_log_prob(raw, distribution)
@@ -365,8 +422,11 @@ class PPOAgent:
             value = self.value(states)
         return float(log_prob.item()), float(value.item())
 
-    def evaluate_actions(self, states, actions):
-        _, distribution = self._distribution(states)
+    def evaluate_actions(self, states, actions, policy_std_scales=None):
+        _, distribution = self._distribution(
+            states,
+            policy_std_scales,
+        )
         raw = self._unbounded_action(actions, states)
         log_prob = self._transformed_log_prob(raw, distribution)
         entropy = distribution.entropy().sum(dim=-1)
@@ -385,9 +445,22 @@ class PPOAgent:
         demo=None,
         bc_weight=0.0,
         demo_fraction=0.25,
+        policy_std_scales=None,
     ):
         states = torch.as_tensor(states, dtype=torch.float32, device=self.device)
         actions = torch.as_tensor(actions, dtype=torch.float32, device=self.device)
+        if policy_std_scales is None:
+            std_scales = None
+        else:
+            std_scales = torch.as_tensor(
+                policy_std_scales,
+                dtype=torch.float32,
+                device=self.device,
+            ).reshape(-1)
+            if std_scales.shape[0] != states.shape[0]:
+                raise ValueError(
+                    "policy_std_scales must provide one value per transition"
+                )
         demo_pair = None
         if demo is not None and bc_weight > 0:
             demo_states, demo_actions = demo
@@ -415,7 +488,16 @@ class PPOAgent:
                 batch_returns = returns[batch]
                 batch_advantages = advantages[batch]
 
-                log_probs, entropy = self.evaluate_actions(batch_states, batch_actions)
+                batch_scales = (
+                    None
+                    if std_scales is None
+                    else std_scales[batch].reshape(-1, 1)
+                )
+                log_probs, entropy = self.evaluate_actions(
+                    batch_states,
+                    batch_actions,
+                    batch_scales,
+                )
                 ratio = torch.exp(log_probs - batch_old)
                 unclipped = ratio * batch_advantages
                 clipped = torch.clamp(

@@ -18,7 +18,7 @@ from sequence_optimizers import (
     yang_order,
 )
 from training_transitions import replay_terminal_mask
-from exploration import exploration_scales
+from exploration import StagnationBoost, exploration_scales
 from map_guidance import MapGuide
 from astar_teacher import AStarTeacher, load_or_plan_teacher_path
 from demonstration import linear_decay
@@ -68,6 +68,51 @@ def create_parser():
     parser.add_argument("--exploration_strategy", help="exploration strategy", type=str, default="guided")
     parser.add_argument("--min_exploration", help="minimum exploration noise", type=float, default=0.2)
     parser.add_argument("--max_exploration", help="maximum exploration noise", type=float, default=0.6)
+    parser.add_argument(
+        "--exploration_angle_start_rad",
+        type=float,
+        default=None,
+    )
+    parser.add_argument(
+        "--exploration_angle_end_rad",
+        type=float,
+        default=None,
+    )
+    parser.add_argument(
+        "--exploration_speed_start_mps",
+        type=float,
+        default=None,
+    )
+    parser.add_argument(
+        "--exploration_speed_end_mps",
+        type=float,
+        default=None,
+    )
+    parser.add_argument(
+        "--exploration_decay_fraction",
+        type=float,
+        default=0.6,
+    )
+    parser.add_argument(
+        "--exploration_stagnation_window",
+        type=int,
+        default=50,
+    )
+    parser.add_argument(
+        "--exploration_stagnation_patience",
+        type=int,
+        default=3,
+    )
+    parser.add_argument(
+        "--exploration_stagnation_boost",
+        type=float,
+        default=1.5,
+    )
+    parser.add_argument(
+        "--exploration_stagnation_max_boost",
+        type=float,
+        default=2.0,
+    )
     parser.add_argument("--data_level", choices=["low", "medium", "high"], default="medium")
     parser.add_argument(
         "--episodes",
@@ -493,6 +538,47 @@ if args.navigation_goal_radius_m <= 0.0:
     parser.error("--navigation_goal_radius_m must be positive")
 if args.a2g_upload_margin_weight < 0.0:
     parser.error("--a2g_upload_margin_weight must be non-negative")
+if not 0.0 < args.exploration_decay_fraction <= 1.0:
+    parser.error("--exploration_decay_fraction must be in (0, 1]")
+if args.exploration_stagnation_window <= 0 or args.exploration_stagnation_patience <= 0:
+    parser.error("exploration stagnation window and patience must be positive")
+if (
+    args.exploration_stagnation_boost <= 1.0
+    or args.exploration_stagnation_max_boost < args.exploration_stagnation_boost
+):
+    parser.error(
+        "exploration stagnation boost must exceed 1 and not exceed max boost"
+    )
+if args.exploration_angle_start_rad is not None or args.exploration_angle_end_rad is not None:
+    angle_start = (
+        0.3
+        if args.exploration_angle_start_rad is None
+        else float(args.exploration_angle_start_rad)
+    )
+    angle_end = (
+        0.05
+        if args.exploration_angle_end_rad is None
+        else float(args.exploration_angle_end_rad)
+    )
+    if not 0.0 < angle_end <= angle_start <= math.pi:
+        parser.error(
+            "exploration angle values must satisfy 0 < end <= start <= pi"
+        )
+if args.exploration_speed_start_mps is not None or args.exploration_speed_end_mps is not None:
+    speed_start = (
+        PROTOCOL.speed_max_mps * 0.05
+        if args.exploration_speed_start_mps is None
+        else float(args.exploration_speed_start_mps)
+    )
+    speed_end = (
+        PROTOCOL.speed_max_mps * 0.01
+        if args.exploration_speed_end_mps is None
+        else float(args.exploration_speed_end_mps)
+    )
+    if not 0.0 < speed_end <= speed_start <= PROTOCOL.speed_max_mps:
+        parser.error(
+            "exploration speed values must be positive and within the action bound"
+        )
 if args.a2g_upload_safety_margin_s < 0.0:
     parser.error("--a2g_upload_safety_margin_s must be non-negative")
 if not 0.0 <= args.a2g_upload_slowdown_speed_mps <= PROTOCOL.speed_max_mps:
@@ -734,7 +820,11 @@ if args.preflight_only:
     "reward_schema": "v7-conditional-completion: v6 dense shaping + feasible-completion bonus vs complete-but-QoS-infeasible penalty; x0.01",
     "progress_schema": World.PROGRESS_SCHEMA,
     "heading_representation": args.heading_representation,
-    "heading_residual_limit_deg": args.heading_residual_limit_deg,
+    "heading_residual_limit_deg": (
+        args.heading_residual_limit_deg
+        if args.heading_representation == "target_bearing_residual"
+        else None
+    ),
     "navigation_speed_floor_mps": args.navigation_speed_floor_mps,
     "navigation_goal_radius_m": args.navigation_goal_radius_m,
     "a2g_upload_slowdown_enabled": bool(
@@ -842,10 +932,23 @@ random.seed(args.seed)
 # 初始化探索策略
 if exploration_strategy == "adaptive":
     explorer = AdaptiveExploration(initial_noise=max_exploration, min_noise=min_exploration)
+    stagnation_boost = None
+elif exploration_strategy == "scheduled_adaptive":
+    explorer = None
+    stagnation_boost = StagnationBoost(
+        window=args.exploration_stagnation_window,
+        patience=args.exploration_stagnation_patience,
+        boost_factor=args.exploration_stagnation_boost,
+        max_boost=args.exploration_stagnation_max_boost,
+    )
 elif exploration_strategy == "ou_noise":
+    explorer = None
+    stagnation_boost = None
     ou_noise = OrnsteinUhlenbeckNoise(a_dim, sigma=0.2)
     expl_noise = max_exploration
 else:  # 线性衰减
+    explorer = None
+    stagnation_boost = None
     expl_noise = max_exploration
 
 # TD3模型初始化
@@ -1101,7 +1204,43 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         
         # 选择动作和探索策略
         target_distance = np.linalg.norm(np.array([world.UAVs[0].x, world.UAVs[0].y]) - world.target_loc)
-        angle_noise, distance_noise = exploration_scales(episode, total_episode, target_distance)
+        angle_start = (
+            0.3
+            if args.exploration_angle_start_rad is None
+            else float(args.exploration_angle_start_rad)
+        )
+        angle_end = (
+            0.05
+            if args.exploration_angle_end_rad is None
+            else float(args.exploration_angle_end_rad)
+        )
+        speed_start = (
+            None
+            if args.exploration_speed_start_mps is None
+            else float(args.exploration_speed_start_mps)
+            / float(PROTOCOL.speed_max_mps)
+        )
+        speed_end = (
+            None
+            if args.exploration_speed_end_mps is None
+            else float(args.exploration_speed_end_mps)
+            / float(PROTOCOL.speed_max_mps)
+        )
+        angle_noise, distance_noise = exploration_scales(
+            episode,
+            total_episode,
+            target_distance,
+            angle_start=angle_start,
+            angle_end=angle_end,
+            distance_start=0.05 if speed_start is None else speed_start,
+            distance_end=0.01 if speed_end is None else speed_end,
+            decay_fraction=float(args.exploration_decay_fraction),
+            boost=(
+                1.0
+                if stagnation_boost is None
+                else float(stagnation_boost.multiplier)
+            ),
+        )
         if FINAL_PROTOCOL:
             distance_noise *= PROTOCOL.speed_max_mps
 
@@ -1120,6 +1259,12 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
             current_noise = explorer.get_noise()
             current_noise = min(current_noise, angle_noise)
             a = model.select_action(s) + np.random.normal(0, [current_noise, distance_noise], size=a_dim)
+
+        elif exploration_strategy == "scheduled_adaptive":
+            current_noise = angle_noise
+            a = model.select_action(s) + np.random.normal(
+                0, policy_noise(angle_noise, distance_noise), size=a_dim
+            )
             
         elif exploration_strategy == "ou_noise":
             noise = ou_noise.sample() * policy_noise(angle_noise, distance_noise)
@@ -1177,6 +1322,9 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
     if exploration_strategy == "adaptive":
         explorer.update(sum_reward)
         current_noise = explorer.get_noise()
+    elif exploration_strategy == "scheduled_adaptive":
+        stagnation_boost.update(sum_reward)
+        current_noise = float(angle_noise)
     elif exploration_strategy == "ou_noise":
         expl_noise = max(min_exploration, expl_noise * 0.9995)
         current_noise = expl_noise

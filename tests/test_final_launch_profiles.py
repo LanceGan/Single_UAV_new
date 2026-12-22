@@ -245,6 +245,12 @@ def test_capud_profile_uses_common_navigation_interface():
     assert profile.navigation_speed_floor_mps == 5.0
     assert profile.navigation_goal_radius_m == 10.0
     assert profile.random_heading_residual_init is True
+    assert profile.capud_exploration_mode == "legacy_post_sample"
+    assert profile.capud_auxiliary_reward_scale == 1.0
+    assert profile.capud_progress_reward_weight == 0.02
+    assert profile.contiguous_outage_penalty_cap is None
+    assert profile.infeasible_penalty == 1000.0
+    assert profile.unvisited_point_penalty == 0.0
 
 
 def test_final_learning_profiles_use_mixed_heading_parameterization():

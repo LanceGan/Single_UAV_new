@@ -10,8 +10,8 @@
   `final_launch_profiles_v15.py`。
 - v15 不会覆盖 v14 的 1000 episode、seed=1、旧 Medium/High 分布和旧
   DRM profile，因此现有 v14 结果仍可复现。
-- 在正式实验启动前，还需把 runner 显式接入 v15 模块；当前没有启动任何
-  v15 训练。
+- runner 已通过 `SIMULATION_PROTOCOL_VERSION=v15` 接入 v15 protocol 与
+  v15 profiles；当前没有启动任何 v15 训练。
 
 ## 2. v15 数据分布
 
@@ -45,9 +45,8 @@ High 是代表性 High 交换点 6、7 后得到的分布。
 
 ## 4. v15 DRM-HO 已配置的 non-lookahead 改动
 
-- heading representation：`target_bearing_residual`
-- residual limit：`±30°`
-- residual head init：随机初始化，与其它连续学习器一致
+- heading representation：`absolute`
+- heading range：\([-\pi,\pi]\)，无目标方位锥
 - remote speed floor：`5 m/s`
 - upload-tightening slowdown：关闭，`a2g_upload_slowdown_speed_mps=0`
 
@@ -66,14 +65,25 @@ High 是代表性 High 交换点 6、7 后得到的分布。
 
 ## 5. 航向参数化澄清
 
-v14 中并非“只有 DRM-HO 是目标方位残差 ±30°”：
+v14 中连续学习器使用目标方位残差 ±30°，SA-D3QN 使用目标方位 ±30°
+动作 mask。这只是早期帮助训练的归纳偏置，不是会议论文动作定义，也会阻止
+UAV 向地图两侧大角度绕行。
 
-- DRM-HO：`target_bearing_residual ±30°`，但残差头为零初始化；
-- EEGA-TD3、CAPUD-PPO、Distance-TSP+CA-TD3：同样是
-  `target_bearing_residual ±30°`，但为随机初始化；
-- SA-D3QN：离散绝对航向，附加目标方位 ±30° 动作 mask。
+v15 所有学习型方法恢复完整航向动作空间：
 
-v15 将 DRM-HO 改为随机初始化，从而与其它连续学习器在参数化及初始化上统一。
+- DRM-HO、EEGA-TD3、CAPUD-PPO、CA-TD3：`absolute`，
+  \([-\pi,\pi]\)，不再创建 residual heading head；
+- SA-D3QN：保留 8 个全向航向 × 4 档速度，移除目标方位 mask；
+- 目标相对向量和 progress reward 继续负责导航，但不阻止绕行、悬停或暂时
+  远离目标。
+
+### v15 统一探索配置
+
+| 学习器 | v15 探索配置 |
+|---|---|
+| DRM-HO / EEGA-TD3 / CA-TD3 | `scheduled_adaptive`；航向噪声 0.35 rad → 0.15 rad，速度噪声 1.5 → 0.75 m/s，65% episode 后到下限；每 50 episode 检测停滞，连续 3 次则乘 1.5，最高 2 倍 |
+| CAPUD-PPO | 策略内 `policy_std`；初始 `log_std=[-1.2, 0.15]`，下限 `[-1.5, -0.4]`，`entropy_coef=0.02`；基础航向标准差约 3.5°，good-zone 约 8.0° |
+| SA-D3QN | episode 线性 \(\epsilon:1\to0.15\)，前 65% episode 完成衰减，之后保持 0.15 |
 
 ## 6. 正式电磁地图前瞻：已按论文公式合入 v15
 
@@ -94,7 +104,49 @@ v15 新增独立 `variant="paper_lookahead"`，不改变 v14 的 `AB` 行为：
 为避免训练时逐点慢查询，`FinalRadioMaps` 已增加向量化 G2A/A2G batch
 查询：G2A批量双线性插值，A2G对12扇区分别双线性插值后取最大速率。
 
-## 7. 推送前检查
+## 7. v15 CAPUD-PPO 训练修复
+
+v14 的 legacy 行为保持为 Trainer 默认值；以下修复仅在
+`CAPUD_PPO_V15_PROFILE` 中启用：
+
+| 参数 | v14 legacy | v15 修复 | 目的 |
+|---|---:|---:|---|
+| `capud_exploration_mode` | `legacy_post_sample` | `policy_std` | 自适应探索进入 PPO 高斯分布，执行动作与 log-prob 使用同一分布 |
+| `capud_policy_std_gain` | 1 | 2 | 在策略分布内按 G2A SINR 分区调节探索强度 |
+| `ppo_entropy_coef` | 0.01 | 0.02 | 防止后期策略分布塌缩 |
+| `initial_log_std` | `(-1.4,-1.5)` | `(-1.2,0.15)` | 将基础速度/航向探索提高到约 3.0 m/s / 3.5° |
+| `log_std_min` | `(-5,-5)` | `(-1.5,-0.4)` | 防止训练后期探索接近零 |
+| `capud_auxiliary_reward_scale` | 1 | 0.01 | 与 World 的 `REWARD_SCALE` 统一 |
+| `capud_zone_reward_magnitude` | 0.02 | 2.0 | 缩放后有效值仍为 ±0.02 |
+| `capud_progress_reward_weight` | 0.02 | 0 | 删除与共享 progress 奖励重复的直飞激励 |
+| `capud_outage_penalty_weight` | 0.05 | 5.0 | 缩放后有效值仍为 `-0.05 P_out` |
+| `contiguous_outage_penalty_cap` | 无上限 | 1.5 | 超过 1.5 倍 QoS 后不再让惩罚无界增长 |
+| `infeasible_penalty` | 1000 | 5000 | 强化 QoS 违约、超时和提前到达的一次性惩罚 |
+| `unvisited_point_penalty` | 0 | 200/点 | 防止 Medium/High 通过提前结束来规避后续惩罚 |
+
+当前修复不向 CAPUD 单独增加方向性 G2A 状态，以免改变 A2G-blind 基线之间
+的状态公平性；先通过 v15 短测验证 on-policy 探索、奖励尺度与终止激励修复。
+
+v15 SA-D3QN 已强制匹配
+`hover + 8 航向 × {5,10,15,20} m/s` 新动作 schema，并将目标 mask 设为
+180°，允许完整航向圆。
+
+## 8. v15 正式实验入口
+
+```bash
+SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
+  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1 \
+  --parallel 3 --plan_only
+```
+
+`run_final_e5.py` 在 v15 下自动：
+
+- 选择 `simulation_protocol_v15` 参数和 seed=42 / 3000 episodes；
+- 选择 `final_launch_profiles_v15.py`；
+- 从官方 E5 矩阵移除 Distance-TSP+CA-TD3，共生成 5 个框架 × 3 档 = 15 个任务；
+- 在子进程环境中继承 `SIMULATION_PROTOCOL_VERSION=v15`。
+
+## 9. 推送前检查
 
 - v14 模型、run_config、metrics、eval/training history、trajectory 与日志
   将纳入版本归档；

@@ -8,6 +8,7 @@ from capud_ppo import (
     CAPUDAdaptationConfig,
     CAPUDPPOAgent,
     adaptive_exploration_profile,
+    adaptive_policy_std_profile,
     apply_adaptive_exploration,
     communication_auxiliary_reward,
     compute_gae,
@@ -47,6 +48,32 @@ def test_communication_zone_reward_prefers_good_link_and_progress():
 
     assert good["total"] > poor["total"]
     assert good["progress_reward"] > 0.0
+
+
+def test_capud_auxiliary_reward_scale_applies_to_every_component():
+    unscaled = communication_auxiliary_reward(
+        sinr_db=12.0,
+        progress_m=2.0,
+        outage_probability=0.4,
+        config=CAPUDAdaptationConfig(reward_scale=1.0),
+    )
+    scaled = communication_auxiliary_reward(
+        sinr_db=12.0,
+        progress_m=2.0,
+        outage_probability=0.4,
+        config=CAPUDAdaptationConfig(reward_scale=0.01),
+    )
+
+    for key in ("zone_reward", "progress_reward", "outage_penalty", "total"):
+        assert scaled[key] == pytest.approx(unscaled[key] * 0.01)
+
+
+def test_policy_std_profile_is_monotonic_and_strictly_positive():
+    poor = adaptive_policy_std_profile(-1.0)["std_multiplier"]
+    fair = adaptive_policy_std_profile(5.0)["std_multiplier"]
+    good = adaptive_policy_std_profile(12.0)["std_multiplier"]
+
+    assert 1.0 < poor < fair < good
 
 
 def test_adaptive_perturbation_is_bounded_and_latent_action_is_recorded():
@@ -121,6 +148,46 @@ def test_capud_agent_log_prob_and_checkpoint_roundtrip(tmp_path):
     )
     restored.load_actor(checkpoint)
     np.testing.assert_allclose(restored.deterministic_action(state), before)
+
+
+def test_policy_std_exploration_is_on_policy_and_log_prob_is_exact(tmp_path):
+    upper = PROTOCOL.action_bounds()[1]
+    config = CAPUDAdaptationConfig(
+        exploration_mode="policy_std",
+        policy_std_gain=2.0,
+        reward_scale=0.01,
+        progress_reward_weight=0.0,
+        zone_rewards=(-2.0, 0.0, 2.0),
+        outage_penalty_weight=5.0,
+    )
+    agent = CAPUDPPOAgent(
+        state_dim=8,
+        max_action=upper,
+        net_width=32,
+        seed=3,
+        device="cpu",
+        adaptation=config,
+    )
+    state = np.zeros(8, dtype=np.float32)
+    state[2] = 0.5
+    latent, executed, log_prob, _, metadata = agent.sample_action(
+        state,
+        sinr_db=12.0,
+    )
+
+    np.testing.assert_allclose(executed, latent)
+    assert metadata["mode"] == "policy_std"
+    assert metadata["policy_std_scale"] > 1.0
+    assert metadata["applied"] is True
+    evaluated, _ = agent.evaluate_actions(
+        torch.as_tensor(state).unsqueeze(0),
+        torch.as_tensor(latent, dtype=torch.float32).unsqueeze(0),
+        policy_std_scales=np.asarray(
+            [[metadata["policy_std_scale"]]],
+            dtype=np.float32,
+        ),
+    )
+    assert float(evaluated.item()) == pytest.approx(log_prob, abs=1e-5)
 
 
 def test_capud_agent_supports_bounded_target_bearing_residual_heading():

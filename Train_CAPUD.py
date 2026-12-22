@@ -120,6 +120,23 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--progress_weight", type=float, default=4.0)
     parser.add_argument("--outage_risk_weight", type=float, default=20.0)
     parser.add_argument("--contiguous_outage_weight", type=float, default=0.0)
+    parser.add_argument(
+        "--contiguous_outage_penalty_cap",
+        type=float,
+        default=None,
+        help="Optional upper cap on normalized contiguous-outage usage in dense shaping.",
+    )
+    parser.add_argument(
+        "--infeasible_penalty",
+        type=float,
+        default=World.INFEASIBLE_PENALTY,
+    )
+    parser.add_argument(
+        "--unvisited_point_penalty",
+        type=float,
+        default=0.0,
+        help="Effective reward penalty per unvisited point after early termination.",
+    )
     parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
     parser.add_argument("--a2g_upload_margin_weight", type=float, default=0.0)
     parser.add_argument("--a2g_upload_safety_margin_s", type=float, default=2.0)
@@ -130,6 +147,36 @@ def create_parser() -> argparse.ArgumentParser:
         "--upload_rate_reference_mb_s",
         type=float,
         default=10.0,
+    )
+    parser.add_argument(
+        "--capud_exploration_mode",
+        choices=("legacy_post_sample", "policy_std"),
+        default="legacy_post_sample",
+    )
+    parser.add_argument(
+        "--capud_auxiliary_reward_scale",
+        type=float,
+        default=1.0,
+    )
+    parser.add_argument(
+        "--capud_zone_reward_magnitude",
+        type=float,
+        default=0.02,
+    )
+    parser.add_argument(
+        "--capud_progress_reward_weight",
+        type=float,
+        default=0.02,
+    )
+    parser.add_argument(
+        "--capud_outage_penalty_weight",
+        type=float,
+        default=0.05,
+    )
+    parser.add_argument(
+        "--capud_policy_std_gain",
+        type=float,
+        default=1.0,
     )
     parser.add_argument(
         "--heading_representation",
@@ -191,12 +238,44 @@ def create_parser() -> argparse.ArgumentParser:
     parser.add_argument("--gae_lambda", type=float, default=0.95)
     parser.add_argument("--clip_ratio", type=float, default=0.2)
     parser.add_argument("--entropy_coef", type=float, default=0.01)
+    parser.add_argument("--initial_log_std_speed", type=float, default=-1.4)
+    parser.add_argument("--initial_log_std_heading", type=float, default=-1.5)
+    parser.add_argument("--log_std_min_speed", type=float, default=-5.0)
+    parser.add_argument("--log_std_min_heading", type=float, default=-5.0)
     parser.add_argument("--value_coef", type=float, default=0.5)
     parser.add_argument("--max_grad_norm", type=float, default=0.5)
     parser.add_argument("--checkpoint_interval", type=int, default=50)
     parser.add_argument("--preflight_only", action="store_true")
     parser.add_argument("--allow_preflight_failure", action="store_true")
     return parser
+
+
+def capud_config_from_args(args) -> CAPUDAdaptationConfig:
+    magnitude = float(
+        getattr(args, "capud_zone_reward_magnitude", 0.02)
+    )
+    return CAPUDAdaptationConfig(
+        zone_rewards=(-magnitude, 0.0, magnitude),
+        progress_reward_weight=float(
+            getattr(args, "capud_progress_reward_weight", 0.02)
+        ),
+        outage_penalty_weight=float(
+            getattr(args, "capud_outage_penalty_weight", 0.05)
+        ),
+        reward_scale=float(
+            getattr(args, "capud_auxiliary_reward_scale", 1.0)
+        ),
+        exploration_mode=str(
+            getattr(
+                args,
+                "capud_exploration_mode",
+                "legacy_post_sample",
+            )
+        ),
+        policy_std_gain=float(
+            getattr(args, "capud_policy_std_gain", 1.0)
+        ),
+    )
 
 
 def build_order(args) -> tuple[list[int], dict[str, object]]:
@@ -301,6 +380,43 @@ def _validate_required_cli(args) -> None:
         )
     if float(args.target_bearing_anchor_weight) < 0.0:
         raise ValueError("target-bearing anchor weight must be non-negative")
+    if (
+        getattr(args, "contiguous_outage_penalty_cap", None) is not None
+        and float(args.contiguous_outage_penalty_cap) <= 0.0
+    ):
+        raise ValueError(
+            "contiguous_outage_penalty_cap must be positive when set"
+        )
+    for name in (
+        "infeasible_penalty",
+        "unvisited_point_penalty",
+        "capud_auxiliary_reward_scale",
+        "capud_zone_reward_magnitude",
+        "capud_progress_reward_weight",
+        "capud_outage_penalty_weight",
+        "capud_policy_std_gain",
+    ):
+        value = getattr(args, name, 0.0)
+        if not math.isfinite(float(value)) or float(value) < 0.0:
+            raise ValueError(f"{name} must be finite and non-negative")
+    capud_config_from_args(args).validate()
+    initial_log_std = (
+        float(args.initial_log_std_speed),
+        float(args.initial_log_std_heading),
+    )
+    log_std_min = (
+        float(args.log_std_min_speed),
+        float(args.log_std_min_heading),
+    )
+    if any(value < -5.0 or value > 1.0 for value in initial_log_std):
+        raise ValueError("initial log_std values must be in [-5, 1]")
+    if any(
+        minimum < -5.0 or minimum > initial
+        for minimum, initial in zip(log_std_min, initial_log_std)
+    ):
+        raise ValueError(
+            "log_std minima must be no larger than initial values"
+        )
 
 
 def _final_map_hashes() -> dict[str, str]:
@@ -338,6 +454,7 @@ def make_world(args, order, payloads) -> World:
         bandwidth_mhz=PROTOCOL.bandwidth_mhz,
         data_rate_in_mb=True,
         protocol_mode="final",
+        infeasible_penalty=float(args.infeasible_penalty),
         fading_seed=int(args.seed),
         allow_budget_override=False,
         acceptance_radius_override_m=float(args.acceptance_radius_m),
@@ -371,6 +488,7 @@ def create_agent(args, state_dim):
         seed=int(args.seed),
         device=args.device,
         action_order="final",
+        adaptation=capud_config_from_args(args),
         heading_representation=args.heading_representation,
         heading_residual_limit_rad=math.radians(
             args.heading_residual_limit_deg
@@ -378,6 +496,14 @@ def create_agent(args, state_dim):
         navigation_speed_floor_mps=float(args.navigation_speed_floor_mps),
         navigation_goal_radius_m=float(args.navigation_goal_radius_m),
         zero_heading_residual_init=not args.random_heading_residual_init,
+        initial_log_std=(
+            float(args.initial_log_std_speed),
+            float(args.initial_log_std_heading),
+        ),
+        log_std_min=(
+            float(args.log_std_min_speed),
+            float(args.log_std_min_heading),
+        ),
     )
     # CAPUDPPOAgent intentionally keeps its public wrapper small.  Replace the
     # wrapped PPO with the fully parameterized policy required by the formal CLI.
@@ -406,6 +532,14 @@ def create_agent(args, state_dim):
         navigation_speed_floor_mps=float(args.navigation_speed_floor_mps),
         navigation_goal_radius_m=float(args.navigation_goal_radius_m),
         zero_heading_residual_init=not args.random_heading_residual_init,
+        initial_log_std=(
+            float(args.initial_log_std_speed),
+            float(args.initial_log_std_heading),
+        ),
+        log_std_min=(
+            float(args.log_std_min_speed),
+            float(args.log_std_min_heading),
+        ),
     )
     return wrapper
 
@@ -437,6 +571,13 @@ def train_from_buffer(agent, transitions, args):
         old_log_probs=np.asarray(
             [row["log_prob"] for row in transitions]
         ),
+        policy_std_scales=np.asarray(
+            [
+                float(row.get("policy_std_scale", 1.0))
+                for row in transitions
+            ],
+            dtype=np.float32,
+        ),
         returns=returns,
         advantages=advantages,
         epochs=int(args.update_epochs),
@@ -450,10 +591,12 @@ def train_from_buffer(agent, transitions, args):
 def collect_episode(agent, world, args, transitions, writer, global_step):
     """Run one guide-free episode and retain latent-action PPO transitions."""
     training_reward_config = reward_config_from_args(args)
+    capud_config = capud_config_from_args(args)
     state, step = world.reset()
     episode_task_reward = 0.0
     episode_map_reward = 0.0
     episode_auxiliary_reward = 0.0
+    episode_unvisited_penalty = 0.0
     episode_reward = 0.0
     zone_steps = {"poor": 0, "fair": 0, "good": 0}
     gate_applied_steps = 0
@@ -506,8 +649,28 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
             outage_probability=float(
                 world.current_g2a_outage_probability
             ),
+            config=capud_config,
         )
         reward = float(task_reward) + float(auxiliary["total"])
+        if done and not bool(getattr(world, "terminal", False)):
+            traverse = list(getattr(world, "Traverse", []))
+            traverse_order = int(
+                getattr(world, "Traverse_order", len(traverse))
+            )
+            unvisited = max(0, len(traverse) - traverse_order)
+            unvisited_penalty = (
+                -float(
+                    getattr(args, "unvisited_point_penalty", 0.0)
+                )
+                * unvisited
+            )
+            if unvisited_penalty:
+                world.add_reward_term(
+                    "capud_unvisited_point_penalty",
+                    unvisited_penalty,
+                )
+                reward += unvisited_penalty
+                episode_unvisited_penalty += unvisited_penalty
 
         global_step += 1
         episode_length += 1
@@ -535,6 +698,9 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
                 "reward": float(reward),
                 "task_reward": float(task_reward),
                 "auxiliary_reward": float(auxiliary["total"]),
+                "policy_std_scale": float(
+                    capud_metadata.get("policy_std_scale", 1.0)
+                ),
                 "done": bool(done),
             }
         )
@@ -572,6 +738,9 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
         "episode_task_reward": float(episode_task_reward),
         "episode_map_reward": float(episode_map_reward),
         "episode_auxiliary_reward": float(episode_auxiliary_reward),
+        "episode_unvisited_penalty": float(
+            episode_unvisited_penalty
+        ),
         "episode_length": int(episode_length),
         "zone_poor_steps": int(zone_steps["poor"]),
         "zone_fair_steps": int(zone_steps["fair"]),
@@ -592,10 +761,15 @@ def _public_best(eval_best):
 
 
 def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
-    capud_config = CAPUDAdaptationConfig()
+    capud_config = capud_config_from_args(args)
     training_reward_config = reward_config_from_args(args)
     return {
         **vars(args),
+        "heading_residual_limit_deg": (
+            float(args.heading_residual_limit_deg)
+            if args.heading_representation == "target_bearing_residual"
+            else None
+        ),
         "algorithm": "ppo",
         "base_agent": "ppo",
         "method": METHOD,
@@ -642,7 +816,9 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             "[speed, heading] actions"
         ),
         "execution_transformation": (
-            "CAPUD communication-aware bounded perturbation outside PPO ratios"
+            "CAPUD adaptive Gaussian standard deviation inside PPO policy"
+            if capud_config.exploration_mode == "policy_std"
+            else "legacy CAPUD communication-aware post-sample perturbation"
         ),
         "reward_schema": (
             "G2A-only World task reward plus dense G2A outage-risk/upload "
@@ -656,6 +832,18 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             ),
             "contiguous_outage_weight": float(
                 training_reward_config.contiguous_outage_weight
+            ),
+            "contiguous_outage_penalty_cap": (
+                None
+                if training_reward_config.contiguous_outage_penalty_cap
+                is None
+                else float(
+                    training_reward_config.contiguous_outage_penalty_cap
+                )
+            ),
+            "infeasible_penalty": float(args.infeasible_penalty),
+            "unvisited_point_penalty": float(
+                args.unvisited_point_penalty
             ),
             "a2g_potential_weight": 0.0,
             "a2g_upload_margin_weight": 0.0,
@@ -679,6 +867,21 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             ),
             "infeasible_completion_penalty": float(
                 World.INFEASIBLE_COMPLETION_PENALTY
+            ),
+            "capud_auxiliary_reward_scale": float(
+                capud_config.reward_scale
+            ),
+            "capud_effective_zone_rewards": [
+                float(value * capud_config.reward_scale)
+                for value in capud_config.zone_rewards
+            ],
+            "capud_effective_progress_reward_weight": float(
+                capud_config.progress_reward_weight
+                * capud_config.reward_scale
+            ),
+            "capud_effective_outage_penalty_weight": float(
+                capud_config.outage_penalty_weight
+                * capud_config.reward_scale
             ),
         },
         "demonstration": "none",
@@ -819,6 +1022,7 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
         task_rewards = []
         map_rewards = []
         auxiliary_rewards = []
+        unvisited_penalties = []
         lengths = []
         guided = []
         global_steps = []
@@ -920,6 +1124,9 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
             task_rewards.append(stats["episode_task_reward"])
             map_rewards.append(stats["episode_map_reward"])
             auxiliary_rewards.append(stats["episode_auxiliary_reward"])
+            unvisited_penalties.append(
+                stats["episode_unvisited_penalty"]
+            )
             lengths.append(stats["episode_length"])
             guided.append(False)
             global_steps.append(global_step)
@@ -940,6 +1147,11 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
                 episode,
             )
             writer.add_scalar(
+                "episode/unvisited_point_penalty",
+                stats["episode_unvisited_penalty"],
+                episode,
+            )
+            writer.add_scalar(
                 "episode/steps", stats["episode_length"], episode
             )
 
@@ -957,6 +1169,9 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
             "episode_map_rewards": np.asarray(map_rewards, dtype=float),
             "episode_auxiliary_rewards": np.asarray(
                 auxiliary_rewards, dtype=float
+            ),
+            "episode_unvisited_point_penalties": np.asarray(
+                unvisited_penalties, dtype=float
             ),
             "episode_lengths": np.asarray(lengths, dtype=int),
             "episode_guided": np.asarray(guided, dtype=bool),

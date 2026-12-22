@@ -15,6 +15,7 @@ from Train_D3QN import (
     checkpoint_paths,
     configured_acceptance_radius_m,
     create_parser,
+    epsilon_at_episode,
     epsilon_at_step,
     evaluation_action,
     navigation_action_mask,
@@ -126,6 +127,19 @@ def test_epsilon_schedule_reaches_floor_without_undershooting():
     assert epsilon_at_step(50, 1.0, 0.05, 100) == pytest.approx(0.525)
     assert epsilon_at_step(100, 1.0, 0.05, 100) == pytest.approx(0.05)
     assert epsilon_at_step(1000, 1.0, 0.05, 100) == pytest.approx(0.05)
+
+
+def test_episode_epsilon_schedule_keeps_exploration_through_warmup():
+    assert epsilon_at_episode(1, 3000, 1.0, 0.15, 0.65) == pytest.approx(1.0)
+    assert epsilon_at_episode(
+        976, 3000, 1.0, 0.15, 0.65
+    ) == pytest.approx(0.5747819395)
+    assert epsilon_at_episode(
+        1950, 3000, 1.0, 0.15, 0.65
+    ) == pytest.approx(0.15)
+    assert epsilon_at_episode(
+        3000, 3000, 1.0, 0.15, 0.65
+    ) == pytest.approx(0.15)
 
 
 def test_formal_d3qn_defaults_match_the_three_thousand_episode_recipe():

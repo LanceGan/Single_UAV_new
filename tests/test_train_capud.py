@@ -139,6 +139,15 @@ def test_parser_defaults_freeze_final_capud_protocol():
     assert args.heading_residual_limit_deg == 30.0
     assert args.target_bearing_pretrain_updates == 0
     assert args.contiguous_outage_weight == 0.0
+    assert args.contiguous_outage_penalty_cap is None
+    assert args.infeasible_penalty == 1000.0
+    assert args.unvisited_point_penalty == 0.0
+    assert args.capud_exploration_mode == "legacy_post_sample"
+    assert args.capud_auxiliary_reward_scale == 1.0
+    assert args.capud_zone_reward_magnitude == 0.02
+    assert args.capud_progress_reward_weight == 0.02
+    assert args.capud_outage_penalty_weight == 0.05
+    assert args.capud_policy_std_gain == 1.0
     assert args.a2g_potential_weight == 0.0
     assert args.navigation_speed_floor_mps == 0.0
     assert args.navigation_goal_radius_m == 10.0
@@ -214,6 +223,66 @@ def test_transition_executes_perturbed_action_but_updates_on_latent():
 
     train_from_buffer(agent, transitions, args)
     np.testing.assert_allclose(agent.updated_actions[0], agent.latent)
+
+
+def test_policy_std_mode_is_on_policy_and_records_std_scale():
+    args = _minimal_args()
+    args.capud_exploration_mode = "policy_std"
+    args.capud_policy_std_gain = 2.0
+    args.capud_auxiliary_reward_scale = 0.01
+    args.capud_zone_reward_magnitude = 2.0
+    args.capud_progress_reward_weight = 0.0
+    args.capud_outage_penalty_weight = 5.0
+    agent = create_agent(args, state_dim=7)
+    world = OneStepWorld()
+    transitions = []
+
+    collect_episode(
+        agent,
+        world,
+        args,
+        transitions,
+        FakeWriter(),
+        0,
+    )
+
+    np.testing.assert_allclose(
+        world.received_actions[0],
+        transitions[0]["latent_action"],
+    )
+    assert transitions[0]["policy_std_scale"] > 1.0
+    assert transitions[0]["policy_std_scale"] == pytest.approx(2.3)
+
+
+def test_unvisited_points_add_effective_early_termination_penalty():
+    class EarlyStopWorld(OneStepWorld):
+        def __init__(self):
+            super().__init__()
+            self.Traverse = list(range(1, 9))
+            self.Traverse_order = 3
+            self.terminal = False
+            self.extra_terms = {}
+
+        def add_reward_term(self, name, value):
+            self.extra_terms[name] = float(value)
+            return float(value)
+
+    args = _minimal_args()
+    args.unvisited_point_penalty = 200.0
+    world = EarlyStopWorld()
+    transitions = []
+
+    stats = collect_episode(
+        FixedActionAgent(),
+        world,
+        args,
+        transitions,
+        FakeWriter(),
+        0,
+    )
+
+    assert world.extra_terms["capud_unvisited_point_penalty"] == -1000.0
+    assert stats["episode_unvisited_penalty"] == -1000.0
 
 
 def test_fresh_eval_world_preserves_global_rng_state(monkeypatch):
@@ -322,6 +391,12 @@ def test_tiny_end_to_end_run_writes_complete_provenance_and_outputs(tmp_path):
     assert config["method"] == METHOD
     assert config["method_display_name"] == METHOD_DISPLAY_NAME
     assert config["capud_inspired"] is True
+    assert config["capud_adaptation"]["config"]["exploration_mode"] == (
+        "legacy_post_sample"
+    )
+    assert config["reward_parameters"]["contiguous_outage_penalty_cap"] is None
+    assert config["reward_parameters"]["infeasible_penalty"] == 1000.0
+    assert config["reward_parameters"]["unvisited_point_penalty"] == 0.0
     assert config["variant"] == "baseline"
     assert config["teacher"] == "none"
     assert config["guide_prob"] == 0.0
@@ -335,6 +410,7 @@ def test_tiny_end_to_end_run_writes_complete_provenance_and_outputs(tmp_path):
     assert history["episode_guided"].shape == (2,)
     assert not history["episode_guided"].any()
     assert "capud_gate_applied_steps" in history.files
+    assert "episode_unvisited_point_penalties" in history.files
     assert eval_payload["eval_best"]["success"] is True
 
     assert len(eval_worlds) == 2

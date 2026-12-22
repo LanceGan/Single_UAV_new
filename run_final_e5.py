@@ -24,7 +24,10 @@ from typing import Callable
 
 import numpy as np
 
-import final_launch_profiles as launch_profiles
+if os.environ.get("SIMULATION_PROTOCOL_VERSION", "v14").strip().lower() == "v15":
+    import final_launch_profiles_v15 as launch_profiles
+else:
+    import final_launch_profiles as launch_profiles
 from simulation_protocol import PROTOCOL
 ROOT = Path(__file__).resolve().parent
 LEVELS = ("low", "medium", "high")
@@ -44,10 +47,13 @@ def order_source_fingerprint() -> str:
     digest = hashlib.sha256()
     source_paths = (
         ROOT / "run_final_e5.py",
-        ROOT / "final_launch_profiles.py",
+        Path(launch_profiles.__file__).resolve(),
+        ROOT / "final_launch_profiles_v15.py",
         ROOT / "final_sequences.py",
         ROOT / "sequence_optimizers.py",
         ROOT / "simulation_protocol.py",
+        ROOT / "simulation_protocol_v15.py",
+        ROOT / "simulation_protocol_v15_config.py",
         ROOT / "journal" / "final_radio_maps.py",
         ROOT / "journal" / "radio_map_reader.py",
         ROOT / "results" / "datas" / "Users_8.txt",
@@ -173,6 +179,21 @@ PIPELINES = (
         a2g_blind=True,
     ),
 )
+def official_pipelines():
+    return tuple(
+        pipeline
+        for pipeline in PIPELINES
+        if not (
+            os.environ.get("SIMULATION_PROTOCOL_VERSION", "v14")
+            .strip()
+            .lower()
+            == "v15"
+            and pipeline.pipeline_id == "distance_tsp_ca_td3"
+        )
+    )
+
+
+OFFICIAL_PIPELINES = official_pipelines()
 # Compatibility name retained for summary tooling. No official E5 pipeline is
 # borrowed from E1/E3 anymore.
 SHARED_PIPELINE_IDS = frozenset()
@@ -198,7 +219,7 @@ def select_pipelines(requested=(), *, include_shared=False):
     requested = set(requested)
     return tuple(
         pipeline
-        for pipeline in PIPELINES
+        for pipeline in official_pipelines()
         if not requested or pipeline.pipeline_id in requested
     )
 
@@ -236,12 +257,12 @@ def solve_orders(output_root: Path, levels=LEVELS) -> dict[str, dict[str, object
             cached_orders = cached.get("orders", {})
             if all(
                 level in cached_orders.get(pipeline.pipeline_id, {})
-                for pipeline in PIPELINES
+                for pipeline in official_pipelines()
                 for level in levels
             ):
                 return cached_orders
             orders = cached_orders
-    for pipeline in PIPELINES:
+    for pipeline in official_pipelines():
         solver = _final_sequence_solver(pipeline.order_method)
         pipeline_orders = orders.setdefault(pipeline.pipeline_id, {})
         for level in levels:
@@ -677,20 +698,30 @@ def execute_job(job):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    default_output_root = (
+        ROOT
+        / "journal_results"
+        / (
+            "e5-official-v15-absolute-high-exploration-v1"
+            if os.environ.get("SIMULATION_PROTOCOL_VERSION", "v14")
+            .strip()
+            .lower()
+            == "v15"
+            else "e5-official-v12-b2-medium700-1000ep-v1"
+        )
+    )
     parser.add_argument(
         "--output_root",
         type=Path,
-        default=(
-            ROOT
-            / "journal_results"
-            / "e5-official-v12-b2-medium700-1000ep-v1"
-        ),
+        default=default_output_root,
     )
     parser.add_argument("--levels", nargs="+", choices=LEVELS, default=list(LEVELS))
     parser.add_argument(
         "--pipeline",
         action="append",
-        choices=tuple(pipeline.pipeline_id for pipeline in PIPELINES),
+        choices=tuple(
+            pipeline.pipeline_id for pipeline in official_pipelines()
+        ),
         help="run only selected pipelines; repeat to select several",
     )
     parser.add_argument("--parallel", type=int, default=8)
@@ -749,14 +780,11 @@ def main():
         "protocol_version": PROTOCOL.version,
         "launch_profile_version": launch_profiles.PROFILE_VERSION,
         "launch_profiles": {
-            profile.name: launch_profiles.profile_metadata(profile)
-            for profile in (
-                launch_profiles.CA_TD3_PROFILE,
-                launch_profiles.CA_TD3_REPAIR_PROFILE,
-                launch_profiles.EEGA_TD3_REPAIR_PROFILE,
-                launch_profiles.CAPUD_PPO_PROFILE,
-                launch_profiles.SA_D3QN_REPAIR_PROFILE,
+            pipeline_profile(pipeline).name: launch_profiles.profile_metadata(
+                pipeline_profile(pipeline)
             )
+            for pipeline in official_pipelines()
+            if pipeline.trainer != "deterministic_mco"
         },
         "protocol": PROTOCOL.as_dict(),
         "order_cache_schema": ORDER_CACHE_SCHEMA,

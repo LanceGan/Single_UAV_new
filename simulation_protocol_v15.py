@@ -8,38 +8,21 @@ v14 reproducibility.
 
 from __future__ import annotations
 
-from simulation_protocol import PROTOCOL as PROTOCOL_V14
+from simulation_protocol import PROTOCOL_V14
 from simulation_protocol import load_protocol
-
-
-PROTOCOL_VERSION = (
-    "paper-final-v13-swapped-medium-high-3000ep-seed42"
+from simulation_protocol_v15_config import (
+    OVERRIDES,
+    PAYLOAD_HIGH_MB,
+    PAYLOAD_LOW_MB,
+    PAYLOAD_MEDIUM_MB,
+    PROTOCOL_VERSION,
+    TRAINING_EPISODES,
+    TRAINING_SEED,
 )
-TRAINING_EPISODES = 3000
-TRAINING_SEED = 42
 
-PAYLOAD_LOW_MB = (42.0, 57.0, 25.0, 34.0, 44.0, 23.0, 39.0, 36.0)
-PAYLOAD_MEDIUM_MB = (73.0, 60.0, 136.0, 125.0, 55.0, 104.0, 63.0, 84.0)
-PAYLOAD_HIGH_MB = (
-    102.0,
-    104.0,
-    154.0,
-    135.0,
-    129.0,
-    130.0,
-    118.0,
-    128.0,
-)
 
 PROTOCOL_V15 = load_protocol(
-    overrides={
-        "version": PROTOCOL_VERSION,
-        "payload_low_mb": PAYLOAD_LOW_MB,
-        "payload_medium_mb": PAYLOAD_MEDIUM_MB,
-        "payload_high_mb": PAYLOAD_HIGH_MB,
-        "training_seed": TRAINING_SEED,
-        "training_episodes": TRAINING_EPISODES,
-    }
+    overrides=OVERRIDES
 )
 
 

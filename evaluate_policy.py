@@ -157,6 +157,7 @@ class RunContext:
     boundary_guard_margin_m: float = 0.0
     progress_weight: float = 4.0
     progress_speed_weight: float = 0.0
+    infeasible_penalty: float = World.INFEASIBLE_PENALTY
     a2g_upload_slowdown_enabled: bool = False
     a2g_upload_slowdown_speed_mps: float = 0.0
     a2g_upload_safety_margin_s: float = 2.0
@@ -359,6 +360,13 @@ def load_run_context(
         raise ValueError(
             "run_config.json progress_speed_weight must be in [0, 1]"
         )
+    infeasible_penalty = float(
+        config.get("infeasible_penalty", World.INFEASIBLE_PENALTY)
+    )
+    if infeasible_penalty < 0.0 or not math.isfinite(infeasible_penalty):
+        raise ValueError(
+            "run_config.json infeasible_penalty must be non-negative"
+        )
     a2g_upload_margin_weight = float(
         config.get("a2g_upload_margin_weight", 0.0)
     )
@@ -476,6 +484,7 @@ def load_run_context(
         boundary_guard_margin_m=boundary_guard_margin_m,
         progress_weight=progress_weight,
         progress_speed_weight=progress_speed_weight,
+        infeasible_penalty=infeasible_penalty,
         a2g_upload_slowdown_enabled=a2g_upload_slowdown_enabled,
         a2g_upload_slowdown_speed_mps=a2g_upload_slowdown_speed_mps,
         a2g_upload_safety_margin_s=a2g_upload_safety_margin_s,
@@ -683,6 +692,7 @@ def _build_world(context):
             arrival_mode=context.arrival_mode,
             progress_weight=context.progress_weight,
             progress_speed_weight=context.progress_speed_weight,
+            infeasible_penalty=context.infeasible_penalty,
             allow_budget_override=not math.isclose(
                 context.outage_max_s, PROTOCOL.outage_budget_s
             ),
@@ -715,6 +725,7 @@ def _build_world(context):
         data_rate_in_mb=context.data_rate_in_mb,
         progress_weight=context.progress_weight,
         progress_speed_weight=context.progress_speed_weight,
+        infeasible_penalty=context.infeasible_penalty,
     )
 
 

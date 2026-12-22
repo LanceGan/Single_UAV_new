@@ -42,6 +42,7 @@ def test_reward_config_defaults_are_consistent_across_trainers():
     assert config.progress_speed_weight == 0.0
     assert config.outage_risk_weight == 20.0
     assert config.contiguous_outage_weight == 0.0
+    assert config.contiguous_outage_penalty_cap is None
     assert config.a2g_potential_weight == 0.0
     assert config.a2g_upload_margin_weight == 0.0
     assert config.a2g_upload_safety_margin_s == 2.0
@@ -95,6 +96,23 @@ def test_contiguous_outage_barrier_is_zero_after_recovery():
     )
 
     assert "contiguous_outage_risk" not in world.terms
+
+
+def test_contiguous_outage_penalty_cap_bounds_runtime_usage():
+    world = _RewardWorld(blind=False, pending=False)
+    world.current_g2a_outage_probability = 0.8
+    world.current_contiguous_outage_s = 20.0
+
+    apply_training_reward_shaping(
+        world,
+        TrainingRewardConfig(
+            contiguous_outage_weight=100.0,
+            contiguous_outage_penalty_cap=1.5,
+        ),
+    )
+
+    # 100 * 1.5^2 * 0.1 * 0.01 = 0.225.
+    assert world.terms["contiguous_outage_risk"] == pytest.approx(-0.225)
 
 
 def test_a2g_potential_rewards_moving_toward_higher_mean_rate():
