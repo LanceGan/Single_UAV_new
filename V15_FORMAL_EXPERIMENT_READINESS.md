@@ -40,6 +40,70 @@ Distance-TSP+CA-TD3 is excluded. The v15 runner generates 15 jobs:
   progress reward.
 - SA-D3QN: episode-based epsilon 1 -> 0.15 over 65% episodes, then 0.15.
 
+## Three-machine assignment
+
+All machines must use commit `be2d31a` or a newer commit on
+`feat/final-mac` and set `SIMULATION_PROTOCOL_VERSION=v15`. Do not split one
+pipeline's Low/Medium/High jobs across machines. Each machine uses its own
+output root:
+
+| Machine | Pipelines | Jobs | Output root | Concurrency |
+|---|---|---:|---|---|
+| Mac | DRM-HO | 3 learning | `journal_results/e5-official-v15-absolute-high-exploration-v1/mac` | 3 CPU workers |
+| Win1 | CAPUD-PPO, SA-D3QN | 6 learning | `journal_results/e5-official-v15-absolute-high-exploration-v1/win1` | 3 CUDA workers |
+| Win2 | EEGA-TD3, MCO-A*+EEAP-PSO | 3 learning + 3 deterministic | `journal_results/e5-official-v15-absolute-high-exploration-v1/win2` | 3 CPU workers |
+
+Mac must not be assigned CAPUD, EEGA, SA-D3QN, or MCO-A*. Win1 must pull at
+least `be2d31a` before starting SA-D3QN so that its live TensorBoard reward
+curve and episode-level loss/epsilon history are recorded.
+
+Mac (DRM-HO):
+
+```bash
+SIMULATION_PROTOCOL_VERSION=v15 PYTHONUNBUFFERED=1 python3 run_final_e5.py \
+  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1/mac \
+  --pipeline drm_ho \
+  --levels low medium high \
+  --parallel 3 \
+  --device cpu
+```
+
+Win1 (CAPUD-PPO and SA-D3QN):
+
+```bat
+set SIMULATION_PROTOCOL_VERSION=v15
+set OMP_NUM_THREADS=1
+set MKL_NUM_THREADS=1
+set NUMEXPR_NUM_THREADS=1
+python run_final_e5.py ^
+  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1/win1 ^
+  --pipeline capud_g2a_tsp_ppo ^
+  --pipeline sa_d3qn ^
+  --levels low medium high ^
+  --parallel 3 ^
+  --device cuda
+```
+
+Win2 (EEGA-TD3 and MCO-A*+EEAP-PSO):
+
+```bat
+set SIMULATION_PROTOCOL_VERSION=v15
+set OMP_NUM_THREADS=1
+set MKL_NUM_THREADS=1
+set NUMEXPR_NUM_THREADS=1
+python run_final_e5.py ^
+  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1/win2 ^
+  --pipeline eega_td3 ^
+  --pipeline mco_astar_eeap_pso ^
+  --levels low medium high ^
+  --parallel 3 ^
+  --device cpu
+```
+
+Each machine may first add `--plan_only` and verify that its
+`matrix_manifest.json` contains only its assigned jobs and that
+`pending_count` equals the job count in the table above.
+
 ## Validation performed
 
 - Unit/integration suite: 598 passed, 14 skipped.
@@ -56,4 +120,6 @@ SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
   --plan_only
 ```
 
-Remove `--plan_only` to start. No v15 formal training has been started yet.
+Current execution status (2026-12-22): Mac has started the three DRM-HO
+jobs; Win1 and Win2 jobs above remain to be started on their assigned
+machines.

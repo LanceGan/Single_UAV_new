@@ -162,6 +162,11 @@ The active five-learning pipeline training and reward contract is documented in
 in `E5_FORMAL_TRAINING_PLAN_V12.md`. MCO-A* + EEAP-PSO is the sixth,
 deterministic pipeline.
 
+For the v15 experiments, the current authoritative three-machine assignment,
+output roots, and launch commands are in
+`V15_FORMAL_EXPERIMENT_READINESS.md`; the V12 assignment documents are kept
+only as historical provenance.
+
 ## 🚀 Getting Started
 
 论文图的完整生成映射和命令见上文“论文图与绘图代码对应关系”。实验训练入口、评价入口和 V5 矩阵说明见仓库中的 `V5_EXPERIMENT_ASSIGNMENT.md`、`V5_IMPLEMENTATION_STATUS.md` 和 `V5_FINAL_MATRIX.md`。

@@ -11,7 +11,7 @@
 - v15 不会覆盖 v14 的 1000 episode、seed=1、旧 Medium/High 分布和旧
   DRM profile，因此现有 v14 结果仍可复现。
 - runner 已通过 `SIMULATION_PROTOCOL_VERSION=v15` 接入 v15 protocol 与
-  v15 profiles；当前没有启动任何 v15 训练。
+  v15 profiles；Mac 已启动 DRM-HO 三档任务。
 
 ## 2. v15 数据分布
 
@@ -145,6 +145,11 @@ SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
 - 选择 `final_launch_profiles_v15.py`；
 - 从官方 E5 矩阵移除 Distance-TSP+CA-TD3，共生成 5 个框架 × 3 档 = 15 个任务；
 - 在子进程环境中继承 `SIMULATION_PROTOCOL_VERSION=v15`。
+
+三机分工、各自输出根目录和 Windows/macOS 启动命令统一以
+`V15_FORMAL_EXPERIMENT_READINESS.md` 的 “Three-machine assignment” 为准：
+Mac 只运行 DRM-HO，Win1 运行 CAPUD-PPO 与 SA-D3QN，Win2 运行 EEGA-TD3
+与 MCO-A*+EEAP-PSO。
 
 ## 9. 推送前检查
 
