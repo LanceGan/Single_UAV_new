@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "note": "A2G-aware branch updated to final-v13 DRM-HO eval-best results; A2G-blind remains the completed 100-episode short ablation.",
+  "records": [
+    {
+      "level": "low",
+      "arm": "A2G-aware",
+      "episodes": 1000,
+      "eval_best_episode": 200,
+      "mission_complete": true,
+      "visited_inspection_points": 8,
+      "uploaded_mb": 300.0,
+      "task_time_s": 541.3000000000001,
+      "transmission_delay_s": 111.80000000000001,
+      "T_plus_tau_s": 653.1000000000001,
+      "max_contiguous_outage_s": 4.4,
+      "qos_feasible": true,
+      "mean_uplink_rate_mb_s": 2.7028250376062886,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/metrics.json"
+    },
+    {
+      "level": "low",
+      "arm": "A2G-blind",
+      "episodes": 100,
+      "eval_best_episode": 75,
+      "mission_complete": true,
+      "visited_inspection_points": 8,
+      "uploaded_mb": 300.0,
+      "task_time_s": 590.8000000000001,
+      "transmission_delay_s": 114.30000000000001,
+      "T_plus_tau_s": 705.1000000000001,
+      "max_contiguous_outage_s": 4.999999999999998,
+      "qos_feasible": true,
+      "mean_uplink_rate_mb_s": 2.648185136619933
+    },
+    {
+      "level": "medium",
+      "arm": "A2G-aware",
+      "episodes": 1000,
+      "eval_best_episode": 300,
+      "mission_complete": true,
+      "visited_inspection_points": 8,
+      "uploaded_mb": 700.0,
+      "task_time_s": 609.6,
+      "transmission_delay_s": 251.70000000000002,
+      "T_plus_tau_s": 861.3000000000001,
+      "max_contiguous_outage_s": 4.999999999999998,
+      "qos_feasible": true,
+      "mean_uplink_rate_mb_s": 2.7332611221969647,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/metrics.json"
+    },
+    {
+      "level": "medium",
+      "arm": "A2G-blind",
+      "episodes": 100,
+      "eval_best_episode": 75,
+      "mission_complete": true,
+      "visited_inspection_points": 8,
+      "uploaded_mb": 700.0,
+      "task_time_s": 527.2,
+      "transmission_delay_s": 258.5,
+      "T_plus_tau_s": 785.7,
+      "max_contiguous_outage_s": 5.799999999999995,
+      "qos_feasible": false,
+      "mean_uplink_rate_mb_s": 2.647938301457255
+    },
+    {
+      "level": "high",
+      "arm": "A2G-aware",
+      "episodes": 1000,
+      "eval_best_episode": 200,
+      "mission_complete": true,
+      "visited_inspection_points": 8,
+      "uploaded_mb": 1000.0,
+      "task_time_s": 683.1,
+      "transmission_delay_s": 370.6,
+      "T_plus_tau_s": 1053.7,
+      "max_contiguous_outage_s": 4.999999999999998,
+      "qos_feasible": true,
+      "mean_uplink_rate_mb_s": 2.6977980943393254,
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/metrics.json"
+    },
+    {
+      "level": "high",
+      "arm": "A2G-blind",
+      "episodes": 100,
+      "eval_best_episode": 50,
+      "mission_complete": false,
+      "visited_inspection_points": 5,
+      "uploaded_mb": 602.60956398,
+      "task_time_s": 357.3,
+      "transmission_delay_s": 225.10000000000002,
+      "T_plus_tau_s": 582.4000000000001,
+      "max_contiguous_outage_s": 8.699999999999985,
+      "qos_feasible": false,
+      "mean_uplink_rate_mb_s": 2.6785410799207385
+    }
+  ],
+  "metric_definitions": {
+    "mean_uplink_rate_mb_s": "arithmetic mean of data_rate_mb_s over every eval-best trajectory sample"
+  }
+}

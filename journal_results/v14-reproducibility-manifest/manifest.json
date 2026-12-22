@@ -1,0 +1,1402 @@
+{
+  "schema_version": 1,
+  "version_label": "paper-v14-frozen",
+  "source_commit": "a5e9220",
+  "protocol_version": "paper-final-v12-b2-medium700-1000ep",
+  "launch_profile_version": "e5-official-v14-weighted-no-slowdown-d3qn-8x5",
+  "training_episodes": 1000,
+  "training_seed": 1,
+  "source_files_at_commit": [
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "simulation_protocol.py",
+      "size_bytes": 7019,
+      "git_blob_sha256": "a8bed946f79bde92bc814e854428a9593614f506ab1bd95db8291e80e152d4e7"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "final_launch_profiles.py",
+      "size_bytes": 22370,
+      "git_blob_sha256": "5a1b4ca7ac1c96161d7917cf0dd24cbc21b356c967bb72bd1a8c8a21402a25f5"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "final_sequences.py",
+      "size_bytes": 22027,
+      "git_blob_sha256": "c334fc8fd79180fb4d3d9e9ec1bfaa6ba689c02e9efef64fb75555f6ca5a3301"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "run_final_e5.py",
+      "size_bytes": 27257,
+      "git_blob_sha256": "4e8c5e38651cabd64ac278a5b00d5675bc66955fb0496d992ac320f150160a6a"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "World.py",
+      "size_bytes": 50822,
+      "git_blob_sha256": "916d0ca4f372e0fa62faf0382253a241422c50b9f785e7ac19f61f8193b9b510"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "evaluate_policy.py",
+      "size_bytes": 49065,
+      "git_blob_sha256": "4ba779223d15a31dcd910eb59c29603dd62987e2991b8400724f750ce7331b23"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "Train_SINR.py",
+      "size_bytes": 58984,
+      "git_blob_sha256": "b0c5aa7a38c9b332e252339d6f8f7112f67551ddeff14e5fc05b4bb5006c8fc7"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "Train_D3QN.py",
+      "size_bytes": 51962,
+      "git_blob_sha256": "a87a80416ea0ae1fb956c6829d3eeb2c5a138d23aa8d86d7db4b82e3d5735631"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "Train_CAPUD.py",
+      "size_bytes": 36071,
+      "git_blob_sha256": "33318799f7277371f4e1a458029fe72815778cf00a8f7e97d9ce686d865a0637"
+    },
+    {
+      "source_commit": "a5e9220",
+      "repo_path": "training_reward.py",
+      "size_bytes": 6805,
+      "git_blob_sha256": "b6c3c31930986143c941b75ad422bddf0c0c6d8e3f0c9af49cef6506e0f63aa5"
+    }
+  ],
+  "e5_essential_files": [
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/actor_eval_best.pth",
+      "size_bytes": 540682,
+      "sha256": "80c3f378f983893c3a33fc31a14ae2d023be6be63ec5612a9a3796ac4f02ed54"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/eval_history.json",
+      "size_bytes": 167259,
+      "sha256": "8e6766dbc2b7f4d2b64c8d81d7e628071ec9900822bee19955fa3c2db3669321"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/metrics.json",
+      "size_bytes": 4777,
+      "sha256": "32eeccc287ba0bbd3ba27062875d3304893c305b47ee96d0742cd1813765fa54"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/run_config.json",
+      "size_bytes": 7679,
+      "sha256": "3de37bda6b9ef0b4c3c6b67d26aba173d93137477e95fd5e9ab9b17e50307fe3"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/stdout.log",
+      "size_bytes": 1413,
+      "sha256": "cdaf5733611fe84b24ff2a4a0dd1051fedbb1e8573f7a78d8452a005d8d6a079"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/training_history.npz",
+      "size_bytes": 83988,
+      "sha256": "c2e3278e26d573539e4021b2208a5571ad693e9e89a100b5ded42cd098eeefa9"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/high/trajectory.npz",
+      "size_bytes": 147574,
+      "sha256": "ea1eea18d6166b53d07316c70490e7edaaa38f06360972b2b9028d0dde904c16"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/actor_eval_best.pth",
+      "size_bytes": 540682,
+      "sha256": "05531939cd8d1821e7877c770eff496dde69f684ad94f279054ed8835279b8fb"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/eval_history.json",
+      "size_bytes": 217348,
+      "sha256": "38c1de2c594154b19f81e067e811ff0bdcaabfbd769834493c1ef96826555df3"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/metrics.json",
+      "size_bytes": 5748,
+      "sha256": "74b833779f3a9724a989a57b6aa76cb8ab51b1f63e16efa975de70dd1806686f"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/run_config.json",
+      "size_bytes": 7669,
+      "sha256": "3a277ec94543cabe46001316db42bfcf7369258be18670c07b1f90ef510d2e8f"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/stdout.log",
+      "size_bytes": 1411,
+      "sha256": "71eee89555ba04c7b8184222eb587ade3fff6b76526e674c5c7818d53e30c151"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/training_history.npz",
+      "size_bytes": 83988,
+      "sha256": "8b43a0bba84da804664c927d96779db65aaf4cd2fd0f7a0cb83e542da27601ec"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/low/trajectory.npz",
+      "size_bytes": 291235,
+      "sha256": "696b43fa3468dbfe819b33e985b21cdb25fddba1ea3c5debf24a75b6ea62085e"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/actor_eval_best.pth",
+      "size_bytes": 540682,
+      "sha256": "e971a2077910b8dfbcf79621536db601318c3c9f785ba4077d308e4ae5a28ce2"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/eval_history.json",
+      "size_bytes": 175517,
+      "sha256": "0359eb6718a14ef4a20edde6f548c990039cf7b251937f212179c21f10010586"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/metrics.json",
+      "size_bytes": 5752,
+      "sha256": "44c8f7457f234d6c978750b60b9ee20ba3b1ab122c52c41450e9689674396f18"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/run_config.json",
+      "size_bytes": 7676,
+      "sha256": "fde7bf8ae445743fa2ca498238184107a0b4ee475480d1e3f8af496c1830e08c"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/stdout.log",
+      "size_bytes": 1417,
+      "sha256": "1fb8e3d49dccef4c2931b0cb2823039b44a69d55b3aa462beba0064678b73bcb"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/training_history.npz",
+      "size_bytes": 83988,
+      "sha256": "49c14adfe0ccae62f11402b083103f2776fcef1eb2d2cdeee5d762908514011e"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/capud_g2a_tsp_ppo/medium/trajectory.npz",
+      "size_bytes": 402096,
+      "sha256": "e3d6f0eeaf85f809fe46d85c5f3970426d6d21fec9de6e08821ed9bf0c331b53"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/actor_eval_best.pth",
+      "size_bytes": 541093,
+      "sha256": "113b922a8e1d66813c02b96023e7a5b3ce8fdec30a46cc9d40fd111de12f92b7"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/eval_history.json",
+      "size_bytes": 56179,
+      "sha256": "6c8ad0002c611ea192a4450536384ebbd99ab4f367bf11b3718feb0b58feeb05"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/metrics.json",
+      "size_bytes": 5824,
+      "sha256": "1e414aa7b87277f1d3acbec59c4ace3ea9b258a51123d8f42807f2ea72f70cb7"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/run_config.json",
+      "size_bytes": 7220,
+      "sha256": "5713219a32b498dc4d43e62e91a87fa76ea19fd18d4f14ce9f1cd38fd8c3899b"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/stdout.log",
+      "size_bytes": 135439,
+      "sha256": "119532b9b184c4d3f5a63ee881976b02786784c05a3cce971def23703a0572b7"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "0b7c8380ff8add8fbafb865d6f8f32a96dedece8dbbbf44ad3da98c67e75c70f"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/high/trajectory.npz",
+      "size_bytes": 387255,
+      "sha256": "cf0af5b9938a35cc6b4b5016b8d1aa2011c0549a9d7fb85676ac0fc08719c8e5"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/actor_eval_best.pth",
+      "size_bytes": 541093,
+      "sha256": "142e0a3ecbcd1b73f3ea8dd7c7badde0c55f592f8f00dab28b728cdb616b6666"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/eval_history.json",
+      "size_bytes": 56089,
+      "sha256": "4d8d0754507f92be415be2ec5d9c393d380de168bc6b520d7ff579cf4fe56f22"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/metrics.json",
+      "size_bytes": 5867,
+      "sha256": "6606cb3c46381e6050ce457d4b4b71cbd25ee4c9d2b3db50c458e5767f238bab"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/run_config.json",
+      "size_bytes": 7210,
+      "sha256": "60ad33da7f16839bcb184d03c42c2a2a3af144f597052b0bae5decc9f67ae919"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/stdout.log",
+      "size_bytes": 135835,
+      "sha256": "6c176e30e8add937d9ce5b0a5a04a5bdbbc3b3131f0b90ae16bf53a0b87f7056"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "3f89f674412555358f0187684d032fa3aa41722ee3a843be349d97ac3e778176"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/low/trajectory.npz",
+      "size_bytes": 482599,
+      "sha256": "b7a4162541b5c0b307b2f9efb6be95b7e6001f57eac7af37876a90e0284c177b"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/actor_eval_best.pth",
+      "size_bytes": 541093,
+      "sha256": "25be13b6c501ab8412c2360de4f2194beb2c2f70e813bc8e95e60e89859b5b51"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/eval_history.json",
+      "size_bytes": 55850,
+      "sha256": "f3099b1668d67a2ad55a4c7f5742775c52ca765c13da3e7eb5a747a89ecac71c"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/metrics.json",
+      "size_bytes": 5868,
+      "sha256": "17aaece0970b40d56f7c6db060817813d2001d9a4f7d20869e2d284e438e0323"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/run_config.json",
+      "size_bytes": 7215,
+      "sha256": "391ac151831abc9d11156e6c819d9df5685c26fb31f4f84735443c6f6c2c5acc"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/stdout.log",
+      "size_bytes": 135983,
+      "sha256": "368b2452365f7d4725229d048f0610f2532f11352d163be80d1cf5afed9f620e"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "1cb6efcbae6be000df9491e235502a0ce7041560cb28f8b09b3855280148b367"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/distance_tsp_ca_td3/medium/trajectory.npz",
+      "size_bytes": 488250,
+      "sha256": "e98588462cf02f8345e8ea46383b885661b579253ce77e6f00a0ea9a6147e738"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/high/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/actor_eval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "de2fa5be3bb8caa815c7e561e3bd7ca712cede2ffff4578f555ccbc22c23ba1b"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/high/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/eval_history.json",
+      "size_bytes": 55999,
+      "sha256": "7ae912060ce6450d6815a7df13475c29df86b55a60175fff36d262a086e7f9e6"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/high/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/metrics.json",
+      "size_bytes": 5796,
+      "sha256": "52d2413f87ffc1bd8d301540ee777bc15dfbce9e436a68e0112443bca929ceb3"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/high/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/run_config.json",
+      "size_bytes": 7198,
+      "sha256": "e35785e5ac362be14372a5565177848fe1247f6139e539bb019ae2db53d54930"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/high/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/stdout.log",
+      "size_bytes": 134237,
+      "sha256": "299724bd15fdd705f8ef26874f6fcdc5c9291c58d269d4ea52b9bfc6d0881b36"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/high/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "57fedecb95f6a76fdc0f7e4440454cd687ff970bc7949383fceb7232c14b4e1d"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/high/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/high/trajectory.npz",
+      "size_bytes": 423809,
+      "sha256": "5645afaa4f090afdaefd94fa5c22978c6d8bfd53ea49d25d23b246877898893f"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/low/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/actor_eval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "631fcc043014efd976575376a7a46bd50ed48351e87d2254cb09b6dcce7b2aea"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/low/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/eval_history.json",
+      "size_bytes": 55593,
+      "sha256": "7e7ecdeefabddede58ef01bddc4b9c38e17fe787ea4ff1e0cbc0058865c8b4ef"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/low/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/metrics.json",
+      "size_bytes": 5796,
+      "sha256": "07cd87dba70c7d5fc2129ea3bfefb98b4a4cd1427ef9d7b9c587b81fb23eff4f"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/low/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/run_config.json",
+      "size_bytes": 7188,
+      "sha256": "59456439e70f1b419a31725c3adaf7465448264a4f8559cb4d6d0ac7b5383488"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/low/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/stdout.log",
+      "size_bytes": 133263,
+      "sha256": "5710aa5a2f349b1c5785e4ec6f2a66ca55c5f14f7a026083eed851c864bb0fab"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/low/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "c2409e246867bbbc92f1e34f45491c5b8f02c992170f31974a4896d5efed8534"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/low/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/low/trajectory.npz",
+      "size_bytes": 330716,
+      "sha256": "9d53e6a8d367fca282561da33cd2807d8173fcd60285815f31df92f8295d83e4"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/medium/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/actor_eval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "bf395bd4c2182431e58322b6e3ccf921769221d2b62cbc99cd08152af414e244"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/medium/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/eval_history.json",
+      "size_bytes": 55611,
+      "sha256": "e9419755377ea66fe4e51cbe5864a5a23c57e6e398588a72fb8647b243363cb1"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/medium/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/metrics.json",
+      "size_bytes": 5807,
+      "sha256": "6b79f95ce53f73616c02339ad85f066e3b00dc4cd2eee4adfe0e7575e403459b"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/medium/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/run_config.json",
+      "size_bytes": 7193,
+      "sha256": "ef2d71ffd4cc4b748b97be5973a10208a7138defb93448bb5b61d7b15dd29146"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/medium/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/stdout.log",
+      "size_bytes": 133688,
+      "sha256": "43d86fa7b7ff4e4d2d27d7cf84cbe9035de8dd6e1daa5f0030560d0ce83323cc"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/medium/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "f2a91228fe77462e52d87144c700adeec12a1749acb62329510d9bf3bb78ac17"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/drm_ho/medium/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/drm_ho/medium/trajectory.npz",
+      "size_bytes": 377145,
+      "sha256": "9088e97bf2ec25747faeb85c8cfc679bb45a1aee992a14ec2fad25d2e4fddf8a"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/high/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/high/actor_eval_best.pth",
+      "size_bytes": 541045,
+      "sha256": "37f694bea3864d7f96d2b8ef52eaa7476ddd452e9fb1976b88e007f48028ca55"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/high/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/high/eval_history.json",
+      "size_bytes": 55928,
+      "sha256": "a587817c3bf2f548c61f0347b6d24f60074df2a90d7dfd768d505d299cd7e8e1"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/high/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/high/metrics.json",
+      "size_bytes": 5729,
+      "sha256": "41a43d9f139160d310644f9f49baf8014d19964115db474b68727ae300845ea8"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/high/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/high/run_config.json",
+      "size_bytes": 7206,
+      "sha256": "4154d02eaf69d5298939da58660bfee294105da0c870e53b70039965bfb196fd"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/high/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/high/stdout.log",
+      "size_bytes": 135319,
+      "sha256": "5a477738cbcfab13922db6c665239166ef66ac0217590419c631ff2b3c4ec80b"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/high/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/high/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "18ca058f30feff65624d02edeb99be1d6f06dc9c222e5174a45bd7aae1c40bcb"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/high/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/high/trajectory.npz",
+      "size_bytes": 552860,
+      "sha256": "93363f3c73a2f1b0f32e3e36fe7eb6dfb97f74d7e5b9659d1b9dd053ccab2daa"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/low/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/low/actor_eval_best.pth",
+      "size_bytes": 541045,
+      "sha256": "672e242f0aae5ff73323db25ce16ed00fb17a19ea0b3679b46ca08f4310ef73d"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/low/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/low/eval_history.json",
+      "size_bytes": 55432,
+      "sha256": "832017c5f6138ebd93b755dbc7cfadb1eabb194d358f343e578f8ef70d7cf532"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/low/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/low/metrics.json",
+      "size_bytes": 5763,
+      "sha256": "b33a57358ccb3c77f8acf847e01844730c633b86f403d1e842f3c443eb47f413"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/low/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/low/run_config.json",
+      "size_bytes": 7196,
+      "sha256": "9a55e6b1e4eb5ca0c9deecc0deb188a0e175c134c779499d6ea61c3832df4083"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/low/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/low/stdout.log",
+      "size_bytes": 136054,
+      "sha256": "a94104896206e6197a18cd6f2f03edc81d353601cec4f5cf95dcd9ddc9cb8356"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/low/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/low/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "72dbad9365473918c38ccfa0ba589e98a24ac2ffe75953aec98cb83fc1dec76d"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/low/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/low/trajectory.npz",
+      "size_bytes": 515473,
+      "sha256": "66b0c77f72da7ead6c3a74552e95c4462eeb2332fecb636a505f8a176853cadb"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/medium/actor_eval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/medium/actor_eval_best.pth",
+      "size_bytes": 541045,
+      "sha256": "297754ab188f772caae00ba1028839923182b7fc5ebb9bce98a9c202edc654c0"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/medium/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/medium/eval_history.json",
+      "size_bytes": 55949,
+      "sha256": "1c07f0f91768944c35740695fe9eadd760775c6f25ef984513827d520a73f83a"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/medium/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/medium/metrics.json",
+      "size_bytes": 5729,
+      "sha256": "0fc3fd379aa7cfb7f63510ecbe033081892a40540b1f2f34684c7aebfd6b2fb8"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/medium/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/medium/run_config.json",
+      "size_bytes": 7201,
+      "sha256": "3f36982a115b92a437378af8be5b367e854b258ab0a23d3c563bf85b5cbfbe88"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/medium/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/medium/stdout.log",
+      "size_bytes": 135209,
+      "sha256": "680e8116a01f1f00cf7a9dca6ee5871869243b50416504c892dfad0a4cf87614"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/medium/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/medium/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "40536402ee464d887138f475ff56841464e314958ed518fb4343b1b8a4aebeac"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/eega_td3/medium/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/eega_td3/medium/trajectory.npz",
+      "size_bytes": 499429,
+      "sha256": "4ea3e0428f66532a190a532ecd29dbeae53b061ddd6058ac9c6e3ddaf6d7c32e"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/final_figure_manifest.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/final_figure_manifest.json",
+      "size_bytes": 45822,
+      "sha256": "2698813841487f23bd573f559d2bed64c0c2468c3bc98a30e2e3cf3429b66782"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/eval_history.json",
+      "size_bytes": 52393,
+      "sha256": "1739452052b55ad904fe7bdf828dc9e26bf65fdc30e78c7e68841de13e621356"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/metrics.json",
+      "size_bytes": 45624,
+      "sha256": "a0c66d4df306f908857f2477d5c07fc30968d6aa798bb105f8091b8ae976692a"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/run_config.json",
+      "size_bytes": 3707,
+      "sha256": "99572cdae8d21d8c87c817bed5d0238603504692215501ae0c3f9c7abc8c1003"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/training_history.npz",
+      "size_bytes": 551,
+      "sha256": "d9a818d0b86e1d4607b00e2c8017700c1710449251108309723d88c9f7d622b5"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/high/trajectory.npz",
+      "size_bytes": 520234,
+      "sha256": "75fa7b9b4de670a479c8c35e697053f3249dfc285f5acca6718b9b58f873d0b6"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/eval_history.json",
+      "size_bytes": 52395,
+      "sha256": "85a113b918287dda305c4d965acf010d092b332eeef5cc85003fc119da53cb3d"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/metrics.json",
+      "size_bytes": 45619,
+      "sha256": "a8dd7cca6bb28fd5afb67b5e04e6b0e7700f16ab82789309cfe25fe5cb4ef64d"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/run_config.json",
+      "size_bytes": 3698,
+      "sha256": "fa558dd20f0d08cda58e2fd87a0484aa501dd417b3c69c6f01e6b91084f21682"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/training_history.npz",
+      "size_bytes": 551,
+      "sha256": "d9a818d0b86e1d4607b00e2c8017700c1710449251108309723d88c9f7d622b5"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/low/trajectory.npz",
+      "size_bytes": 486874,
+      "sha256": "8bb4e06f801744db22f9cd60885384c7c1f01e3c305dda96fbced0ca5471b740"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/eval_history.json",
+      "size_bytes": 9875,
+      "sha256": "7f2d75a692f4375c55dc777004e6639cf9fbc03912749ee54e2cd76a9febe856"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/metrics.json",
+      "size_bytes": 8769,
+      "sha256": "9ee023514d9b6f4044ab9e0107a9b066e3c1f904751bb0ff7832b111d994eb95"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/run_config.json",
+      "size_bytes": 3702,
+      "sha256": "d280c33b81e99d7e4e90f5f149b27cd04adbf83e7926d6b2b5a982a5e1800620"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/training_history.npz",
+      "size_bytes": 551,
+      "sha256": "d9a818d0b86e1d4607b00e2c8017700c1710449251108309723d88c9f7d622b5"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/mco_astar_eeap_pso/medium/trajectory.npz",
+      "size_bytes": 571354,
+      "sha256": "f86d30f3b5fb4f72122534b67449e9c7810a628440b7a8c36cd48e4e1f273889"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/actor_eval_best.episode50.pt",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/actor_eval_best.episode50.pt",
+      "size_bytes": 3350114,
+      "sha256": "0592483771da76eb0a9fd2be4112b955f2a8aa2c4cdb4c408f579629b60cb487"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/actor_eval_best.pt",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/actor_eval_best.pt",
+      "size_bytes": 3350050,
+      "sha256": "e2682c435cd311b95f576b0c638f51cfd4a55cd472717650231ec7e86d52b723"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/eval_history.json",
+      "size_bytes": 176009,
+      "sha256": "797e404fbb13928283d145e9eedca72b489146dcf10e6b56514ebae4c5bab565"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/metrics.json",
+      "size_bytes": 5536,
+      "sha256": "da0af2e0b18c80e0ca5d7610fa182b3d89bdf3dfef3d937fcca191b1c3978f54"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/repair_report.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/repair_report.json",
+      "size_bytes": 620,
+      "sha256": "6a236448ece64eb0defec2a2f37e98aa6fe62ab886f9b16c03d59640bf890e5e"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/run_config.json",
+      "size_bytes": 6662,
+      "sha256": "9b40007d8cc8509e19951815f51ccf4cd9b419e88aaa0a2fded641fda371fbf8"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/stdout.log",
+      "size_bytes": 1596,
+      "sha256": "60717b5b7b7aa0e5f8b7e542662310324eb81811408d2eb47fb7d89cb3d9dee7"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/training_history.npz",
+      "size_bytes": 28068,
+      "sha256": "b9b52a0974edf97c153830e127246eaaeb1b17ac2fe6e40443ce5256deadf663"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/trajectory.npz",
+      "size_bytes": 285149,
+      "sha256": "bbcba83ffda130f1a4d092dc42ed859a746665e01c10aa6b7430c3e37cc207d7"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/actor_eval_best.pt",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/actor_eval_best.pt",
+      "size_bytes": 3350114,
+      "sha256": "5af9aeba26f232a8fa53784b28b64a099a8d618094aeb84308c04f073a4b6c22"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/eval_history.json",
+      "size_bytes": 219087,
+      "sha256": "fb947a11456cb2602b02853ab98ba195d0724cd12513550245e43cad105f00dd"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/metrics.json",
+      "size_bytes": 5770,
+      "sha256": "ec10d65d4b042413b8fbff11ced5fe5fc0cd8d51542a2a472cecded40a9d32c7"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/run_config.json",
+      "size_bytes": 6653,
+      "sha256": "2a7b1bdc413ce0f6d521dcac55c0bfae38adbde60a299c5d95a81d641858f2ea"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/stdout.log",
+      "size_bytes": 1594,
+      "sha256": "61b449610e423f808c560fa9e5c230bb96ecd2d303bc15a86f2271aa470d3658"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/training_history.npz",
+      "size_bytes": 28068,
+      "sha256": "73be644e4679467f3e5e8ddbe74c53a93122497d0ec661672a4d6e4959626a46"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/low/trajectory.npz",
+      "size_bytes": 248271,
+      "sha256": "515f1106a51565eeee49a11952c37f779d4fdc882a4eff5dd397c31fb437bf5e"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/actor_eval_best.pt",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/actor_eval_best.pt",
+      "size_bytes": 3350178,
+      "sha256": "444c8310e3383e0f806037ec7b518a863679a14112c070371233afe66b816152"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/eval_history.json",
+      "size_bytes": 209621,
+      "sha256": "9ac71de1f2bcaa396fb81fbbebc2032cf907e792ff2ea0487acaefaf8c3beea2"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/metrics.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/metrics.json",
+      "size_bytes": 5767,
+      "sha256": "bb31d351c5995051f2ab292e6dec1e625f428bc0a43649188458b14af99e7287"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/run_config.json",
+      "size_bytes": 6657,
+      "sha256": "5e24eeafdea917a6eaa3a08fa03c5dd7454beb46cc3d0453c8fbb04cdbcce2ad"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/stdout.log",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/stdout.log",
+      "size_bytes": 1600,
+      "sha256": "ef44fd1a5482d8e46b3426ef5d4cdea430e6186c2afb1ec842941f471fbff939"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/training_history.npz",
+      "size_bytes": 28068,
+      "sha256": "358ae327983985c40fdf816f28e224ae2d12202b56beb15b1ef35f3bd6fc37b5"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/trajectory.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/medium/trajectory.npz",
+      "size_bytes": 264282,
+      "sha256": "b5db591f5d694a7723a4d56b6ae3b11691ee07fb2fc15a4b387694a299178729"
+    },
+    {
+      "label": "journal_results/e5-final-v13-all-results-v1/summary.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/summary.json",
+      "size_bytes": 9573,
+      "sha256": "b07dc5065072f6d40b9c9e98d103ee821d26cd02e6fab5963d4b3bcbc210e741"
+    }
+  ],
+  "compact_training_assets_e3_a2g": [
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/aware_vs_blind_comparison.csv",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/aware_vs_blind_comparison.csv",
+      "size_bytes": 1252,
+      "sha256": "d96d1eecdcc21f141b593d5f468017c5ee250c5afe9e749ce48fe957045ce81a"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/aware_vs_blind_comparison.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/aware_vs_blind_comparison.json",
+      "size_bytes": 3469,
+      "sha256": "01112644bbc73d7430b531ab1e6118cbfbcb496025fe64bb3f4947301bb196df"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/high/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/high/td3_bc/eval_history.json",
+      "size_bytes": 7911,
+      "sha256": "ec694a67215a972cb9b76500b4899ab8a53c423814e326ad01426e4668fff002"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 541093,
+      "sha256": "cfe8f95e08677e73a9e65d98fc1745dc021e6d22c8d10bda355d9e9e456b2b1f"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/high/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/high/td3_bc/run_config.json",
+      "size_bytes": 6975,
+      "sha256": "541b2abbbf94a709893cb8edc6f187f8d63182af4d26dfc4f19d8e89d86d0dfb"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/high/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/high/td3_bc/training_history.npz",
+      "size_bytes": 8470,
+      "sha256": "9c6ae2aae57bdeccef063cf3141968df337412ace8357c5c69c890c63ae4d9f6"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/eval_history.json",
+      "size_bytes": 7908,
+      "sha256": "6f6f920878f4104551e9b44ad0bf2256cb7feac6fcd9fd76e936dd8e5a4a906b"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 541093,
+      "sha256": "7d6636d9f3df0c9df64b003d5cef5abeddf07a47610218d4a74fa60e4a044a54"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/run_config.json",
+      "size_bytes": 6966,
+      "sha256": "3eb8a2fc051daca56aab4149095133293b61c468cb149e9aa8fd7f1737243ab4"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/training_history.npz",
+      "size_bytes": 8470,
+      "sha256": "c86863f831fa1ba7a9d961b7966e69061741556979dc810d83bb1114b5c423f2"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/medium/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/medium/td3_bc/eval_history.json",
+      "size_bytes": 7837,
+      "sha256": "e8f8bc2cf2b6256cd20ff747a176dcec7e4140229d76e481bab33b35e7927726"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 541093,
+      "sha256": "1476ca8edf187b82ba91d225f663ad1b355958be390b7e2507b52a15a95351c4"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/medium/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/medium/td3_bc/run_config.json",
+      "size_bytes": 6970,
+      "sha256": "33159909fe10d93485b5ca16c064eb0356cc54ed9eed03b93cd91ccbba7a1c3c"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/medium/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/medium/td3_bc/training_history.npz",
+      "size_bytes": 8470,
+      "sha256": "4d3a1d37122f9232108425d22ebc4dfd9066812076069554f3eb7f19deafdd73"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/matrix_manifest.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/matrix_manifest.json",
+      "size_bytes": 10030,
+      "sha256": "98893611b041ef6b6e76243548913446408a75b164faa64739f7b642f0cc8c37"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/run_results.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/run_results.json",
+      "size_bytes": 8300,
+      "sha256": "7a802b334072850efc0bf697340a48228592efff77d5a0e5a9ff15abeafd4c5d"
+    }
+  ],
+  "compact_training_assets_qos_scan": [
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "size_bytes": 55941,
+      "sha256": "4a5ccb2ce08e9cdb616b7bd998db18619baedc7b116fe269062c0cc5dbf37ca0"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "8452bd09dd448cba6e929e37abf61b8249c7bc099024f48d335cc2b1d4c4ce92"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/high/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/high/td3_bc/run_config.json",
+      "size_bytes": 7150,
+      "sha256": "cf642af25f6ed0c054c0d66a9222f0287c964798634d52688c1c5f8d23b9088c"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "2666cd144cff72f69924df9193c62beec4af61ab399ad6abad8d75dd1a4262a1"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "size_bytes": 55517,
+      "sha256": "9eea0d734236a856a80e1746823fd08e114dd284e3c32ac469f00198337a4097"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "6c1afea77192d26f748475bc5a3e62357f5e1a17b6e92dd65b9665d23c199db8"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/low/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/low/td3_bc/run_config.json",
+      "size_bytes": 7140,
+      "sha256": "e392be835d6a0a9f9217b580c60a6d7185bce1773c84f6826bb88ea081cfe531"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "85eca1f0337a2d55f7f2f5410a2928973d89e29916fb05f8f0b9eb7953bd0572"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "size_bytes": 55434,
+      "sha256": "38f5e66deb1ba13e9120a14441325ba6ad2652506ace3c43ec389d7156c41b69"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "1c9d1cfb49be07aa19578d31be7140b6c775a4b4b780d84c65679dceedab4844"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "size_bytes": 7145,
+      "sha256": "95cfc18a4d9e170ecbc4c4c0ff067d2fcca52cec2fe26b08bd11397c93e466fa"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos10/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "356f96aa178ace69c27871dd97e6ff83ab3f3645849d2bb8e1c8677ab5abf573"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "size_bytes": 55779,
+      "sha256": "536eab13338b7f0246078830b34a48f21904b710ccd55c1bbc602b6401f1fd6e"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "b14e789cabe2fb505d5570ce8a6a201c902dc0a6d0ff41407bc6ef45798a2f7f"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/high/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/high/td3_bc/run_config.json",
+      "size_bytes": 7156,
+      "sha256": "8a288b70b19407162a70bf8f5c6bd0748d5703265880e67148a002e3bd5b58eb"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "e41f89827862a965475e3500253d10abdec24f9435b729b1a92ebb6ec76e460b"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "size_bytes": 55759,
+      "sha256": "f0b48db4b7182e2e612f5f48b99eb98eb93783148b70c082df6a8d37c590aadf"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "579777bd8d004c51320da596367194e4ffbf5a905cab33448377222147937879"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/low/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/low/td3_bc/run_config.json",
+      "size_bytes": 7146,
+      "sha256": "2762cf6248c888553ddbe37425324b9867a401e91c756ea7ce313838c20eb619"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "60193b0a0f23067327a9ac140e1a9122f1c9559d55ceba279d48bc2c0e0e211a"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "size_bytes": 55862,
+      "sha256": "8434909730b1b8983b124d2a57e9179cf455ddc93fd2058c592f2c77d3d9cd5c"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "b25cf73c2b339a3e359db00a346a8bb0638405496539a0491966f0baac863470"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "size_bytes": 7151,
+      "sha256": "92dd0dced14cc6c7433e2940bb801927982edc3f73726e51c128ab86577f1f07"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos2/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "7911817cd88487fadd1c009b9f6dabd8e6f9b9ab71e322d8b8d86eb18a6407ba"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "size_bytes": 55943,
+      "sha256": "3845cbd1840b1a2a30b42d492facb08a24a013722be91572aa2f9d25c8a6b84e"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "ad72d5dd0f59c57cf23e06b86bf023e33af94dbed84dd78f0d1619911abf4ca4"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/high/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/high/td3_bc/run_config.json",
+      "size_bytes": 7150,
+      "sha256": "b11a7e556fa33e7ced18093a7be272572fde9621c43233063ea7887d997b48e6"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "31015fb69784c5437b9afe5b00b346c56de757a59b8d21bee7c490deafeb10ff"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "size_bytes": 55640,
+      "sha256": "71a1cea0ea70047adddc11bc7b87800c9f696a516217e6bb7b0f1ccad9903202"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "8e18180973f41d8e51eec319e8c6e517088ce332036073a9eedf204f8eadd486"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/low/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/low/td3_bc/run_config.json",
+      "size_bytes": 7140,
+      "sha256": "042b647504e5edd34b3c5122b715284f1f2df9b699c4c713ef817f1e7a9a02e4"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "8a7839154a11e83870f6b55f827680bf4d71cd7ec73277a3f745f3425a6be16e"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "size_bytes": 55586,
+      "sha256": "ee573fa0a7eb4fdb4b7a28788a17745c589f29a3f9c749be34a1fd6bb330c7ff"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "22af994b2bd29f3d3e2e97af1ed6901a428b4276348fe67d2b3d5392ed73f05b"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "size_bytes": 7145,
+      "sha256": "40df08f15e77323b15fda8f330a38c2c57d18cf96291eb1d4a9cff63035043a7"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos4/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "dc03eb8c198ece973254fc6f4cc028383c1ea9cba49d61a72511961e1a1d4055"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "size_bytes": 55870,
+      "sha256": "72d148829d1174f63a89e44ef99f8ddac7b27b6d3be11293a0aac16d438abd33"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "b27595d1432e20a0ae645016b8a6e347827aa27364ef12a2976c9aedc195d850"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/high/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/high/td3_bc/run_config.json",
+      "size_bytes": 7162,
+      "sha256": "885f40d1ee0bc68408efa125a79c6f715e6701273d64cb7588569c78891aa912"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "8f0a5834bfb7ca83031d0b9e3b7e960191d6e9b5cfa0157c2f8ba97b2643449d"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "size_bytes": 55736,
+      "sha256": "4da74f501e783913104c1508aa3c093d64324110246673803bca844be6ec90a7"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "ddfa6abf6bdb6a0a49a1123308ecbb0336801c508497d2fed78d0c199e76cf3e"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/low/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/low/td3_bc/run_config.json",
+      "size_bytes": 7152,
+      "sha256": "dd5b10fe5e3687897d3a4d4d0b3db898254e73301eff231440eb6999cea4a470"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "bc32c4007ee7762ee68464d37ea3e933f268b09b406cf2bab133fc0054be96c7"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "size_bytes": 55525,
+      "sha256": "768e684615273287b84e76ace48e2d4b2d3d8d2e9e2b934d2bccd6a97dfcadad"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "48a04691effb1a948b656c4c84c2878e6beee73d5b5085933f4ae17711ec57d7"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "size_bytes": 7157,
+      "sha256": "f45e1e4922218f0a54337de9f2a04e204e26a0c5b2b7fe9ee61bd3a573bfa5d8"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos6/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "a398b2b4986a8be171d153393d2ea80f7f8516f1dac24751c0a01f63376e579d"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/high/td3_bc/eval_history.json",
+      "size_bytes": 55892,
+      "sha256": "6e12e7eb53b36d15a6cf24130009c322d34b7b6ea44d59f4f87b2853a04ea363"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/high/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "49289bc9af3a45c9521d8aef6fad218c7aaa8c03944b286a5e5b60da313ad3cd"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/high/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/high/td3_bc/run_config.json",
+      "size_bytes": 7148,
+      "sha256": "b8a68b88561b1d29d429a6b7b79f9372a244eb209478ac8bc036d2f4c53665da"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/high/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "89d3653d12e4e95fbf8e43ea27a9065b5ccd2527c57b3b01a37c4a03fee73e0a"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/low/td3_bc/eval_history.json",
+      "size_bytes": 55463,
+      "sha256": "ebe4aaace60e84654ae3c4dd037d90149436c11161fa97a11c202a9ae32060ad"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "2b19c15f77f989e55c0d0c98bbb129afc7c73d440f8fc57c353615ee3fc070f3"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/low/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/low/td3_bc/run_config.json",
+      "size_bytes": 7138,
+      "sha256": "38aa9877ca679c041a84b89e5e029f98890a6795aa420230404aa64c03b910af"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/low/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "4102264e5ede699f5fe465a21989eb9f001be8ed5916a3455ea3d52a4ce4ed2f"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/medium/td3_bc/eval_history.json",
+      "size_bytes": 55392,
+      "sha256": "1b8354a1c2da7f07a26b5db4a53285942f7bdb0b01054d69d679c1c1eaa2856d"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+      "size_bytes": 542117,
+      "sha256": "9ef2f295ebf375d61a00f6688a828506293b814209aa73b661604755feeb967b"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/medium/td3_bc/run_config.json",
+      "size_bytes": 7143,
+      "sha256": "349f21e9e8ca616129296a26067050f67eb1a43bb87f0f7911d54d0377202120"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/qos8/drm_ho/baseline/medium/td3_bc/training_history.npz",
+      "size_bytes": 66452,
+      "sha256": "22cd1e0a0ad708d20f57751dfe2940ad64924129bd4203374223893d820baeaa"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/scan_manifest.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/scan_manifest.json",
+      "size_bytes": 46266,
+      "sha256": "cc448056fc7bcfaa707b91156f383a1ee5d28a163bf204ed037e169873a901f9"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/scan_summary.csv",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/scan_summary.csv",
+      "size_bytes": 3120,
+      "sha256": "84fc4d4338f0f991d710785a9d291c665807678d46f129b418311a54a4ce53ce"
+    },
+    {
+      "label": "journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/scan_summary.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v14-reproducibility-manifest/compact_assets/qos_scan/scan_summary.json",
+      "size_bytes": 14176,
+      "sha256": "a75cdafe1531afdcf9d4a592293bc1213ba7e33ba9c2c8e8a8b92157086a1546"
+    }
+  ],
+  "supporting_final_summaries": [
+    {
+      "label": "journal_results/e1-fixed-priga-v13-results-v1/summary.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/summary.json",
+      "size_bytes": 18161,
+      "sha256": "2cbb76a9bb9b67b6172d774f5546466631a354c8f4748693359387e3bc380922"
+    },
+    {
+      "label": "journal_results/e1-fixed-priga-v13-results-v1/summary.csv",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e1-fixed-priga-v13-results-v1/summary.csv",
+      "size_bytes": 7436,
+      "sha256": "4aecae790afcc6ff25bb02de3b1912855120406d8a66649ec557a610cf9bc3b0"
+    },
+    {
+      "label": "journal_results/e2-ca-td3-inspection-orders-v1/summary.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e2-ca-td3-inspection-orders-v1/summary.json",
+      "size_bytes": 14747,
+      "sha256": "5c485899be746bfc001fe59e39fe72d0d08d6445d9b109210beb934909a41492"
+    },
+    {
+      "label": "journal_results/e2-ca-td3-inspection-orders-v1/summary.csv",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e2-ca-td3-inspection-orders-v1/summary.csv",
+      "size_bytes": 2431,
+      "sha256": "57527ea640502bc9ac13ab53044ca92db2617a915c15af833c5b3f3578e945e2"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/summary/combined_summary.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/summary/combined_summary.json",
+      "size_bytes": 373243,
+      "sha256": "f76244afbfd46e3a7135765eb1c40bf7d86a561684bfa93d250c16307ffef27e"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_e5.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_e5.json",
+      "size_bytes": 30005,
+      "sha256": "4731a603cba2fdb97bd18a37733b20737e7130115daf0b61777c965adcbb2b30"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_e1.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_e1.json",
+      "size_bytes": 18079,
+      "sha256": "b9e98bea7011825167a0b8b160f1fece7928f358816d081d7c3fdb540424cc75"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_e2.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_e2.json",
+      "size_bytes": 24141,
+      "sha256": "f44bafc0ed7ecb3ddb1d93d33833ad5c6e07576ec6828f9b4551cbbe86af0e3d"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_e3_a2g.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_e3_a2g.json",
+      "size_bytes": 6197,
+      "sha256": "57a5e24b3c415ddeeaf001f209719ab96e45ddbe94d0157ea70091655b7fa86d"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_qos_scan.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/summary/actor_replay_qos_scan.json",
+      "size_bytes": 30422,
+      "sha256": "ff7a486dec532b689ac2889a87f7b8eaac438680ecb734a526b02f0d8b6f4895"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/summary/priga_recompute.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/summary/priga_recompute.json",
+      "size_bytes": 1979,
+      "sha256": "b55d2f3eec8405b655049e4cd48de3ac2493fdc4e799179c4ba39d8f4063967e"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/summary/priga_verification.json",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/summary/priga_verification.json",
+      "size_bytes": 3598,
+      "sha256": "442c61d3b00d405660daaf24898da3f37c22f74ab89662b037437881456a4c80"
+    },
+    {
+      "label": "journal_results/probability-weighted-contiguous-outage-replay-v1/README.md",
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/probability-weighted-contiguous-outage-replay-v1/README.md",
+      "size_bytes": 686,
+      "sha256": "71233ae75cbf365a6868328d8979bf227ef8d79ebdfab0d2769ba5f97c6a8541"
+    }
+  ],
+  "excluded_large_raw_directories": [
+    {
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v26-drm-qos-scan-v13-1000ep-v1",
+      "approx_size": "6.0G",
+      "retained_content": "eval_best actors, run configs, eval/training histories and scan summaries copied to compact_assets/qos_scan",
+      "excluded_content": "intermediate checkpoints, critics, TensorBoard events and repeated trajectories"
+    },
+    {
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-v25-drm-a2g-blind-ablation-short-100ep-v1",
+      "approx_size": "129M",
+      "retained_content": "eval_best actors, run configs, eval/training histories and final summary assets",
+      "excluded_content": "large duplicate training intermediates"
+    },
+    {
+      "path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v13-a2g-upload-feasibility-v1",
+      "approx_size": "1.2G",
+      "retained_content": "eval_best actors and configurations consolidated in e5-final-v13-all-results-v1",
+      "excluded_content": "full training checkpoint history"
+    }
+  ],
+  "reproduction": {
+    "source_checkout": "git checkout a5e9220",
+    "v14_archive_is_frozen": "Do not mutate simulation_protocol.PROTOCOL or final_launch_profiles.py when preparing v15.",
+    "e5_actor_replay": "python run_weighted_contiguous_outage_replay.py --output-root journal_results/v14-reproduced-probability-weighted --mode actor",
+    "e5_original_metrics": "Use source checkout and actor/model/config/trajectory artifacts listed above.",
+    "test_command": "python3 -m pytest -q"
+  }
+}

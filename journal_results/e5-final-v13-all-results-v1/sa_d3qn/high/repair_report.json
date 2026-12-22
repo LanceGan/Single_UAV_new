@@ -1,0 +1,19 @@
+{
+  "actor": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-final-v13-all-results-v1/sa_d3qn/high/actor_eval_best.pt",
+  "actor_sha256": "e2682c435cd311b95f576b0c638f51cfd4a55cd472717650231ec7e86d52b723",
+  "actor_metadata": {
+    "episode": 25,
+    "global_step": 70786,
+    "data_level": "high"
+  },
+  "eval_best_episode": 25,
+  "deterministic_replay": {
+    "mission_complete": false,
+    "qos_feasible": false,
+    "visited_inspection_points": 7,
+    "uploaded_mb": 837.17184697,
+    "task_time_s": 499.5,
+    "transmission_delay_s": 316.70000000000005,
+    "outage_time_s": 13.199999999999969
+  }
+}
