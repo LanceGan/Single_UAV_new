@@ -15,8 +15,8 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
 import numpy as np
 
-from run_e1_fixed_priga import DISPLAY, ActorRun, evaluate_actor
-from run_e1_fixed_priga_v13 import actor_runs
+from evaluation_protocol import CONTIGUOUS_OUTAGE_MODE
+from run_weighted_contiguous_outage_replay import ReplayJob, _replay_one
 from simulation_protocol import PROTOCOL
 
 
@@ -24,12 +24,12 @@ ROOT = Path(__file__).resolve().parent
 V13_ROOT = ROOT / "journal_results" / "e5-final-v13-all-results-v1"
 OUTPUT_ROOT = (
     ROOT / "journal_results" / "diagnostics"
-    / "drm-ho-priga-second-best-v1"
+    / "drm-ho-priga-second-best-weighted-v2"
 )
 LEVELS = ("low", "medium")
 BEST_ORDER = (1, 8, 6, 5, 3, 2, 7, 4)
 SECOND_BEST_ORDER = {
-    "low": (1, 4, 7, 2, 3, 5, 6, 8),
+    "low": (1, 8, 6, 5, 4, 7, 2, 3),
     "medium": (1, 8, 6, 5, 4, 7, 2, 3),
 }
 COLORS = {
@@ -58,12 +58,31 @@ mpl.rcParams.update(
 )
 
 
-def _drm_runs() -> dict[str, ActorRun]:
-    return {
-        run.level: run
-        for run in actor_runs()
-        if run.method == "ca_td3" and run.level in LEVELS
-    }
+def _replay_drm_actor(level: str, variant: str, order: tuple[int, ...]) -> dict:
+    source_dir = V13_ROOT / "drm_ho" / level
+    output_dir = OUTPUT_ROOT / "runs" / variant / level
+    job = ReplayJob(
+        section="priga_second_best_diagnostic",
+        method_id=f"drm_ho_{variant}",
+        method=f"DRM-HO ({variant} order)",
+        level=level,
+        source_run_dir=str(source_dir.resolve()),
+        checkpoint=str((source_dir / "actor_eval_best.pth").resolve()),
+        output_dir=str(output_dir.resolve()),
+        order=order,
+        legacy_metrics_path=(
+            str((source_dir / "metrics.json").resolve())
+            if variant == "best"
+            else None
+        ),
+        legacy_history_path=str(
+            (source_dir / "eval_history.json").resolve()
+        ),
+        actor_source=(
+            f"final v13 DRM-HO eval-best actor; source=drm_ho/{level}"
+        ),
+    )
+    return _replay_one(job)
 
 
 def _load_metrics(path: Path) -> dict:
@@ -444,25 +463,23 @@ def _plot_outage_phase(records: list[dict]) -> Path:
 
 
 def main() -> None:
-    runs = _drm_runs()
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
     records = []
     for level in LEVELS:
         alternate_order = SECOND_BEST_ORDER[level]
-        evaluate_actor(
-            runs[level],
-            OUTPUT_ROOT,
-            order=alternate_order,
+        _replay_drm_actor(level, "best", BEST_ORDER)
+        _replay_drm_actor(level, "alternate", alternate_order)
+        best_metrics_path = (
+            OUTPUT_ROOT / "runs" / "best" / level / "metrics.json"
         )
-        best_metrics_path = V13_ROOT / "drm_ho" / level / "metrics.json"
         alternate_metrics_path = (
-            OUTPUT_ROOT / "runs" / "ca_td3" / level / "metrics.json"
+            OUTPUT_ROOT / "runs" / "alternate" / level / "metrics.json"
         )
         best_trajectory_path = (
-            V13_ROOT / "drm_ho" / level / "trajectory.npz"
+            OUTPUT_ROOT / "runs" / "best" / level / "trajectory.npz"
         )
         alternate_trajectory_path = (
-            OUTPUT_ROOT / "runs" / "ca_td3" / level / "trajectory.npz"
+            OUTPUT_ROOT / "runs" / "alternate" / level / "trajectory.npz"
         )
         best_report = _load_metrics(best_metrics_path)
         alternate_report = _load_metrics(alternate_metrics_path)
@@ -497,11 +514,14 @@ def main() -> None:
     payload = {
         "schema_version": 1,
         "protocol_version": PROTOCOL.version,
+        "contiguous_outage_mode": CONTIGUOUS_OUTAGE_MODE,
         "source_actor_bundle": str(V13_ROOT.resolve()),
         "selection": (
             "DRM-HO eval-best actors replayed without further training on "
-            "the current PRIGA best and second-best orders."
+            "the current probability-weighted PRIGA best and second-best "
+            "orders."
         ),
+        "retraining_performed": False,
         "trajectory_figure_stem": str(trajectory_stem.resolve()),
         "outage_phase_figure_stem": str(outage_phase_stem.resolve()),
         "records": records,

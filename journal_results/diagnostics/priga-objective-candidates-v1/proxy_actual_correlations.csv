@@ -1,0 +1,13 @@
+level,variant,completed_count,feasible_count,spearman_completed,spearman_p_value,spearman_feasible_only
+low,current,5,1,-0.49999999999999994,0.3910022189557703,
+low,fixed_uref_140,5,1,-0.49999999999999994,0.3910022189557703,
+low,shared_time,5,1,-0.49999999999999994,0.3910022189557703,
+low,upload_gap,5,1,-0.49999999999999994,0.3910022189557703,
+medium,current,5,1,0.3,0.623837664781073,
+medium,fixed_uref_140,5,1,0.3,0.623837664781073,
+medium,shared_time,5,1,0.3,0.623837664781073,
+medium,upload_gap,5,1,0.3,0.623837664781073,
+high,current,2,1,-0.9999999999999999,nan,
+high,fixed_uref_140,2,1,-0.9999999999999999,nan,
+high,shared_time,2,1,-0.9999999999999999,nan,
+high,upload_gap,2,1,-0.9999999999999999,nan,
