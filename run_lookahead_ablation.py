@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan and run the nine matched lookahead ablation/sensitivity jobs."""
+"""Plan and run the matched lookahead ablation/sensitivity training jobs."""
 
 from __future__ import annotations
 
@@ -27,13 +27,15 @@ from final_launch_profiles_v15 import (
     sinr_behavior_cli_args,
 )
 from lookahead_ablation_profiles import (
-    DATA_LEVEL,
+    DATA_LEVELS,
     DEFAULT_EPISODES,
     EVAL_INTERVAL,
-    FROZEN_PRIGA_MEDIUM_ORDER,
+    EXPECTED_PAYLOADS_MB,
+    FROZEN_PRIGA_ORDERS,
     LOOKAHEAD_PROFILES,
     SCHEMA_VERSION,
     SEED,
+    TRAINING_PROFILES,
     LookaheadAblationProfile,
     get_lookahead_profile,
     run_config_matches_profile,
@@ -57,6 +59,7 @@ REQUIRED_COMPLETION_FILES = (
 
 @dataclass(frozen=True)
 class Job:
+    job_id: str
     experiment_id: str
     slug: str
     label: str
@@ -96,6 +99,7 @@ def _sha256(path: Path) -> str:
 def build_command(
     *,
     profile: LookaheadAblationProfile,
+    level: str,
     output_root: Path,
     python: str,
     episodes: int,
@@ -118,7 +122,7 @@ def build_command(
         "--protocol_mode",
         "final",
         "--data_level",
-        DATA_LEVEL,
+        level,
         "--episodes",
         str(episodes),
         "--total_steps",
@@ -134,7 +138,7 @@ def build_command(
         "--gamma",
         str(PROTOCOL_V15.gamma),
         "--order",
-        ",".join(str(node) for node in FROZEN_PRIGA_MEDIUM_ORDER),
+        ",".join(str(node) for node in FROZEN_PRIGA_ORDERS[level]),
         "--output_root",
         str(output_root),
         *launch_args,
@@ -171,52 +175,65 @@ def build_jobs(
     if int(eval_interval) <= 0:
         raise ValueError("eval_interval must be positive")
     selected = (
-        list(LOOKAHEAD_PROFILES)
+        list(TRAINING_PROFILES)
         if experiment_ids is None
         else [
             get_lookahead_profile(experiment_id)
             for experiment_id in experiment_ids
         ]
     )
+    reference_only = [
+        profile.experiment_id
+        for profile in selected
+        if not profile.training_required
+    ]
+    if reference_only:
+        raise ValueError(
+            "reference-only experiment(s) must reuse the official DRM-HO "
+            f"results and are not training jobs: {reference_only}"
+        )
     jobs = []
     for profile in selected:
         experiment_output = output_root / profile.experiment_id
-        paths = build_output_paths(
-            experiment_output,
-            DATA_LEVEL,
-            DRM_HO_V15_PROFILE.algorithm,
-            variant=DRM_HO_V15_PROFILE.variant,
-        )
-        command = build_command(
-            profile=profile,
-            output_root=experiment_output,
-            python=python,
-            episodes=int(episodes),
-            eval_interval=int(eval_interval),
-            device=device,
-        )
-        jobs.append(
-            Job(
-                experiment_id=profile.experiment_id,
-                slug=profile.slug,
-                label=profile.label,
-                role=profile.role,
-                lookahead_enabled=profile.lookahead_enabled,
-                lookahead_directions=profile.lookahead_directions,
-                lookahead_samples=profile.lookahead_samples,
-                map_neighborhood_steps=profile.map_neighborhood_steps,
-                max_samples=profile.max_samples,
-                lookahead_distance_m=profile.lookahead_distance_m,
-                level=DATA_LEVEL,
+        for level in profile.data_levels:
+            paths = build_output_paths(
+                experiment_output,
+                level,
+                DRM_HO_V15_PROFILE.algorithm,
+                variant=DRM_HO_V15_PROFILE.variant,
+            )
+            command = build_command(
+                profile=profile,
+                level=level,
+                output_root=experiment_output,
+                python=python,
                 episodes=int(episodes),
                 eval_interval=int(eval_interval),
-                seed=SEED,
-                order=FROZEN_PRIGA_MEDIUM_ORDER,
-                output_root=experiment_output.resolve(),
-                run_dir=paths["root"].resolve(),
-                command=tuple(command),
+                device=device,
             )
-        )
+            jobs.append(
+                Job(
+                    job_id=f"{profile.experiment_id}-{level}",
+                    experiment_id=profile.experiment_id,
+                    slug=f"{profile.slug}-{level}",
+                    label=profile.label,
+                    role=profile.role,
+                    lookahead_enabled=profile.lookahead_enabled,
+                    lookahead_directions=profile.lookahead_directions,
+                    lookahead_samples=profile.lookahead_samples,
+                    map_neighborhood_steps=profile.map_neighborhood_steps,
+                    max_samples=profile.max_samples,
+                    lookahead_distance_m=profile.lookahead_distance_m,
+                    level=level,
+                    episodes=int(episodes),
+                    eval_interval=int(eval_interval),
+                    seed=SEED,
+                    order=FROZEN_PRIGA_ORDERS[level],
+                    output_root=experiment_output.resolve(),
+                    run_dir=paths["root"].resolve(),
+                    command=tuple(command),
+                )
+            )
     return jobs
 
 
@@ -232,22 +249,43 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
         "simulation_protocol_v15_config.py",
     )
     map_directory = Path(PROTOCOL_V15.map_directory)
+    manifest_levels = DATA_LEVELS
+    reference_profiles = [
+        profile
+        for profile in LOOKAHEAD_PROFILES
+        if not profile.training_required
+    ]
     return {
         "schema": SCHEMA_VERSION,
         "protocol_version": PROTOCOL_V15.version,
         "protocol": PROTOCOL_V15.as_dict(),
         "seed": SEED,
-        "data_level": DATA_LEVEL,
-        "payloads_mb": PROTOCOL_V15.payloads(DATA_LEVEL).tolist(),
-        "inspection_order": list(FROZEN_PRIGA_MEDIUM_ORDER),
+        "ablation_data_levels": list(DATA_LEVELS),
+        "parameter_sweep_data_level": "medium",
+        "payloads_mb_by_level": {
+            level: list(EXPECTED_PAYLOADS_MB[level])
+            for level in manifest_levels
+        },
+        "inspection_orders_by_level": {
+            level: list(FROZEN_PRIGA_ORDERS[level])
+            for level in manifest_levels
+        },
         "inspection_order_provenance": (
-            "Frozen v15 PRIGA Medium output; all nine configurations use the "
-            "same order."
+            "Frozen v15 PRIGA output for each corresponding data level. "
+            "E1 uses the level-specific order; Medium-only sweeps use the "
+            "Medium order."
         ),
         "state_dim": 12,
         "action_dim": 2,
         "a2g_visible": True,
         "base_profile": profile_metadata(DRM_HO_V15_PROFILE),
+        "reference_profiles": [
+            {
+                **profile.as_dict(),
+                "reference_source": profile.reference_source,
+            }
+            for profile in reference_profiles
+        ],
         "episodes": jobs[0].episodes if jobs else DEFAULT_EPISODES,
         "eval_interval": jobs[0].eval_interval if jobs else EVAL_INTERVAL,
         "device": device,
@@ -264,6 +302,10 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
                 "lookahead_directions",
                 "lookahead_samples",
             ],
+            "training_instances": len(jobs),
+            "training_configuration_count": len(
+                {job.experiment_id for job in jobs}
+            ),
             "lookahead_off_observation": (
                 "12D state retained; four trailing direction features are "
                 "zero and no lookahead map queries are issued"
@@ -334,10 +376,10 @@ def inspect_existing_job(job: Job) -> dict:
     config_ok = (
         config.get("protocol_version") == PROTOCOL_V15.version
         and config.get("protocol_mode") == "final"
-        and config.get("data_level") == DATA_LEVEL
+        and config.get("data_level") == job.level
         and config.get("payloads_mb")
-        == PROTOCOL_V15.payloads(DATA_LEVEL).tolist()
-        and config.get("order") == list(FROZEN_PRIGA_MEDIUM_ORDER)
+        == PROTOCOL_V15.payloads(job.level).tolist()
+        and config.get("order") == list(job.order)
         and int(config.get("episodes", -1)) == job.episodes
         and int(config.get("eval_interval", -1)) == job.eval_interval
         and int(config.get("seed", -1)) == SEED
@@ -454,7 +496,9 @@ def main() -> None:
         "--experiments",
         nargs="+",
         choices=[profile.experiment_id for profile in LOOKAHEAD_PROFILES],
-        default=[profile.experiment_id for profile in LOOKAHEAD_PROFILES],
+        default=None,
+        help="subset of configurations; E1 expands to Low/Medium/High and "
+             "Medium-only J/L sweeps are added by default. E3 is reference-only.",
     )
     parser.add_argument("--episodes", type=int, default=DEFAULT_EPISODES)
     parser.add_argument("--eval-interval", type=int, default=EVAL_INTERVAL)
@@ -489,13 +533,44 @@ def main() -> None:
     if args.runtime_warmup < 0:
         raise ValueError("runtime warmup must be non-negative")
     output_root = args.output_root.resolve()
+    requested_experiments = (
+        None if args.experiments is None else tuple(args.experiments)
+    )
+    reference_only_ids = {
+        profile.experiment_id
+        for profile in LOOKAHEAD_PROFILES
+        if not profile.training_required
+    }
+    if requested_experiments is None:
+        training_experiment_ids = None
+        runtime_experiment_ids = tuple(
+            profile.experiment_id for profile in LOOKAHEAD_PROFILES
+        )
+    elif args.runtime_only:
+        training_experiment_ids = tuple(
+            experiment_id
+            for experiment_id in requested_experiments
+            if experiment_id not in reference_only_ids
+        )
+        runtime_experiment_ids = requested_experiments
+    else:
+        selected_reference_only = sorted(
+            set(requested_experiments) & reference_only_ids
+        )
+        if selected_reference_only:
+            raise ValueError(
+                "E3 is reference-only and must reuse the official v15 "
+                "DRM-HO results; do not launch it as a training job"
+            )
+        training_experiment_ids = requested_experiments
+        runtime_experiment_ids = requested_experiments
     jobs = build_jobs(
         output_root=output_root,
         python=args.python,
         episodes=args.episodes,
         eval_interval=args.eval_interval,
         device=args.device,
-        experiment_ids=args.experiments,
+        experiment_ids=training_experiment_ids,
     )
     manifest = build_manifest(jobs, device=args.device)
     _write_manifest(output_root, manifest)
@@ -506,7 +581,7 @@ def main() -> None:
             warmup=args.runtime_warmup,
             profiles=[
                 get_lookahead_profile(experiment_id)
-                for experiment_id in args.experiments
+                for experiment_id in runtime_experiment_ids
             ],
         )
         write_runtime_outputs(runtime_payload, output_root)
@@ -514,10 +589,10 @@ def main() -> None:
         print(json.dumps(manifest, indent=2, ensure_ascii=False))
         return
 
-    states = {job.experiment_id: inspect_existing_job(job) for job in jobs}
+    states = {job.job_id: inspect_existing_job(job) for job in jobs}
     blocked = {
-        experiment_id: state
-        for experiment_id, state in states.items()
+        job_id: state
+        for job_id, state in states.items()
         if state["status"] not in ("missing", "complete")
     }
     if blocked:
@@ -526,7 +601,7 @@ def main() -> None:
             f"cleanup or a new --output-root: {blocked}"
         )
     pending = [
-        job for job in jobs if states[job.experiment_id]["status"] != "complete"
+        job for job in jobs if states[job.job_id]["status"] != "complete"
     ]
     if not pending:
         print(output_root / "matrix_manifest.json")

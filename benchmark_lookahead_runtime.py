@@ -163,6 +163,7 @@ def benchmark_profile(
         "experiment_id": profile.experiment_id,
         "slug": profile.slug,
         "label": profile.label,
+        "scenario_data_level": DATA_LEVEL,
         "lookahead_enabled": enabled,
         "lookahead_directions": profile.lookahead_directions,
         "lookahead_samples": profile.lookahead_samples,
@@ -232,6 +233,7 @@ def benchmark_all(
         "numpy_version": np.__version__,
         "timer": "time.perf_counter",
         "timer_scope": TIMER_SCOPE,
+        "scenario_data_level": DATA_LEVEL,
         "positions": {
             "count": int(len(positions)),
             "seed": POSITION_SEED,
@@ -257,6 +259,7 @@ def write_runtime_outputs(payload: dict, output_root: Path) -> None:
         "experiment_id",
         "slug",
         "label",
+        "scenario_data_level",
         "lookahead_enabled",
         "lookahead_directions",
         "lookahead_samples",

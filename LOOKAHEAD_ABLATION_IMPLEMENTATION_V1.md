@@ -6,31 +6,50 @@ This implementation lives on `codex/lookahead-ablation`. It does not modify
 the frozen v15 DRM-HO profile, the v15 protocol, the official E5 launcher, the
 active CAPUD output tree, or the paper source.
 
-The study uses the current v15 Medium scenario:
+The study uses:
 
-- payloads: `[73, 60, 136, 125, 55, 104, 63, 84]` MB
-- frozen PRIGA order: `[1, 8, 6, 5, 4, 7, 2, 3]`
 - seed: `1`
-- episodes: `3000`
+- episodes: `3000` per training instance
 - deterministic evaluation interval: `25`
 - A2G-visible, 12D observation, 2D action
 - current v15 navigation, exploration, reward, optimizer, and termination
   configuration
 
-Each arm trains from scratch. The only changed controls are lookahead
-enablement, direction count `J`, and sample count `L`.
+### Three-level Lookahead ablation
 
-| ID | Lookahead | J | L | Lookahead distance |
-|---|---|---:|---:|---:|
-| E1 | Off | — | — | — |
-| E2 | On | 4 | 5 | 10 m |
-| E3 | On (default) | 8 | 5 | 10 m |
-| E4 | On | 16 | 5 | 10 m |
-| E5 | On | 32 | 5 | 10 m |
-| E6 | On | 8 | 1 | 2 m |
-| E7 | On | 8 | 3 | 6 m |
-| E8 | On | 8 | 10 | 20 m |
-| E9 | On | 8 | 20 | 40 m |
+E1 (Lookahead-Off) is evaluated at all three current v15 data levels. Each
+level uses its corresponding frozen PRIGA order:
+
+| Level | Payloads (MB) | PRIGA order |
+|---|---|---|
+| Low | `[42, 57, 25, 34, 44, 23, 39, 36]` | `[1, 8, 6, 5, 3, 2, 7, 4]` |
+| Medium | `[73, 60, 136, 125, 55, 104, 63, 84]` | `[1, 8, 6, 5, 4, 7, 2, 3]` |
+| High | `[102, 104, 154, 135, 129, 130, 118, 128]` | `[1, 8, 6, 5, 4, 7, 2, 3]` |
+
+### Medium-only J/L sensitivity scans
+
+| ID | Lookahead | J | L | Data levels | Training required |
+|---|:---:|---:|---:|---|:---:|
+| E1 | Off | — | — | Low, Medium, High | Yes |
+| E2 | On | 4 | 5 | Medium | Yes |
+| E3 | On (default) | 8 | 5 | Low, Medium, High | No — reuse official DRM-HO |
+| E4 | On | 16 | 5 | Medium | Yes |
+| E5 | On | 32 | 5 | Medium | Yes |
+| E6 | On | 8 | 1 | Medium | Yes |
+| E7 | On | 8 | 3 | Medium | Yes |
+| E8 | On | 8 | 10 | Medium | Yes |
+| E9 | On | 8 | 20 | Medium | Yes |
+
+E3 is the default `J=8, L=5` configuration and reuses the official v15
+DRM-HO results at all three levels. It remains a reference point in the
+runtime benchmark and plots, but is never launched as a separate training job.
+
+The default training queue contains exactly ten instances:
+
+- three E1 training instances at Low, Medium, and High;
+- seven Medium-only sweep instances: E2, E4, E5, E6, E7, E8, and E9.
+
+This is 30000 new training episodes in total.
 
 ## Lookahead semantics
 
@@ -60,7 +79,8 @@ compatible.
 
 ## Commands
 
-Inspect the nine-job plan and write the manifest without starting training:
+Inspect the ten-instance training plan without starting training or measuring
+runtime:
 
 ```bash
 python3 run_lookahead_ablation.py \
@@ -68,7 +88,7 @@ python3 run_lookahead_ablation.py \
   --skip-runtime-benchmark
 ```
 
-Measure only the controlled lookahead runtime benchmark:
+Measure only the controlled runtime benchmark for all nine configurations:
 
 ```bash
 python3 run_lookahead_ablation.py \
@@ -76,7 +96,7 @@ python3 run_lookahead_ablation.py \
   --output-root journal_results/lookahead-ablation-sensitivity-v15-v1
 ```
 
-Run the full matrix after machine allocation is confirmed:
+Run the default matrix after machine allocation is confirmed:
 
 ```bash
 python3 run_lookahead_ablation.py \
@@ -91,25 +111,38 @@ with enough CPU/GPU memory for concurrent jobs. A smoke run should use a new
 `--output-root`; partial or mismatched existing output directories are
 rejected rather than overwritten.
 
+Requesting only the three-level ablation expands E1 automatically:
+
+```bash
+python3 run_lookahead_ablation.py \
+  --output-root journal_results/lookahead-ablation-e1-v15 \
+  --experiments E1 \
+  --episodes 3000 \
+  --parallel 1 \
+  --device cpu \
+  --skip-runtime-benchmark
+```
+
 ## Outputs
 
 The runner writes:
 
-- `matrix_manifest.json`: protocol, payloads, order, profile, commands, source
-  hashes, and map hashes;
+- `matrix_manifest.json`: protocol, per-level payload/order mapping,
+  reference-only E3 metadata, commands, source hashes, and map hashes;
 - `lookahead_runtime_metrics.json` and `.csv`: controlled mean/P95 lookahead
   runtime, valid direction/sample counts, and complete timing metadata;
-- one isolated output tree per arm (`E1` through `E9`);
+- isolated output trees for every training instance: `E1/low`, `E1/medium`,
+  `E1/high`, and `E2/E4-E9` under Medium;
 - when executed, `run_results.json` with each process status and completion
   checks.
 
-The runtime benchmark uses the same 500 deterministic positions (80% interior
-and 20% near edges/corners), warmup, pending-payload state, maps, and process
-for every arm. It times only the `World.observe` lookahead block: direction
-construction, boundary filtering, batched G2A/A2G RM queries, scoring, and
-direction extraction. It excludes current-state scalar queries, actor
-inference, environment transition, and gradient updates. Lookahead-Off is
-reported as `N.A.` rather than zero-cost online inference.
+The runtime benchmark uses the same 500 deterministic Medium positions (80%
+interior and 20% near edges/corners), warmup, pending-payload state, maps, and
+process for every configuration. It times only the `World.observe` lookahead
+block: direction construction, boundary filtering, batched G2A/A2G RM
+queries, scoring, and direction extraction. It excludes current-state scalar
+queries, actor inference, environment transition, and gradient updates.
+Lookahead-Off is reported as `N.A.` rather than zero-cost online inference.
 
 Per user confirmation, cumulative environment steps and gradient-update counts
 are intentionally not added for these figures.
