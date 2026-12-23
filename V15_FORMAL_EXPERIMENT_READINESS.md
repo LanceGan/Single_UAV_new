@@ -1,5 +1,9 @@
 # v15 Formal Experiment Readiness Check
 
+> **Active execution phase:** See `V15_FORMAL_PHASE1_LAUNCH.md`. CAPUD-PPO is
+> paused pending diagnosis; Mac is idle; Win1 runs DRM-HO + SA-D3QN; Win2 runs
+> EEGA-TD3 + MCO-A*+EEAP-PSO.
+
 ## Frozen runtime
 
 - `SIMULATION_PROTOCOL_VERSION=v15`
@@ -66,35 +70,19 @@ profiles are therefore the only v15 profiles eligible for new training.
 
 ## Three-machine assignment
 
-All machines must use the unified-reward-v4 commit or a newer commit on
-`feat/final-mac` and set `SIMULATION_PROTOCOL_VERSION=v15`. Do not split one
-pipeline's Low/Medium/High jobs across machines. Old
-`e5-official-v15-absolute-high-exploration-v1` outputs are retained as failed
-provenance and must not be resumed or mixed with the relative-heading run.
-Each machine uses its own output root:
+The active Phase-1 split excludes CAPUD and leaves Mac idle. It supersedes the
+earlier Mac/DRM-HO assignment until CAPUD is ready:
 
 | Machine | Pipelines | Jobs | Output root | Concurrency |
 |---|---|---:|---|---|
-| Mac | DRM-HO | 3 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/mac` | 3 CPU workers |
-| Win1 | CAPUD-PPO, SA-D3QN | 6 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win1` | 3 CUDA workers |
-| Win2 | EEGA-TD3, MCO-A*+EEAP-PSO | 3 learning + 3 deterministic | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win2` | 3 CPU workers |
+| Mac | none | 0 | --- | idle |
+| Win1 | DRM-HO, SA-D3QN | 6 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win1` | 3 CUDA workers |
+| Win2 | EEGA-TD3, MCO-A*+EEAP-PSO | 3 learning + 3 deterministic | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win2` | up to 6 CPU workers |
+| CAPUD-PPO | paused | 0 | --- | do not launch |
 
-Mac must not be assigned CAPUD, EEGA, SA-D3QN, or MCO-A*. Win1 must pull the
-unified-reward-v4 commit before starting SA-D3QN so that both the restored
-30° mask and live TensorBoard reward curve are present.
+Exact plan-only and launch commands are in `V15_FORMAL_PHASE1_LAUNCH.md`.
 
-Mac (DRM-HO):
-
-```bash
-SIMULATION_PROTOCOL_VERSION=v15 PYTHONUNBUFFERED=1 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/mac \
-  --pipeline drm_ho \
-  --levels low medium high \
-  --parallel 3 \
-  --device cpu
-```
-
-Win1 (CAPUD-PPO and SA-D3QN):
+Win1 (DRM-HO and SA-D3QN):
 
 ```bat
 set SIMULATION_PROTOCOL_VERSION=v15
@@ -103,7 +91,7 @@ set MKL_NUM_THREADS=1
 set NUMEXPR_NUM_THREADS=1
 python run_final_e5.py ^
   --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win1 ^
-  --pipeline capud_g2a_tsp_ppo ^
+  --pipeline drm_ho ^
   --pipeline sa_d3qn ^
   --levels low medium high ^
   --parallel 3 ^
@@ -122,7 +110,7 @@ python run_final_e5.py ^
   --pipeline eega_td3 ^
   --pipeline mco_astar_eeap_pso ^
   --levels low medium high ^
-  --parallel 3 ^
+  --parallel 6 ^
   --device cpu
 ```
 
