@@ -173,9 +173,11 @@ directional look-ahead.
 
 ## Current seed1 / 10 m/s short-gate outcome
 
-All 12 jobs finished all 100 episodes and exited normally. Results are stored
-under
+All 12 learning jobs finished all 100 episodes and exited normally. Results
+are stored under
 `journal_results/e5-v15-relative-heading-seed1-speedfloor10-short-100ep-v1`.
+The three deterministic MCO-A*+EEAP-PSO instances were also run with the same
+seed and orders under the `mco/` subdirectory.
 
 | Algorithm | Level | Best ep. | Visits | Upload | `T` | `tau` | Outage | Outcome |
 |---|---|---:|---:|---:|---:|---:|---:|---|
@@ -191,6 +193,9 @@ under
 | SA-D3QN | Low | 15 | 8/8 | 300/300 MB | 721.1 | 113.8 | 8.59 s | mission pass, QoS fail |
 | SA-D3QN | Medium | 50 | 8/8 | 700/700 MB | 790.7 | 256.6 | 7.23 s | mission pass, QoS fail |
 | SA-D3QN | High | 55 | 8/8 | 1000/1000 MB | 885.7 | 372.8 | 8.06 s | mission pass, QoS fail; latest regressed |
+| MCO-A*+EEAP-PSO | Low | deterministic | 8/8 | 300/300 MB | 403.0 | 114.6 | 5.31 s | mission pass, QoS fail |
+| MCO-A*+EEAP-PSO | Medium | deterministic | 8/8 | 624.2/700 MB | 430.8 | 234.5 | 5.61 s | incomplete mission, QoS fail |
+| MCO-A*+EEAP-PSO | High | deterministic | 8/8 | 816.4/1000 MB | 430.8 | 306.6 | 5.61 s | incomplete mission, QoS fail |
 
 DRM-HO Low/Medium/High and EEGA-TD3 Low now satisfy both the full mission and
 the 5 s continuous-outage constraint. DRM-HO Low, Medium, and High have 11,
