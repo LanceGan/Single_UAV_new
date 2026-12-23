@@ -120,6 +120,9 @@ SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
   --plan_only
 ```
 
-Current execution status (2026-12-22): Mac has started the three DRM-HO
-jobs; Win1 and Win2 jobs above remain to be started on their assigned
-machines.
+Current execution status (2026-12-23): the three Mac DRM-HO jobs were stopped
+and retained for diagnosis after every deterministic evaluation timed out
+with `0/8` inspection points and `0 MB` uploaded. They stopped at Low episode
+1222, Medium episode 1234, and High episode 1263. Do not relaunch this output
+root until the policy-collapse cause is fixed. Win1 has not pushed a v15
+launch or result; Win2 reported that MCO-A* completed and EEGA-TD3 is running.

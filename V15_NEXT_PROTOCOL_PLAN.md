@@ -11,7 +11,8 @@
 - v15 不会覆盖 v14 的 1000 episode、seed=1、旧 Medium/High 分布和旧
   DRM profile，因此现有 v14 结果仍可复现。
 - runner 已通过 `SIMULATION_PROTOCOL_VERSION=v15` 接入 v15 protocol 与
-  v15 profiles；Mac 已启动 DRM-HO 三档任务。
+  v15 profiles；Mac DRM-HO 三档因确定性评估持续超时、未访问巡检点而中止，
+  失败现场已保留。
 
 ## 2. v15 数据分布
 
