@@ -49,6 +49,19 @@ PAPER_LOOKAHEAD_STATE_SCHEMA = (
     "paper_lookahead adds safest-G2A direction xy and best-A2G direction "
     "xy selected over eight directions and five samples per direction"
 )
+PAPER_LOOKAHEAD_CONFIGURABLE_STATE_SCHEMA = (
+    "v7-paper-dual-map-lookahead-configured: uav xy, target-minus-uav xy, "
+    "pending payload, current contiguous outage usage, A2G SNR, G2A outage "
+    "probability; paper_lookahead adds safest-G2A direction xy and best-A2G "
+    "direction xy selected over the configured J directions and L samples "
+    "per direction"
+)
+PAPER_LOOKAHEAD_DISABLED_STATE_SCHEMA = (
+    "v7-paper-dual-map-lookahead-disabled: uav xy, target-minus-uav xy, "
+    "pending payload, current contiguous outage usage, A2G SNR, G2A outage "
+    "probability; the four trailing lookahead direction placeholders are "
+    "always zero and no lookahead map queries are issued"
+)
 A2G_BLIND_STATE_SCHEMA = ("v4-max-contiguous-blind: uav xy, target-minus-uav xy, pending payload, "
                           "current contiguous outage usage, "
                           "G2A outage probability (A2G SNR feature denied to sequence baselines)")
@@ -126,6 +139,23 @@ def validate_final_run_config(config):
         raise ValueError("final run radio-map hashes do not match the frozen maps")
 
 
+def paper_lookahead_state_schema(
+    *,
+    enabled=True,
+    directions=World.NEIGHBOR_DIRECTIONS,
+    samples=World.PAPER_LOOKAHEAD_SAMPLES,
+):
+    """Return the observation-schema label for a paper-lookahead run."""
+    if not bool(enabled):
+        return PAPER_LOOKAHEAD_DISABLED_STATE_SCHEMA
+    if (
+        int(directions) == World.NEIGHBOR_DIRECTIONS
+        and int(samples) == World.PAPER_LOOKAHEAD_SAMPLES
+    ):
+        return PAPER_LOOKAHEAD_STATE_SCHEMA
+    return PAPER_LOOKAHEAD_CONFIGURABLE_STATE_SCHEMA
+
+
 @dataclass(frozen=True)
 class RunContext:
     run_dir: Path
@@ -138,6 +168,9 @@ class RunContext:
     payloads_mb: np.ndarray
     outage_max_s: float
     map_neighborhood_steps: int = 1
+    lookahead_enabled: bool = False
+    lookahead_directions: int | None = None
+    lookahead_samples: int | None = None
     outage_probability_threshold: float = 0.5
     a2g_blind: bool = False
     total_steps: int = 1000
@@ -429,11 +462,51 @@ def load_run_context(
         raise ValueError("map_neighborhood_steps must be positive")
     if (
         final
-        and config["variant"] in ("AB", "paper_lookahead")
+        and config["variant"] == "AB"
         and map_neighborhood_steps != 5
     ):
         raise ValueError(
             "final map look-ahead must use exactly five samples"
+        )
+    lookahead_enabled = False
+    lookahead_directions = None
+    lookahead_samples = None
+    if config["variant"] == "paper_lookahead":
+        stored_enabled = config.get("lookahead_enabled")
+        lookahead_enabled = (
+            True if stored_enabled is None else bool(stored_enabled)
+        )
+        stored_directions = config.get("lookahead_directions")
+        stored_samples = config.get("lookahead_samples")
+        if stored_directions is not None:
+            lookahead_directions = int(stored_directions)
+            if lookahead_directions <= 0:
+                raise ValueError("lookahead_directions must be positive")
+        if stored_samples is not None:
+            lookahead_samples = int(stored_samples)
+            if lookahead_samples <= 0:
+                raise ValueError("lookahead_samples must be positive")
+        if not lookahead_enabled and (
+            lookahead_directions is not None
+            or lookahead_samples is not None
+        ):
+            raise ValueError(
+                "disabled paper_lookahead runs must not store active "
+                "lookahead_directions or lookahead_samples"
+            )
+        if lookahead_enabled:
+            if lookahead_directions is None:
+                lookahead_directions = World.NEIGHBOR_DIRECTIONS
+            if lookahead_samples is None:
+                lookahead_samples = map_neighborhood_steps
+            map_neighborhood_steps = lookahead_samples
+    elif (
+        bool(config.get("lookahead_enabled", False))
+        or config.get("lookahead_directions") is not None
+        or config.get("lookahead_samples") is not None
+    ):
+        raise ValueError(
+            "lookahead options require variant='paper_lookahead'"
         )
     expected_dim = (
         World.BASE_STATE_DIM
@@ -458,7 +531,19 @@ def load_run_context(
         if g2a_bs_control
         else A2G_BLIND_STATE_SCHEMA
         if a2g_blind
-        else PAPER_LOOKAHEAD_STATE_SCHEMA
+        else paper_lookahead_state_schema(
+            enabled=lookahead_enabled,
+            directions=(
+                World.NEIGHBOR_DIRECTIONS
+                if lookahead_directions is None
+                else lookahead_directions
+            ),
+            samples=(
+                map_neighborhood_steps
+                if lookahead_samples is None
+                else lookahead_samples
+            ),
+        )
         if config["variant"] == "paper_lookahead"
         else DUAL_LOOKAHEAD_STATE_SCHEMA
         if config["variant"] == "AB"
@@ -485,6 +570,9 @@ def load_run_context(
         state_dim=int(config["state_dim"]),
         variant=config["variant"],
         map_neighborhood_steps=map_neighborhood_steps,
+        lookahead_enabled=lookahead_enabled,
+        lookahead_directions=lookahead_directions,
+        lookahead_samples=lookahead_samples,
         net_width=int(config["net_width"]),
         order=order,
         payloads_mb=payloads,
@@ -695,6 +783,15 @@ def classify_termination(
 
 
 def _build_world(context):
+    lookahead_kwargs = (
+        {
+            "lookahead_enabled": context.lookahead_enabled,
+            "lookahead_directions": context.lookahead_directions,
+            "lookahead_samples": context.lookahead_samples,
+        }
+        if context.variant == "paper_lookahead"
+        else {}
+    )
     if context.protocol_mode == "final":
         return World(
             length=PROTOCOL.world_length,
@@ -715,6 +812,7 @@ def _build_world(context):
             traverse_sequence=list(context.order),
             variant=context.variant,
             map_neighborhood_steps=context.map_neighborhood_steps,
+            **lookahead_kwargs,
             a2g_blind=context.a2g_blind,
             outage_probability_threshold=context.outage_probability_threshold,
             qos_enforcement=context.qos_enforcement,
@@ -752,6 +850,7 @@ def _build_world(context):
         traverse_sequence=list(context.order),
         variant=context.variant,
         map_neighborhood_steps=context.map_neighborhood_steps,
+        **lookahead_kwargs,
         a2g_blind=context.a2g_blind,
         outage_probability_threshold=context.outage_probability_threshold,
         qos_enforcement=context.qos_enforcement,

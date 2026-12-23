@@ -9,8 +9,8 @@ from journal.final_radio_maps import FinalRadioMaps
 from simulation_protocol import PROTOCOL
 
 
-def _paper_world():
-    return World(
+def _paper_world(**overrides):
+    options = dict(
         length=PROTOCOL.world_length,
         width=PROTOCOL.world_length,
         uav_num=1,
@@ -31,6 +31,8 @@ def _paper_world():
         bandwidth_mhz=PROTOCOL.bandwidth_mhz,
         protocol_mode="final",
     )
+    options.update(overrides)
+    return World(**options)
 
 
 def test_final_radio_map_batch_queries_match_scalar_g2a():
@@ -56,6 +58,9 @@ def test_v15_drm_profile_uses_paper_12d_lookahead():
     state, _ = world.reset()
     assert world.state_dim == 12
     assert state.shape == (12,)
+    assert world.lookahead_enabled is True
+    assert world.lookahead_directions == 8
+    assert world.lookahead_samples == 5
 
 
 def test_paper_lookahead_samples_eight_directions_and_five_points(monkeypatch):
@@ -168,28 +173,93 @@ def test_paper_lookahead_excludes_directions_with_points_outside_area(
     )
     world.observe(world.target_loc)
     assert queried[0].shape == (3 * 5, 2)
+    assert world.last_lookahead_stats["valid_directions"] == 3
+    assert world.last_lookahead_stats["valid_samples"] == 15
 
 
-def test_paper_lookahead_rejects_wrong_sample_count():
-    with pytest.raises(ValueError, match="five samples"):
-        World(
-            length=PROTOCOL.world_length,
-            width=PROTOCOL.world_length,
-            uav_num=1,
-            dist_max=PROTOCOL.world_speed_max,
-            delta_t=PROTOCOL.delta_t_s,
-            t=PROTOCOL.horizon_steps,
-            uav_h=PROTOCOL.uav_altitude_m / 100.0,
-            data_sizes=PROTOCOL.payloads("low"),
-            outage_max_s=PROTOCOL.outage_budget_s,
-            ini_loc=PROTOCOL.start_world,
-            end_loc=PROTOCOL.end_world,
-            users_name="results/datas/Users_8.txt",
-            BS_loc=PROTOCOL.gbs_world,
-            traverse_sequence=list(range(1, 9)),
-            variant="paper_lookahead",
-            map_neighborhood_steps=4,
-            qos_enforcement="continue",
-            bandwidth_mhz=PROTOCOL.bandwidth_mhz,
-            protocol_mode="final",
+def test_paper_lookahead_accepts_configured_directions_and_samples(
+    monkeypatch,
+):
+    world = _paper_world(
+        map_neighborhood_steps=3,
+        lookahead_directions=4,
+        lookahead_samples=3,
+    )
+    queried = []
+
+    def rates(points):
+        queried.append(np.asarray(points, dtype=float).copy())
+        return np.arange(len(points), dtype=float)
+
+    monkeypatch.setattr(
+        world.radio_maps,
+        "a2g_nominal_rate_mb_s_batch",
+        rates,
+    )
+    monkeypatch.setattr(
+        world.radio_maps,
+        "g2a_probability_batch",
+        lambda points: np.zeros(len(points), dtype=float),
+    )
+    state, _ = world.reset()
+    assert world.state_dim == 12
+    assert state.shape == (12,)
+    assert queried[0].shape == (4 * 3, 2)
+    assert world.lookahead_query_count == 1
+    assert world.last_lookahead_stats["enabled"] is True
+    assert world.last_lookahead_stats["configured_directions"] == 4
+    assert world.last_lookahead_stats["configured_samples"] == 3
+    assert world.last_lookahead_stats["valid_directions"] == 4
+    assert world.last_lookahead_stats["valid_samples"] == 12
+    assert world.last_lookahead_stats["map_queries"] == 1
+    assert world.last_lookahead_stats["elapsed_s"] >= 0.0
+
+
+def test_paper_lookahead_disabled_keeps_12d_and_skips_batch_queries(
+    monkeypatch,
+):
+    world = _paper_world(lookahead_enabled=False)
+    world.data_size = world.max_payload
+
+    def fail_query(points):
+        raise AssertionError("disabled lookahead must not query batch RM APIs")
+
+    monkeypatch.setattr(
+        world.radio_maps,
+        "a2g_nominal_rate_mb_s_batch",
+        fail_query,
+    )
+    monkeypatch.setattr(
+        world.radio_maps,
+        "g2a_probability_batch",
+        fail_query,
+    )
+    state, _ = world.reset()
+    assert world.state_dim == 12
+    assert state.shape == (12,)
+    np.testing.assert_array_equal(state[8:12], np.zeros(4))
+    assert world.lookahead_query_count == 0
+    assert world.last_lookahead_stats["enabled"] is False
+    assert world.last_lookahead_stats["valid_directions"] == 0
+    assert world.last_lookahead_stats["valid_samples"] == 0
+    assert world.last_lookahead_stats["map_queries"] == 0
+    assert world.last_lookahead_stats["elapsed_s"] == 0.0
+
+
+@pytest.mark.parametrize(
+    ("directions", "samples", "message"),
+    [
+        (0, 5, "lookahead_directions must be positive"),
+        (8, 0, "lookahead_samples must be positive"),
+    ],
+)
+def test_paper_lookahead_rejects_nonpositive_parameters(
+    directions,
+    samples,
+    message,
+):
+    with pytest.raises(ValueError, match=message):
+        _paper_world(
+            lookahead_directions=directions,
+            lookahead_samples=samples,
         )

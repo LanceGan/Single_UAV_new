@@ -307,6 +307,43 @@ def test_profile_rejects_wrong_dual_lookahead_horizon():
     assert not profiles.run_config_matches_profile(config, profile)
 
 
+def test_v15_profile_does_not_absorb_lookahead_ablation_arms():
+    from dataclasses import asdict
+
+    import final_launch_profiles_v15 as profiles_v15
+
+    profile = profiles_v15.DRM_HO_V15_PROFILE
+    config = asdict(profile)
+    assert profiles_v15.run_config_matches_profile(config, profile)
+
+    config.update(
+        {
+            "lookahead_enabled": False,
+            "lookahead_directions": None,
+            "lookahead_samples": None,
+        }
+    )
+    assert not profiles_v15.run_config_matches_profile(config, profile)
+
+    config.update(
+        {
+            "lookahead_enabled": True,
+            "lookahead_directions": 4,
+            "lookahead_samples": 5,
+        }
+    )
+    assert not profiles_v15.run_config_matches_profile(config, profile)
+
+    config.update(
+        {
+            "lookahead_enabled": True,
+            "lookahead_directions": 8,
+            "lookahead_samples": 5,
+        }
+    )
+    assert profiles_v15.run_config_matches_profile(config, profile)
+
+
 def test_profile_rejects_old_mapguide_d3qn_pretraining():
     profile = profiles.SA_D3QN_PROFILE
     config = _config(profile)

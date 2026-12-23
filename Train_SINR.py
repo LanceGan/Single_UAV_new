@@ -36,10 +36,10 @@ from mission_preflight import run_preflight
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
     DUAL_LOOKAHEAD_STATE_SCHEMA,
-    PAPER_LOOKAHEAD_STATE_SCHEMA,
     STATE_SCHEMA,
     _build_world,
     load_run_context,
+    paper_lookahead_state_schema,
     rollout,
     selection_key,
 )
@@ -340,12 +340,42 @@ def create_parser():
         help="comma-separated precomputed 8-point order; overrides sequence_method",
     )
     parser.add_argument("--variant", choices=World.VARIANTS, default="baseline",
-                        help="ablation: baseline (absolute heading), A (target-relative heading), AB (A + map neighborhood)")
+                        help="ablation: baseline (absolute heading), A (target-relative heading), "
+                             "AB (A + map ring), paper_lookahead (12D dual-map path summary)")
     parser.add_argument(
         "--map_neighborhood_steps",
         type=int,
         default=1,
-        help="look-ahead horizon in 0.1 s control steps for the AB map ring",
+        help="legacy look-ahead horizon in 0.1 s control steps; for "
+             "paper_lookahead it is the default L when --lookahead_samples "
+             "is omitted",
+    )
+    lookahead_group = parser.add_mutually_exclusive_group()
+    lookahead_group.add_argument(
+        "--lookahead_enabled",
+        action="store_true",
+        help="explicitly enable paper_lookahead queries (the default for "
+             "variant=paper_lookahead)",
+    )
+    lookahead_group.add_argument(
+        "--disable_lookahead",
+        action="store_true",
+        help="keep a 12D paper_lookahead observation but zero the four "
+             "direction features and skip all lookahead map queries",
+    )
+    parser.add_argument(
+        "--lookahead_directions",
+        type=int,
+        default=None,
+        help="number J of uniformly spaced paper_lookahead directions "
+             "(default: 8)",
+    )
+    parser.add_argument(
+        "--lookahead_samples",
+        type=int,
+        default=None,
+        help="number L of 2 m samples per paper_lookahead direction "
+             "(default: map_neighborhood_steps)",
     )
     parser.add_argument("--device", default=None,
                         help="training device override, e.g. cuda or mps")
@@ -532,6 +562,43 @@ if not 0.0 < args.heading_residual_limit_deg <= 180.0:
     parser.error("--heading_residual_limit_deg must be in (0, 180]")
 if args.map_neighborhood_steps <= 0:
     parser.error("--map_neighborhood_steps must be positive")
+if args.lookahead_directions is not None and args.lookahead_directions <= 0:
+    parser.error("--lookahead_directions must be positive")
+if args.lookahead_samples is not None and args.lookahead_samples <= 0:
+    parser.error("--lookahead_samples must be positive")
+if args.variant == "paper_lookahead":
+    if args.disable_lookahead and (
+        args.lookahead_directions is not None
+        or args.lookahead_samples is not None
+    ):
+        parser.error(
+            "--lookahead_directions/--lookahead_samples cannot be combined "
+            "with --disable_lookahead"
+        )
+    lookahead_enabled = not bool(args.disable_lookahead)
+    lookahead_directions = (
+        World.NEIGHBOR_DIRECTIONS
+        if args.lookahead_directions is None
+        else int(args.lookahead_directions)
+    )
+    lookahead_samples = (
+        int(args.map_neighborhood_steps)
+        if args.lookahead_samples is None
+        else int(args.lookahead_samples)
+    )
+else:
+    if (
+        args.lookahead_enabled
+        or args.disable_lookahead
+        or args.lookahead_directions is not None
+        or args.lookahead_samples is not None
+    ):
+        parser.error(
+            "lookahead options require --variant paper_lookahead"
+        )
+    lookahead_enabled = False
+    lookahead_directions = None
+    lookahead_samples = None
 if not 0.0 <= args.navigation_speed_floor_mps <= PROTOCOL.speed_max_mps:
     parser.error("--navigation_speed_floor_mps is outside the legal speed range")
 if args.navigation_goal_radius_m <= 0.0:
@@ -757,6 +824,12 @@ if FINAL_PROTOCOL:
     world_kwargs["allow_budget_override"] = bool(
         args.allow_qos_budget_override
     )
+if args.variant == "paper_lookahead":
+    world_kwargs.update(
+        lookahead_enabled=lookahead_enabled,
+        lookahead_directions=lookahead_directions,
+        lookahead_samples=lookahead_samples,
+    )
 world = World(**world_kwargs)
 training_reward_config = reward_config_from_args(args)
 world.PROGRESS_WEIGHT = float(training_reward_config.progress_weight)
@@ -799,6 +872,18 @@ if args.preflight_only:
 
 (output_paths["root"] / "run_config.json").write_text(json.dumps({
     **vars(args), "state_dim": s_dim, "order": trave_order, "payloads_mb": payloads.tolist(),
+    "map_neighborhood_steps": int(world.map_neighborhood_steps),
+    "lookahead_enabled": bool(world.lookahead_enabled),
+    "lookahead_directions": (
+        int(world.lookahead_directions)
+        if world.lookahead_enabled
+        else None
+    ),
+    "lookahead_samples": (
+        int(world.lookahead_samples)
+        if world.lookahead_enabled
+        else None
+    ),
     "map_hashes": preflight["map_hashes"], "sequence_method": sequence_meta["method"],
     "sequence_meta": sequence_meta,
     "preflight_success": bool(preflight["success"]),
@@ -808,7 +893,19 @@ if args.preflight_only:
     "state_schema": (
         A2G_BLIND_STATE_SCHEMA
         if args.a2g_blind
-        else PAPER_LOOKAHEAD_STATE_SCHEMA
+        else paper_lookahead_state_schema(
+            enabled=world.lookahead_enabled,
+            directions=(
+                World.NEIGHBOR_DIRECTIONS
+                if world.lookahead_directions is None
+                else world.lookahead_directions
+            ),
+            samples=(
+                World.PAPER_LOOKAHEAD_SAMPLES
+                if world.lookahead_samples is None
+                else world.lookahead_samples
+            ),
+        )
         if args.variant == "paper_lookahead"
         else DUAL_LOOKAHEAD_STATE_SCHEMA
         if args.variant == "AB"

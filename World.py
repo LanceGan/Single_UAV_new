@@ -4,6 +4,7 @@ import os
 import sys
 import math
 import copy
+import time
 from fixed_radio_maps import FixedRadioMaps
 from numpy import linalg as LA
 from rural_world import Rural_world
@@ -36,7 +37,8 @@ class World(object):
     PROGRESS_SPEED_WEIGHT = 0.0
     # Variants: baseline = absolute heading; A = target-relative heading;
     # AB = legacy target-frame ring extrema (14D);
-    # paper_lookahead = J=8, L=5 path-summary directions (12D).
+    # paper_lookahead = configurable dual-map path-summary directions (12D).
+    # The historical default remains J=8 and L=5.
     VARIANTS = ("baseline", "A", "AB", "paper_lookahead")
     BASE_STATE_DIM = 8
     NEIGHBOR_DIRECTIONS = 8
@@ -76,7 +78,10 @@ class World(object):
                  infeasible_completion_penalty=None,
                  acceptance_radius_override_m=None,
                  arrival_mode="segment",
-                 allow_incomplete_inspection_progress=False):
+                 allow_incomplete_inspection_progress=False,
+                 lookahead_enabled=None,
+                 lookahead_directions=None,
+                 lookahead_samples=None):
         if variant not in self.VARIANTS:
             raise ValueError(f"unknown variant {variant!r}; expected one of {self.VARIANTS}")
         if qos_enforcement not in self.QOS_ENFORCEMENT_MODES:
@@ -121,13 +126,47 @@ class World(object):
         self.map_neighborhood_steps = int(map_neighborhood_steps)
         if self.map_neighborhood_steps <= 0:
             raise ValueError("map_neighborhood_steps must be positive")
-        if (
-            self.paper_lookahead
-            and self.map_neighborhood_steps != self.PAPER_LOOKAHEAD_SAMPLES
-        ):
-            raise ValueError(
-                "paper_lookahead requires exactly five samples per direction"
+        lookahead_options_supplied = any(
+            value is not None
+            for value in (
+                lookahead_enabled,
+                lookahead_directions,
+                lookahead_samples,
             )
+        )
+        if self.paper_lookahead:
+            self.lookahead_enabled = (
+                True
+                if lookahead_enabled is None
+                else bool(lookahead_enabled)
+            )
+            self.lookahead_directions = int(
+                self.NEIGHBOR_DIRECTIONS
+                if lookahead_directions is None
+                else lookahead_directions
+            )
+            self.lookahead_samples = int(
+                self.map_neighborhood_steps
+                if lookahead_samples is None
+                else lookahead_samples
+            )
+            if self.lookahead_directions <= 0:
+                raise ValueError(
+                    "lookahead_directions must be positive"
+                )
+            if self.lookahead_samples <= 0:
+                raise ValueError("lookahead_samples must be positive")
+            # Keep the legacy attribute aligned with the effective paper
+            # lookahead sample count.
+            self.map_neighborhood_steps = self.lookahead_samples
+        else:
+            if lookahead_options_supplied:
+                raise ValueError(
+                    "lookahead options require variant='paper_lookahead'"
+                )
+            self.lookahead_enabled = False
+            self.lookahead_directions = None
+            self.lookahead_samples = None
         if self.paper_lookahead and protocol_mode != "final":
             raise ValueError("paper_lookahead requires the final protocol")
         # Weighted objective w1*T + w2*tau; (0.5, 0.5) reproduces the legacy
@@ -313,6 +352,8 @@ class World(object):
         self.current_g2a_bs = None
         self.g2a_bs_override = None
         self.g2a_handover_count = 0
+        self.lookahead_query_count = 0
+        self.last_lookahead_stats = self._disabled_lookahead_stats()
         self.g2a_selected_bs_counts = np.zeros(
             self.G2A_BS_STATE_DIM,
             dtype=int,
@@ -526,23 +567,50 @@ class World(object):
             s[11:13] = directions[safest_g2a]
             s[13] = g2a_values[safest_g2a]
         elif self.paper_lookahead:
-            g2a_direction, a2g_direction = (
-                self._paper_lookahead_directions()
-            )
-            s[8:10] = g2a_direction
-            if self.data_size > 1e-12:
-                s[10:12] = a2g_direction
+            if self.lookahead_enabled:
+                g2a_direction, a2g_direction = (
+                    self._paper_lookahead_directions()
+                )
+                s[8:10] = g2a_direction
+                if self.data_size > 1e-12:
+                    s[10:12] = a2g_direction
+            else:
+                # Preserve the 12D observation contract while skipping all
+                # lookahead sampling and radio-map queries.
+                self.last_lookahead_stats = self._disabled_lookahead_stats()
         self._write_g2a_bs_state(s)
         return s
+
+    def _disabled_lookahead_stats(self):
+        return {
+            "enabled": False,
+            "configured_directions": (
+                None
+                if self.lookahead_directions is None
+                else int(self.lookahead_directions)
+            ),
+            "configured_samples": (
+                None
+                if self.lookahead_samples is None
+                else int(self.lookahead_samples)
+            ),
+            "valid_directions": 0,
+            "valid_samples": 0,
+            "map_queries": 0,
+            "elapsed_s": 0.0,
+        }
 
     def _paper_lookahead_directions(
         self,
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Exact J=8, L=5 dual-map lookahead used by the paper candidate."""
+        """Return configured dual-map direction summaries and runtime stats."""
         if not self.paper_lookahead:
             raise RuntimeError("paper lookahead queried on another variant")
-        directions_count = self.NEIGHBOR_DIRECTIONS
-        sample_count = self.PAPER_LOOKAHEAD_SAMPLES
+        if not self.lookahead_enabled:
+            raise RuntimeError("paper lookahead is disabled")
+        started = time.perf_counter()
+        directions_count = self.lookahead_directions
+        sample_count = self.lookahead_samples
         angles = (
             np.arange(directions_count, dtype=float)
             * (2.0 * math.pi / directions_count)
@@ -573,6 +641,15 @@ class World(object):
             & (samples[..., 1] <= self.max_y)
         ).all(axis=1)
         if not np.any(valid):
+            self.last_lookahead_stats = {
+                "enabled": True,
+                "configured_directions": directions_count,
+                "configured_samples": sample_count,
+                "valid_directions": 0,
+                "valid_samples": 0,
+                "map_queries": 0,
+                "elapsed_s": time.perf_counter() - started,
+            }
             zero = np.zeros(2, dtype=float)
             return zero, zero.copy()
         valid_directions = np.flatnonzero(valid)
@@ -583,6 +660,7 @@ class World(object):
         upload_rates = (
             self.radio_maps.a2g_nominal_rate_mb_s_batch(points_m)
         )
+        self.lookahead_query_count += 1
         outage_scores = np.full(
             directions_count,
             np.inf,
@@ -603,7 +681,18 @@ class World(object):
         )
         safest_g2a = int(np.argmin(outage_scores))
         best_a2g = int(np.argmax(rate_scores))
-        return directions[safest_g2a].copy(), directions[best_a2g].copy()
+        g2a_direction = directions[safest_g2a].copy()
+        a2g_direction = directions[best_a2g].copy()
+        self.last_lookahead_stats = {
+            "enabled": True,
+            "configured_directions": directions_count,
+            "configured_samples": sample_count,
+            "valid_directions": int(np.count_nonzero(valid)),
+            "valid_samples": int(np.count_nonzero(valid) * sample_count),
+            "map_queries": 1,
+            "elapsed_s": time.perf_counter() - started,
+        }
+        return g2a_direction, a2g_direction
 
     def action_to_absolute(self, action):
         """Convert a policy action to the absolute [heading, distance] World executes."""

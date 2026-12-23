@@ -164,6 +164,160 @@ def test_final_dual_lookahead_context_uses_five_steps(tmp_path):
     assert world.state_dim == 14
 
 
+def _paper_lookahead_config():
+    from evaluate_policy import PAPER_LOOKAHEAD_STATE_SCHEMA
+
+    config = _final_config()
+    config.update(
+        {
+            "state_dim": 12,
+            "variant": "paper_lookahead",
+            "map_neighborhood_steps": 5,
+            "state_schema": PAPER_LOOKAHEAD_STATE_SCHEMA,
+            "a2g_blind": False,
+        }
+    )
+    return config
+
+
+def test_legacy_paper_lookahead_config_defaults_to_eight_by_five(tmp_path):
+    from evaluate_policy import _build_world, load_run_context
+
+    config = _paper_lookahead_config()
+    assert "lookahead_enabled" not in config
+    assert "lookahead_directions" not in config
+    assert "lookahead_samples" not in config
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+
+    context = load_run_context(tmp_path)
+    world = _build_world(context)
+
+    assert context.lookahead_enabled is True
+    assert context.lookahead_directions == 8
+    assert context.lookahead_samples == 5
+    assert context.map_neighborhood_steps == 5
+    assert world.lookahead_enabled is True
+    assert world.lookahead_directions == 8
+    assert world.lookahead_samples == 5
+    assert world.state_dim == 12
+
+
+def test_configurable_paper_lookahead_context_round_trips(tmp_path):
+    from evaluate_policy import (
+        PAPER_LOOKAHEAD_CONFIGURABLE_STATE_SCHEMA,
+        _build_world,
+        load_run_context,
+    )
+
+    config = _paper_lookahead_config()
+    config.update(
+        {
+            "map_neighborhood_steps": 3,
+            "lookahead_enabled": True,
+            "lookahead_directions": 4,
+            "lookahead_samples": 3,
+            "state_schema": PAPER_LOOKAHEAD_CONFIGURABLE_STATE_SCHEMA,
+        }
+    )
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+
+    context = load_run_context(tmp_path)
+    world = _build_world(context)
+
+    assert context.lookahead_enabled is True
+    assert context.lookahead_directions == 4
+    assert context.lookahead_samples == 3
+    assert context.map_neighborhood_steps == 3
+    assert world.lookahead_directions == 4
+    assert world.lookahead_samples == 3
+    assert world.state_dim == 12
+
+
+def test_disabled_paper_lookahead_context_keeps_12d_placeholder(tmp_path):
+    from evaluate_policy import (
+        PAPER_LOOKAHEAD_DISABLED_STATE_SCHEMA,
+        _build_world,
+        load_run_context,
+    )
+
+    config = _paper_lookahead_config()
+    config.update(
+        {
+            "lookahead_enabled": False,
+            "lookahead_directions": None,
+            "lookahead_samples": None,
+            "state_schema": PAPER_LOOKAHEAD_DISABLED_STATE_SCHEMA,
+        }
+    )
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+
+    context = load_run_context(tmp_path)
+    world = _build_world(context)
+    state, _ = world.reset()
+
+    assert context.lookahead_enabled is False
+    assert context.lookahead_directions is None
+    assert context.lookahead_samples is None
+    assert world.lookahead_enabled is False
+    assert world.state_dim == 12
+    np.testing.assert_array_equal(state[8:12], np.zeros(4))
+
+
+def test_disabled_paper_lookahead_rejects_active_j_l_fields(tmp_path):
+    from evaluate_policy import (
+        PAPER_LOOKAHEAD_DISABLED_STATE_SCHEMA,
+        load_run_context,
+    )
+
+    config = _paper_lookahead_config()
+    config.update(
+        {
+            "lookahead_enabled": False,
+            "lookahead_directions": 8,
+            "lookahead_samples": 5,
+            "state_schema": PAPER_LOOKAHEAD_DISABLED_STATE_SCHEMA,
+        }
+    )
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="disabled paper_lookahead"):
+        load_run_context(tmp_path)
+
+
+def test_configured_paper_lookahead_rejects_legacy_schema_label(tmp_path):
+    from evaluate_policy import PAPER_LOOKAHEAD_STATE_SCHEMA, load_run_context
+
+    config = _paper_lookahead_config()
+    config.update(
+        {
+            "map_neighborhood_steps": 3,
+            "lookahead_enabled": True,
+            "lookahead_directions": 4,
+            "lookahead_samples": 3,
+            "state_schema": PAPER_LOOKAHEAD_STATE_SCHEMA,
+        }
+    )
+    (tmp_path / "run_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="state schema"):
+        load_run_context(tmp_path)
+
+
 def test_final_context_without_arrival_fields_replays_frozen_segment_protocol(tmp_path):
     from evaluate_policy import load_run_context
 

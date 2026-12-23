@@ -847,6 +847,29 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
         != profile.map_neighborhood_steps
     ):
         return False
+    if profile.variant == "paper_lookahead":
+        stored_lookahead_enabled = config.get("lookahead_enabled")
+        if (
+            stored_lookahead_enabled is not None
+            and not bool(stored_lookahead_enabled)
+        ):
+            return False
+        if config.get("lookahead_directions") not in (
+            None,
+            8,
+        ):
+            return False
+        if config.get("lookahead_samples") not in (
+            None,
+            profile.map_neighborhood_steps,
+        ):
+            return False
+    elif (
+        bool(config.get("lookahead_enabled", False))
+        or config.get("lookahead_directions") is not None
+        or config.get("lookahead_samples") is not None
+    ):
+        return False
     if not _close(config.get("acceptance_radius_m"), profile.acceptance_radius_m):
         return False
     if config.get("arrival_mode") != profile.arrival_mode:
