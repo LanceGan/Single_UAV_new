@@ -11,8 +11,10 @@
 - v15 不会覆盖 v14 的 1000 episode、seed=1、旧 Medium/High 分布和旧
   DRM profile，因此现有 v14 结果仍可复现。
 - runner 已通过 `SIMULATION_PROTOCOL_VERSION=v15` 接入 v15 protocol 与
-  v15 profiles；Mac DRM-HO 三档因确定性评估持续超时、未访问巡检点而中止，
-  失败现场已保留。
+  v15 profiles；absolute-heading 首轮尝试因确定性评估持续超时、始终
+  `0/8` 巡检点而中止，失败现场保留。当前 v2 已恢复 v14 相对航向并完成
+  四个学习算法、三档数据的 100-episode 短测，结果见
+  `V15_FORMAL_EXPERIMENT_READINESS.md`。
 
 ## 2. v15 数据分布
 
@@ -46,8 +48,8 @@ High 是代表性 High 交换点 6、7 后得到的分布。
 
 ## 4. v15 DRM-HO 已配置的 non-lookahead 改动
 
-- heading representation：`absolute`
-- heading range：\([-\pi,\pi]\)，无目标方位锥
+- heading representation：恢复 v14 的 `target_bearing_residual`，目标方位
+  残差范围 \(\pm30^\circ\)
 - remote speed floor：`5 m/s`
 - upload-tightening slowdown：关闭，`a2g_upload_slowdown_speed_mps=0`
 
@@ -67,16 +69,17 @@ High 是代表性 High 交换点 6、7 后得到的分布。
 ## 5. 航向参数化澄清
 
 v14 中连续学习器使用目标方位残差 ±30°，SA-D3QN 使用目标方位 ±30°
-动作 mask。这只是早期帮助训练的归纳偏置，不是会议论文动作定义，也会阻止
-UAV 向地图两侧大角度绕行。
+动作 mask。v15 曾尝试改为完整航向动作空间，但 absolute-heading actor 在
+当前初始化与探索配置下无法进入首个巡检点验收圆盘：确定性评估从第 25
+轮起始终为 `0/8` 巡检点、`0 MB` 上传并最终超时。v15 v2 因此恢复 v14
+航向参数化：
 
-v15 所有学习型方法恢复完整航向动作空间：
-
-- DRM-HO、EEGA-TD3、CAPUD-PPO、CA-TD3：`absolute`，
-  \([-\pi,\pi]\)，不再创建 residual heading head；
-- SA-D3QN：保留 8 个全向航向 × 4 档速度，移除目标方位 mask；
-- 目标相对向量和 progress reward 继续负责导航，但不阻止绕行、悬停或暂时
-  远离目标。
+- DRM-HO、EEGA-TD3、CAPUD-PPO、CA-TD3：恢复
+  `target_bearing_residual` 与 ±30° residual cone；
+- 连续算法仍返回 World 需要的绝对 `[speed, heading]` 动作，只是网络内部
+  以目标方位为基准预测残差；
+- SA-D3QN：保留 v15 的 8 航向 × 4 档速度动作 schema，但恢复 v14 的
+  ±30° 目标方位 mask。
 
 ### v15 统一探索配置
 
@@ -129,14 +132,14 @@ v14 的 legacy 行为保持为 Trainer 默认值；以下修复仅在
 的状态公平性；先通过 v15 短测验证 on-policy 探索、奖励尺度与终止激励修复。
 
 v15 SA-D3QN 已强制匹配
-`hover + 8 航向 × {5,10,15,20} m/s` 新动作 schema，并将目标 mask 设为
-180°，允许完整航向圆。
+`hover + 8 航向 × {5,10,15,20} m/s` 新动作 schema，并恢复 v14 的
+30° 目标方位 mask。
 
 ## 8. v15 正式实验入口
 
 ```bash
 SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
-  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1 \
+  --output_root journal_results/e5-official-v15-relative-heading-high-exploration-v1 \
   --parallel 3 --plan_only
 ```
 

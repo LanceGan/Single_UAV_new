@@ -14,7 +14,7 @@ from discrete_actions import FINAL_ACTION_SCHEMA
 
 PROFILE_VERSION = (
     "e5-official-v15-priga2-hotspots-3000ep-seed42-"
-    "paper-lookahead-absolute-heading-high-exploration"
+    "paper-lookahead-relative-heading-high-exploration-v2"
 )
 
 DRM_HO_V15_PROFILE = replace(
@@ -23,8 +23,8 @@ DRM_HO_V15_PROFILE = replace(
     state_dim=12,
     variant="paper_lookahead",
     map_neighborhood_steps=5,
-    heading_representation="absolute",
-    heading_residual_limit_deg=None,
+    heading_representation="target_bearing_residual",
+    heading_residual_limit_deg=30.0,
     random_heading_residual_init=False,
     navigation_speed_floor_mps=5.0,
     exploration_strategy="scheduled_adaptive",
@@ -49,9 +49,9 @@ DRM_HO_V15_PROFILE = replace(
 EEGA_TD3_V15_PROFILE = replace(
     v14.EEGA_TD3_REPAIR_PROFILE,
     name="eega_td3_v15",
-    heading_representation="absolute",
-    heading_residual_limit_deg=None,
-    random_heading_residual_init=False,
+    heading_representation="target_bearing_residual",
+    heading_residual_limit_deg=30.0,
+    random_heading_residual_init=True,
     exploration_strategy="scheduled_adaptive",
     exploration_angle_start_rad=0.35,
     exploration_angle_end_rad=0.15,
@@ -67,9 +67,9 @@ EEGA_TD3_V15_PROFILE = replace(
 CAPUD_PPO_V15_PROFILE = replace(
     v14.CAPUD_PPO_E5_PROFILE,
     name="capud_ppo_v15",
-    heading_representation="absolute",
-    heading_residual_limit_deg=None,
-    random_heading_residual_init=False,
+    heading_representation="target_bearing_residual",
+    heading_residual_limit_deg=30.0,
+    random_heading_residual_init=True,
     capud_exploration_mode="policy_std",
     capud_auxiliary_reward_scale=0.01,
     capud_zone_reward_magnitude=2.0,
@@ -90,7 +90,7 @@ SA_D3QN_V15_PROFILE = replace(
     v14.SA_D3QN_REPAIR_PROFILE,
     name="sa_d3qn_v15",
     discrete_action_schema=FINAL_ACTION_SCHEMA,
-    navigation_heading_limit_deg=180.0,
+    navigation_heading_limit_deg=30.0,
     epsilon_end=0.15,
     epsilon_schedule="episode",
     epsilon_decay_fraction=0.65,
@@ -99,9 +99,9 @@ SA_D3QN_V15_PROFILE = replace(
 CA_TD3_BLIND_V15_PROFILE = replace(
     v14.CA_TD3_E5_BLIND_PROFILE,
     name="ca_td3_e5_blind_v15",
-    heading_representation="absolute",
-    heading_residual_limit_deg=None,
-    random_heading_residual_init=False,
+    heading_representation="target_bearing_residual",
+    heading_residual_limit_deg=30.0,
+    random_heading_residual_init=True,
     exploration_strategy="scheduled_adaptive",
     exploration_angle_start_rad=0.35,
     exploration_angle_end_rad=0.15,
@@ -175,17 +175,18 @@ def validate_v15_profiles() -> None:
         CA_TD3_BLIND_V15_PROFILE,
     )
     for profile in continuous_profiles:
-        if profile.heading_representation != "absolute":
+        if profile.heading_representation != "target_bearing_residual":
             raise ValueError(
-                f"{profile.name} must use unconstrained absolute heading"
+                f"{profile.name} must use v14 target-bearing residual heading"
             )
-        if profile.heading_residual_limit_deg is not None:
+        if profile.heading_residual_limit_deg != 30.0:
             raise ValueError(
-                f"{profile.name} must not use a heading residual cone"
+                f"{profile.name} must use a 30-degree heading residual cone"
             )
-        if profile.random_heading_residual_init:
+        expected_random_init = profile is not DRM_HO_V15_PROFILE
+        if profile.random_heading_residual_init != expected_random_init:
             raise ValueError(
-                f"{profile.name} must not initialize a residual heading head"
+                f"{profile.name} residual heading initialization drifted"
             )
     for profile in (
         DRM_HO_V15_PROFILE,
@@ -245,8 +246,8 @@ def validate_v15_profiles() -> None:
         raise ValueError(
             "v15 SA-D3QN must use the 8-heading x 4-speed action schema"
         )
-    if SA_D3QN_V15_PROFILE.navigation_heading_limit_deg != 180.0:
-        raise ValueError("v15 SA-D3QN must allow the full heading circle")
+    if SA_D3QN_V15_PROFILE.navigation_heading_limit_deg != 30.0:
+        raise ValueError("v15 SA-D3QN must restore the v14 30-degree mask")
     if (
         SA_D3QN_V15_PROFILE.epsilon_schedule != "episode"
         or SA_D3QN_V15_PROFILE.epsilon_end != 0.15

@@ -13,44 +13,41 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from final_launch_profiles import (
-    PROFILE_VERSION,
-    profile_metadata,
-    run_config_matches_profile,
-)
 from run_final_e5 import (
     ORDER_CACHE_SCHEMA,
     PIPELINES,
     ROOT,
     _protocol_map_hashes,
     build_command,
+    launch_profiles,
+    official_pipelines,
     order_source_fingerprint,
     pipeline_profile,
     run_dir,
+    solve_orders,
 )
 from simulation_protocol import PROTOCOL
 
 
 GATE_EPISODES = 100
 GATE_EVAL_INTERVAL = 5
-GATE_ROOT = (
-    ROOT
-    / "journal_results"
-    / "e5-official-v12-b2-medium700-1000ep-v1"
-    / "full-mission-gates-v1"
+PROFILE_VERSION = launch_profiles.PROFILE_VERSION
+profile_metadata = launch_profiles.profile_metadata
+run_config_matches_profile = launch_profiles.run_config_matches_profile
+IS_V15 = PROFILE_VERSION.startswith("e5-official-v15")
+GATE_ROOT = ROOT / "journal_results" / (
+    "e5-v15-relative-heading-short-100ep-v1/full-mission-gates-v1"
+    if IS_V15
+    else (
+        "e5-official-v12-b2-medium700-1000ep-v1/"
+        "full-mission-gates-v1"
+    )
 )
-ORDERS_PATH = (
-    ROOT
-    / "journal_results"
-    / "e5-official-v12-b2-medium700-1000ep-v1"
-    / "orders.json"
-)
-GATE_PIPELINES = (
-    "drm_ho",
-    "distance_tsp_ca_td3",
-    "eega_td3",
-    "capud_g2a_tsp_ppo",
-    "sa_d3qn",
+ORDERS_PATH = GATE_ROOT.parent / "orders.json"
+GATE_PIPELINES = tuple(
+    pipeline.pipeline_id
+    for pipeline in official_pipelines()
+    if pipeline.trainer != "deterministic_mco"
 )
 BOUNDARY_SAFE_PIPELINES = (
     "drm_ho",
@@ -77,6 +74,8 @@ class GateJob:
 
 
 def _load_orders() -> dict:
+    if not ORDERS_PATH.is_file():
+        return solve_orders(ORDERS_PATH.parent)
     payload = json.loads(ORDERS_PATH.read_text(encoding="utf-8"))
     if payload.get("protocol_version") != PROTOCOL.version:
         raise ValueError("cached order protocol is stale")

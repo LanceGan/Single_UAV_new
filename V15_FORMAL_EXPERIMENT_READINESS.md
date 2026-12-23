@@ -3,9 +3,9 @@
 ## Frozen runtime
 
 - `SIMULATION_PROTOCOL_VERSION=v15`
-- Protocol: `paper-final-v13-absolute-high-exploration-3000ep-seed42`
+- Protocol: `paper-final-v13-relative-high-exploration-3000ep-seed42`
 - Profiles:
-  `e5-official-v15-priga2-hotspots-3000ep-seed42-paper-lookahead-absolute-heading-high-exploration`
+  `e5-official-v15-priga2-hotspots-3000ep-seed42-paper-lookahead-relative-heading-high-exploration-v2`
 - Episodes: 3000
 - Seed: 42
 - Geometry: unchanged v14 start/end and 8 inspection points
@@ -30,9 +30,10 @@ Distance-TSP+CA-TD3 is excluded. The v15 runner generates 15 jobs:
 
 ## Unified action and exploration settings
 
-- DRM-HO, EEGA-TD3, CAPUD-PPO, CA-TD3: absolute full-circle heading
-  \([-\\pi,\\pi]\), no target-bearing residual cone.
-- SA-D3QN: full-circle 8 headings x 4 speeds, heading mask 180 degrees.
+- DRM-HO, EEGA-TD3, CAPUD-PPO, CA-TD3: v14
+  `target_bearing_residual` heading with a ±30° residual cone.
+- SA-D3QN: v15 8-heading x 4-speed action schema with the v14 ±30°
+  target-bearing heading mask.
 - TD3 family: scheduled adaptive noise, heading 0.35 -> 0.15 rad, speed
   1.5 -> 0.75 m/s, decay over 65% episodes, stagnation boost up to 2x.
 - CAPUD-PPO: policy-internal `policy_std`; initial log-std `[-1.2, 0.15]`,
@@ -40,28 +41,53 @@ Distance-TSP+CA-TD3 is excluded. The v15 runner generates 15 jobs:
   progress reward.
 - SA-D3QN: episode-based epsilon 1 -> 0.15 over 65% episodes, then 0.15.
 
+## V14-to-V15 configuration delta
+
+| Area | V14 | V15 |
+|---|---|---|
+| Training budget and seed | 1000 episodes, seed 1 | 3000 episodes, seed 42 |
+| Payloads | V14 Low/Medium/High | Low unchanged; v15 replaces Medium and High with the hotspot distributions above |
+| Heading | Continuous learners use target-bearing residual ±30°; SA-D3QN uses a 30° target-bearing mask | First attempt used absolute full-circle heading and failed with 0/8 visits; current v2 restores the V14 heading settings while retaining the 8x4 discrete grid |
+| Continuous exploration | `guided` with `guide_prob=0`, equivalent to the default linear noise schedule | `scheduled_adaptive`: angle 0.35 -> 0.15 rad, speed 1.5 -> 0.75 m/s over 65% episodes, plus stagnation boost up to 2x |
+| DRM-HO state | 8D current state, no local map look-ahead | 12D state with 8 directions x 5 look-ahead samples |
+| DRM-HO speed floor | 10 m/s remote floor with upload-tightening slowdown available at 5 m/s | 5 m/s remote floor; upload-tightening slowdown disabled |
+| DRM-HO A2G weights | potential 20, upload margin 100, upload rate 10 | potential 5, upload margin 20, upload rate 5 |
+| CAPUD-PPO | legacy post-sample noise and legacy auxiliary reward scale | on-policy `policy_std`, unified auxiliary reward scale, capped outage penalty, stronger termination/unvisited penalties |
+| SA-D3QN | hover + 16 headings x {10, 20} m/s, 30° mask | hover + 8 headings x {5, 10, 15, 20} m/s, episode epsilon schedule, v14 30° mask |
+
+The failed absolute-heading attempt began in
+`journal_results/e5-official-v15-absolute-high-exploration-v1`. Its continuous
+actors initialize near `0 rad`, while the start-to-first-inspection-point
+bearing is about 16°; under the configured exploration, deterministic
+evaluations remained at the timeout with `0/8` inspection points and `0 MB`
+uploaded. The same failure was already visible in the earlier
+`e5-final-six-gates-v4-absolute-heading` short gate. The relative-heading v2
+profiles are therefore the only v15 profiles eligible for new training.
+
 ## Three-machine assignment
 
-All machines must use commit `be2d31a` or a newer commit on
+All machines must use the relative-heading-v2 commit or a newer commit on
 `feat/final-mac` and set `SIMULATION_PROTOCOL_VERSION=v15`. Do not split one
-pipeline's Low/Medium/High jobs across machines. Each machine uses its own
-output root:
+pipeline's Low/Medium/High jobs across machines. Old
+`e5-official-v15-absolute-high-exploration-v1` outputs are retained as failed
+provenance and must not be resumed or mixed with the relative-heading run.
+Each machine uses its own output root:
 
 | Machine | Pipelines | Jobs | Output root | Concurrency |
 |---|---|---:|---|---|
-| Mac | DRM-HO | 3 learning | `journal_results/e5-official-v15-absolute-high-exploration-v1/mac` | 3 CPU workers |
-| Win1 | CAPUD-PPO, SA-D3QN | 6 learning | `journal_results/e5-official-v15-absolute-high-exploration-v1/win1` | 3 CUDA workers |
-| Win2 | EEGA-TD3, MCO-A*+EEAP-PSO | 3 learning + 3 deterministic | `journal_results/e5-official-v15-absolute-high-exploration-v1/win2` | 3 CPU workers |
+| Mac | DRM-HO | 3 learning | `journal_results/e5-official-v15-relative-heading-high-exploration-v1/mac` | 3 CPU workers |
+| Win1 | CAPUD-PPO, SA-D3QN | 6 learning | `journal_results/e5-official-v15-relative-heading-high-exploration-v1/win1` | 3 CUDA workers |
+| Win2 | EEGA-TD3, MCO-A*+EEAP-PSO | 3 learning + 3 deterministic | `journal_results/e5-official-v15-relative-heading-high-exploration-v1/win2` | 3 CPU workers |
 
-Mac must not be assigned CAPUD, EEGA, SA-D3QN, or MCO-A*. Win1 must pull at
-least `be2d31a` before starting SA-D3QN so that its live TensorBoard reward
-curve and episode-level loss/epsilon history are recorded.
+Mac must not be assigned CAPUD, EEGA, SA-D3QN, or MCO-A*. Win1 must pull the
+relative-heading-v2 commit before starting SA-D3QN so that both the restored
+30° mask and live TensorBoard reward curve are present.
 
 Mac (DRM-HO):
 
 ```bash
 SIMULATION_PROTOCOL_VERSION=v15 PYTHONUNBUFFERED=1 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1/mac \
+  --output_root journal_results/e5-official-v15-relative-heading-high-exploration-v1/mac \
   --pipeline drm_ho \
   --levels low medium high \
   --parallel 3 \
@@ -76,7 +102,7 @@ set OMP_NUM_THREADS=1
 set MKL_NUM_THREADS=1
 set NUMEXPR_NUM_THREADS=1
 python run_final_e5.py ^
-  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1/win1 ^
+  --output_root journal_results/e5-official-v15-relative-heading-high-exploration-v1/win1 ^
   --pipeline capud_g2a_tsp_ppo ^
   --pipeline sa_d3qn ^
   --levels low medium high ^
@@ -92,7 +118,7 @@ set OMP_NUM_THREADS=1
 set MKL_NUM_THREADS=1
 set NUMEXPR_NUM_THREADS=1
 python run_final_e5.py ^
-  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1/win2 ^
+  --output_root journal_results/e5-official-v15-relative-heading-high-exploration-v1/win2 ^
   --pipeline eega_td3 ^
   --pipeline mco_astar_eeap_pso ^
   --levels low medium high ^
@@ -106,23 +132,55 @@ Each machine may first add `--plan_only` and verify that its
 
 ## Validation performed
 
-- Unit/integration suite: 598 passed, 14 skipped.
+- Unit/integration suite: 599 passed, 14 skipped.
+- Relative-heading v2 short-gate plan: 4 learning pipelines x 3 levels = 12
+  jobs, each with 100 episodes and evaluation interval 5.
 - v15 plan-only launcher: 15 jobs, five frameworks, Distance absent.
 - v15 low-level runtime smoke passed for DRM-HO, EEGA-TD3, CAPUD-PPO, SA-D3QN.
 - MCO-A* v15 Low planning completed and wrote a complete protocol-v15 result.
 - v14 behavior remains the default when `SIMULATION_PROTOCOL_VERSION` is unset.
 
+## Relative-heading v2 short-gate outcome
+
+The 100-episode short gate was stopped early after the remaining outcomes were
+stable. Eight jobs reached episode 100; the three DRM-HO jobs and EEGA-TD3
+High were stopped at episode 88, 88, 91, and 92 respectively, with all logs
+and checkpoints retained under
+`journal_results/e5-v15-relative-heading-short-100ep-v1`.
+
+| Algorithm | Level | Best ep. | Visits | Upload | `T` | `tau` | Outage | Outcome |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| DRM-HO | Low | 85 | 8/8 | 300/300 MB | 930.0 | 113.7 | 2.95 s | mission + QoS pass |
+| DRM-HO | Medium | 50 | 8/8 | 700/700 MB | 1000.0 | 258.8 | 5.14 s | endpoint/timeout and QoS fail |
+| DRM-HO | High | 15 | 8/8 | 1000/1000 MB | 981.5 | 370.7 | 6.33 s | mission pass, QoS fail |
+| EEGA-TD3 | Low | 5 | 8/8 | 300/300 MB | 711.7 | 109.6 | 14.80 s | mission pass, QoS fail |
+| EEGA-TD3 | Medium | 5 | 5/8 | 416.0 MB | 1000.0 | 157.7 | 21.26 s | fail |
+| EEGA-TD3 | High | 5 | 5/8 | 609.1 MB | 1000.0 | 234.9 | 15.99 s | fail |
+| CAPUD-PPO | Low | 15 | 8/8 | 300/300 MB | 421.8 | 111.6 | 19.04 s | mission pass, QoS fail |
+| CAPUD-PPO | Medium | 40 | 4/8 | 317.0 MB | 255.6 | 119.4 | 25.36 s | fail |
+| CAPUD-PPO | High | 100 | 4/8 | 465.9 MB | 291.2 | 177.8 | 20.27 s | fail |
+| SA-D3QN | Low | 30 | 8/8 | 300/300 MB | 790.9 | 114.4 | 10.79 s | mission pass, QoS fail |
+| SA-D3QN | Medium | 90 | 8/8 | 700/700 MB | 722.9 | 256.3 | 5.81 s | mission pass, QoS fail |
+| SA-D3QN | High | 15 | 7/8 | 859.4 MB | 599.9 | 327.5 | 9.45 s | fail |
+
+DRM-HO Low is the only short-gate level that already satisfies both the full
+mission and the QoS constraint. DRM-HO Medium and High have completed the
+navigation/upload portion and are close to the QoS boundary. EEGA-TD3 High
+remains at exactly 5/8 in every deterministic evaluation and its average
+speed stays at the 5 m/s remote floor, so a 7.4 km route cannot finish inside
+the 1000 s horizon without changing the speed incentive or adding G2A
+directional look-ahead.
+
 ## Launch command
 
 ```bash
 SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
-  --output_root journal_results/e5-official-v15-absolute-high-exploration-v1 \
+  --output_root journal_results/e5-official-v15-relative-heading-high-exploration-v1 \
   --plan_only
 ```
 
-Current execution status (2026-12-23): the three Mac DRM-HO jobs were stopped
-and retained for diagnosis after every deterministic evaluation timed out
-with `0/8` inspection points and `0 MB` uploaded. They stopped at Low episode
-1222, Medium episode 1234, and High episode 1263. Do not relaunch this output
-root until the policy-collapse cause is fixed. Win1 has not pushed a v15
-launch or result; Win2 reported that MCO-A* completed and EEGA-TD3 is running.
+Current execution status (2026-12-23): all Mac training processes have stopped.
+The failed absolute-heading attempt is retained under
+`journal_results/e5-official-v15-absolute-high-exploration-v1/mac`; the
+relative-heading-v2 short-gate artifacts are retained under
+`journal_results/e5-v15-relative-heading-short-100ep-v1`.

@@ -77,8 +77,8 @@ def test_v15_drm_matches_continuous_benchmark_navigation_settings():
     assert profile.variant == "paper_lookahead"
     assert profile.state_dim == 12
     assert profile.map_neighborhood_steps == 5
-    assert profile.heading_representation == "absolute"
-    assert profile.heading_residual_limit_deg is None
+    assert profile.heading_representation == "target_bearing_residual"
+    assert profile.heading_residual_limit_deg == 30.0
     assert profile.random_heading_residual_init is False
     assert profile.exploration_strategy == "scheduled_adaptive"
     assert profile.exploration_angle_start_rad == 0.35
@@ -109,9 +109,9 @@ def test_v15_priga_orders_under_upload_gap_objective():
 
 def test_v15_capud_uses_repaired_on_policy_reward_and_termination_settings():
     profile = profiles_v15.CAPUD_PPO_V15_PROFILE
-    assert profile.heading_representation == "absolute"
-    assert profile.heading_residual_limit_deg is None
-    assert profile.random_heading_residual_init is False
+    assert profile.heading_representation == "target_bearing_residual"
+    assert profile.heading_residual_limit_deg == 30.0
+    assert profile.random_heading_residual_init is True
     assert profile.capud_exploration_mode == "policy_std"
     assert profile.capud_auxiliary_reward_scale == 0.01
     assert profile.capud_zone_reward_magnitude == 2.0
@@ -164,18 +164,18 @@ def test_v15_sa_d3qn_requires_the_new_discrete_action_schema():
     assert profile.discrete_action_schema.startswith(
         "hover (0 m/s) + 8 absolute headings"
     )
-    assert profile.navigation_heading_limit_deg == 180.0
+    assert profile.navigation_heading_limit_deg == 30.0
     assert profile.epsilon_end == 0.15
     assert profile.epsilon_schedule == "episode"
     assert profile.epsilon_decay_fraction == 0.65
     args = d3qn_behavior_cli_args(profile)
-    assert args[args.index("--navigation_heading_limit_deg") + 1] == "180"
+    assert args[args.index("--navigation_heading_limit_deg") + 1] == "30"
     assert args[args.index("--epsilon_end") + 1] == "0.15"
     assert args[args.index("--epsilon_schedule") + 1] == "episode"
     assert args[args.index("--epsilon_decay_fraction") + 1] == "0.65"
 
 
-def test_v15_all_learning_methods_use_full_heading_action_space():
+def test_v15_all_learning_methods_restore_v14_relative_heading():
     profiles = (
         profiles_v15.DRM_HO_V15_PROFILE,
         profiles_v15.EEGA_TD3_V15_PROFILE,
@@ -184,10 +184,10 @@ def test_v15_all_learning_methods_use_full_heading_action_space():
     )
     for profile in profiles:
         if profile.algorithm == "d3qn":
-            assert profile.navigation_heading_limit_deg == 180.0
+            assert profile.navigation_heading_limit_deg == 30.0
         else:
-            assert profile.heading_representation == "absolute"
-            assert profile.heading_residual_limit_deg is None
+            assert profile.heading_representation == "target_bearing_residual"
+            assert profile.heading_residual_limit_deg == 30.0
 
 
 def test_v15_td3_exploration_cli_uses_unified_schedule():
@@ -199,8 +199,10 @@ def test_v15_td3_exploration_cli_uses_unified_schedule():
             *navigation_cli_args(profile),
             *sinr_behavior_cli_args(profile),
         ]
-        assert args[args.index("--heading_representation") + 1] == "absolute"
-        assert "--heading_residual_limit_deg" not in args
+        assert args[args.index("--heading_representation") + 1] == (
+            "target_bearing_residual"
+        )
+        assert args[args.index("--heading_residual_limit_deg") + 1] == "30"
         assert args[args.index("--exploration_strategy") + 1] == (
             "scheduled_adaptive"
         )
@@ -245,3 +247,70 @@ print(json.dumps({
         "sa_d3qn",
     ]
     assert payload["profile_version"] == profiles_v15.PROFILE_VERSION
+
+
+def test_v15_short_gate_covers_four_learners_at_all_levels():
+    script = """
+import json
+import run_e5_navigation_gate as gate
+
+orders = {
+    pipeline_id: {
+        level: {"order": [1, 8, 6, 5, 2, 7, 3, 4], "meta": {}}
+        for level in ("low", "medium", "high")
+    }
+    for pipeline_id in gate.GATE_PIPELINES
+}
+jobs = gate.build_jobs(
+    python="python3",
+    levels=("low", "medium", "high"),
+    orders=orders,
+)
+records = []
+for job in jobs:
+    command = list(job.command)
+    def option(flag):
+        return command[command.index(flag) + 1] if flag in command else None
+    records.append({
+        "job_id": job.job_id,
+        "episodes": option("--episodes"),
+        "eval_interval": option("--eval_interval"),
+        "heading": option("--heading_representation"),
+        "residual": option("--heading_residual_limit_deg"),
+        "d3qn_limit": option("--navigation_heading_limit_deg"),
+    })
+print(json.dumps({
+    "profile_version": gate.PROFILE_VERSION,
+    "gate_root": str(gate.GATE_ROOT),
+    "pipelines": list(gate.GATE_PIPELINES),
+    "jobs": records,
+}))
+"""
+    environment = os.environ.copy()
+    environment["SIMULATION_PROTOCOL_VERSION"] = "v15"
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=os.getcwd(),
+        env=environment,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    payload = json.loads(result.stdout)
+    assert payload["profile_version"] == profiles_v15.PROFILE_VERSION
+    assert payload["pipelines"] == [
+        "drm_ho",
+        "eega_td3",
+        "capud_g2a_tsp_ppo",
+        "sa_d3qn",
+    ]
+    assert len(payload["jobs"]) == 12
+    assert "e5-v15-relative-heading-short-100ep-v1" in payload["gate_root"]
+    for job in payload["jobs"]:
+        assert job["episodes"] == "100"
+        assert job["eval_interval"] == "5"
+        if job["job_id"].startswith("sa_d3qn/"):
+            assert job["d3qn_limit"] == "30"
+        else:
+            assert job["heading"] == "target_bearing_residual"
+            assert job["residual"] == "30"

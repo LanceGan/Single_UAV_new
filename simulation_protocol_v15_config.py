@@ -1,6 +1,6 @@
 """Immutable values that define the side-by-side v15 runtime protocol."""
 
-PROTOCOL_VERSION = "paper-final-v13-absolute-high-exploration-3000ep-seed42"
+PROTOCOL_VERSION = "paper-final-v13-relative-high-exploration-3000ep-seed42"
 TRAINING_EPISODES = 3000
 TRAINING_SEED = 42
 
