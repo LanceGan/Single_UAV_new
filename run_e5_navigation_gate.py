@@ -36,7 +36,8 @@ profile_metadata = launch_profiles.profile_metadata
 run_config_matches_profile = launch_profiles.run_config_matches_profile
 IS_V15 = PROFILE_VERSION.startswith("e5-official-v15")
 GATE_ROOT = ROOT / "journal_results" / (
-    "e5-v15-relative-heading-seed1-speedfloor10-short-100ep-v1/"
+    "e5-v15-relative-heading-seed1-speedfloor10-unified-reward-"
+    "short-100ep-v1/"
     "full-mission-gates-v1"
     if IS_V15
     else (

@@ -123,17 +123,17 @@ def test_v15_capud_uses_repaired_on_policy_reward_and_termination_settings():
     assert profile.ppo_initial_log_std_heading == 0.15
     assert profile.ppo_log_std_min_speed == -1.5
     assert profile.ppo_log_std_min_heading == -0.4
-    assert profile.contiguous_outage_penalty_cap == 1.5
-    assert profile.infeasible_penalty == 5000.0
-    assert profile.unvisited_point_penalty == 200.0
+    assert profile.contiguous_outage_penalty_cap is None
+    assert profile.infeasible_penalty == 1000.0
+    assert profile.unvisited_point_penalty == 0.0
 
     args = capud_behavior_cli_args(profile)
     assert args[args.index("--capud_exploration_mode") + 1] == "policy_std"
     assert args[args.index("--capud_auxiliary_reward_scale") + 1] == "0.01"
     assert args[args.index("--capud_progress_reward_weight") + 1] == "0"
-    assert args[args.index("--contiguous_outage_penalty_cap") + 1] == "1.5"
-    assert args[args.index("--infeasible_penalty") + 1] == "5000"
-    assert args[args.index("--unvisited_point_penalty") + 1] == "200"
+    assert "--contiguous_outage_penalty_cap" not in args
+    assert "--infeasible_penalty" not in args
+    assert "--unvisited_point_penalty" not in args
     assert args[args.index("--entropy_coef") + 1] == "0.02"
     assert args[args.index("--initial_log_std_speed") + 1] == "-1.2"
     assert args[args.index("--initial_log_std_heading") + 1] == "0.15"
@@ -156,6 +156,9 @@ def test_v15_capud_uses_repaired_on_policy_reward_and_termination_settings():
     assert config.exploration_mode == "policy_std"
     assert config.reward_scale == 0.01
     assert config.progress_reward_weight == 0.0
+    assert parsed.contiguous_outage_penalty_cap is None
+    assert parsed.infeasible_penalty == 1000.0
+    assert parsed.unvisited_point_penalty == 0.0
 
 
 def test_v15_sa_d3qn_requires_the_new_discrete_action_schema():
@@ -306,7 +309,8 @@ print(json.dumps({
     ]
     assert len(payload["jobs"]) == 12
     assert (
-        "e5-v15-relative-heading-seed1-speedfloor10-short-100ep-v1"
+        "e5-v15-relative-heading-seed1-speedfloor10-unified-reward-"
+        "short-100ep-v1"
         in payload["gate_root"]
     )
     for job in payload["jobs"]:

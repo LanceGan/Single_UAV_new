@@ -14,7 +14,7 @@ from discrete_actions import FINAL_ACTION_SCHEMA
 
 PROFILE_VERSION = (
     "e5-official-v15-priga2-hotspots-3000ep-seed1-"
-    "paper-lookahead-relative-heading-high-exploration-v3"
+    "paper-lookahead-relative-heading-high-exploration-v4"
 )
 
 DRM_HO_V15_PROFILE = replace(
@@ -81,9 +81,6 @@ CAPUD_PPO_V15_PROFILE = replace(
     ppo_initial_log_std_heading=0.15,
     ppo_log_std_min_speed=-1.5,
     ppo_log_std_min_heading=-0.4,
-    contiguous_outage_penalty_cap=1.5,
-    infeasible_penalty=5000.0,
-    unvisited_point_penalty=200.0,
 )
 
 SA_D3QN_V15_PROFILE = replace(
@@ -236,12 +233,25 @@ def validate_v15_profiles() -> None:
         or CAPUD_PPO_V15_PROFILE.ppo_initial_log_std_heading != 0.15
     ):
         raise ValueError("v15 CAPUD initial policy std drifted")
-    if CAPUD_PPO_V15_PROFILE.contiguous_outage_penalty_cap != 1.5:
-        raise ValueError("v15 CAPUD dense outage penalty must be capped")
-    if CAPUD_PPO_V15_PROFILE.infeasible_penalty != 5000.0:
-        raise ValueError("v15 CAPUD infeasible penalty must be 5000")
-    if CAPUD_PPO_V15_PROFILE.unvisited_point_penalty != 200.0:
-        raise ValueError("v15 CAPUD unvisited penalty must be 200")
+    shared_reward_profiles = (
+        DRM_HO_V15_PROFILE,
+        EEGA_TD3_V15_PROFILE,
+        CAPUD_PPO_V15_PROFILE,
+        SA_D3QN_V15_PROFILE,
+    )
+    for profile in shared_reward_profiles:
+        if profile.contiguous_outage_penalty_cap is not None:
+            raise ValueError(
+                f"{profile.name} must share the uncapped continuous outage penalty"
+            )
+        if profile.infeasible_penalty != 1000.0:
+            raise ValueError(
+                f"{profile.name} must share infeasible_penalty=1000"
+            )
+        if profile.unvisited_point_penalty != 0.0:
+            raise ValueError(
+                f"{profile.name} must share unvisited_point_penalty=0"
+            )
     if SA_D3QN_V15_PROFILE.discrete_action_schema != FINAL_ACTION_SCHEMA:
         raise ValueError(
             "v15 SA-D3QN must use the 8-heading x 4-speed action schema"

@@ -12,9 +12,9 @@
   DRM profile，因此现有 v14 结果仍可复现。
 - runner 已通过 `SIMULATION_PROTOCOL_VERSION=v15` 接入 v15 protocol 与
   v15 profiles；absolute-heading 首轮尝试因确定性评估持续超时、始终
-  `0/8` 巡检点而中止，失败现场保留。当前 v3 已恢复 v14 相对航向、
-  seed=1 与 DRM-HO 10 m/s 远距离速度下限，并完成四个学习算法、三档数据的
-  100-episode 短测，结果见
+  `0/8` 巡检点而中止，失败现场保留。当前 v4 已恢复 v14 相对航向、
+  seed=1、DRM-HO 10 m/s 远距离速度下限，并统一 CAPUD 与 EEGA/SA 的共享奖励
+  配置；CAPUD 已完成统一奖励后的三档 100-episode 复跑，结果见
   `V15_FORMAL_EXPERIMENT_READINESS.md`。
 
 ## 2. v15 数据分布
@@ -72,7 +72,7 @@ High 是代表性 High 交换点 6、7 后得到的分布。
 v14 中连续学习器使用目标方位残差 ±30°，SA-D3QN 使用目标方位 ±30°
 动作 mask。v15 曾尝试改为完整航向动作空间，但 absolute-heading actor 在
 当前初始化与探索配置下无法进入首个巡检点验收圆盘：确定性评估从第 25
-轮起始终为 `0/8` 巡检点、`0 MB` 上传并最终超时。v15 v3 因此恢复 v14
+轮起始终为 `0/8` 巡检点、`0 MB` 上传并最终超时。v15 v4 因此恢复 v14
 航向参数化：
 
 - DRM-HO、EEGA-TD3、CAPUD-PPO、CA-TD3：恢复
@@ -125,12 +125,13 @@ v14 的 legacy 行为保持为 Trainer 默认值；以下修复仅在
 | `capud_zone_reward_magnitude` | 0.02 | 2.0 | 缩放后有效值仍为 ±0.02 |
 | `capud_progress_reward_weight` | 0.02 | 0 | 删除与共享 progress 奖励重复的直飞激励 |
 | `capud_outage_penalty_weight` | 0.05 | 5.0 | 缩放后有效值仍为 `-0.05 P_out` |
-| `contiguous_outage_penalty_cap` | 无上限 | 1.5 | 超过 1.5 倍 QoS 后不再让惩罚无界增长 |
-| `infeasible_penalty` | 1000 | 5000 | 强化 QoS 违约、超时和提前到达的一次性惩罚 |
-| `unvisited_point_penalty` | 0 | 200/点 | 防止 Medium/High 通过提前结束来规避后续惩罚 |
+| `contiguous_outage_penalty_cap` | 无上限 | 无上限 | 与 EEGA/SA/DRM-HO 共用同一连续中断惩罚 |
+| `infeasible_penalty` | 1000 | 1000 | 与 EEGA/SA/DRM-HO 共用同一终止惩罚 |
+| `unvisited_point_penalty` | 0 | 0 | 不设置 CAPUD 专有未巡检惩罚 |
 
 当前修复不向 CAPUD 单独增加方向性 G2A 状态，以免改变 A2G-blind 基线之间
-的状态公平性；先通过 v15 短测验证 on-policy 探索、奖励尺度与终止激励修复。
+的状态公平性；CAPUD 与 EEGA/SA 的共享奖励参数保持完全一致，保留的
+auxiliary 项仅属于 CAPUD 原方法中的 G2A 通信分区奖励与中断奖励。
 
 v15 SA-D3QN 已强制匹配
 `hover + 8 航向 × {5,10,15,20} m/s` 新动作 schema，并恢复 v14 的
@@ -140,7 +141,7 @@ v15 SA-D3QN 已强制匹配
 
 ```bash
 SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
-  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1 \
+  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1 \
   --parallel 3 --plan_only
 ```
 

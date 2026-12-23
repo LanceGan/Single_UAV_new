@@ -5,7 +5,7 @@
 - `SIMULATION_PROTOCOL_VERSION=v15`
 - Protocol: `paper-final-v13-relative-high-exploration-3000ep-seed1`
 - Profiles:
-  `e5-official-v15-priga2-hotspots-3000ep-seed1-paper-lookahead-relative-heading-high-exploration-v3`
+  `e5-official-v15-priga2-hotspots-3000ep-seed1-paper-lookahead-relative-heading-high-exploration-v4`
 - Episodes: 3000
 - Seed: 1
 - Geometry: unchanged v14 start/end and 8 inspection points
@@ -47,12 +47,12 @@ Distance-TSP+CA-TD3 is excluded. The v15 runner generates 15 jobs:
 |---|---|---|
 | Training budget and seed | 1000 episodes, seed 1 | 3000 episodes, seed 1 |
 | Payloads | V14 Low/Medium/High | Low unchanged; v15 replaces Medium and High with the hotspot distributions above |
-| Heading | Continuous learners use target-bearing residual ±30°; SA-D3QN uses a 30° target-bearing mask | First attempt used absolute full-circle heading and failed with 0/8 visits; current v3 restores the V14 heading settings while retaining the 8x4 discrete grid |
+| Heading | Continuous learners use target-bearing residual ±30°; SA-D3QN uses a 30° target-bearing mask | First attempt used absolute full-circle heading and failed with 0/8 visits; current v4 restores the V14 heading settings while retaining the 8x4 discrete grid |
 | Continuous exploration | `guided` with `guide_prob=0`, equivalent to the default linear noise schedule | `scheduled_adaptive`: angle 0.35 -> 0.15 rad, speed 1.5 -> 0.75 m/s over 65% episodes, plus stagnation boost up to 2x |
 | DRM-HO state | 8D current state, no local map look-ahead | 12D state with 8 directions x 5 look-ahead samples |
 | DRM-HO speed floor | 10 m/s remote floor with upload-tightening slowdown available at 5 m/s | 10 m/s remote floor; upload-tightening slowdown disabled |
 | DRM-HO A2G weights | potential 20, upload margin 100, upload rate 10 | potential 5, upload margin 20, upload rate 5 |
-| CAPUD-PPO | legacy post-sample noise and legacy auxiliary reward scale | on-policy `policy_std`, unified auxiliary reward scale, capped outage penalty, stronger termination/unvisited penalties |
+| CAPUD-PPO | legacy post-sample noise and legacy auxiliary reward scale | on-policy `policy_std` and unified auxiliary reward scale; shared dense/terminal reward parameters remain identical to EEGA-TD3 and SA-D3QN, while retaining CAPUD's method-specific G2A zone/outage auxiliary reward |
 | SA-D3QN | hover + 16 headings x {10, 20} m/s, 30° mask | hover + 8 headings x {5, 10, 15, 20} m/s, episode epsilon schedule, v14 30° mask |
 
 The failed absolute-heading attempt began in
@@ -61,12 +61,12 @@ actors initialize near `0 rad`, while the start-to-first-inspection-point
 bearing is about 16°; under the configured exploration, deterministic
 evaluations remained at the timeout with `0/8` inspection points and `0 MB`
 uploaded. The same failure was already visible in the earlier
-`e5-final-six-gates-v4-absolute-heading` short gate. The relative-heading v3
+`e5-final-six-gates-v4-absolute-heading` short gate. The relative-heading v4
 profiles are therefore the only v15 profiles eligible for new training.
 
 ## Three-machine assignment
 
-All machines must use the seed1/speedfloor10-v3 commit or a newer commit on
+All machines must use the unified-reward-v4 commit or a newer commit on
 `feat/final-mac` and set `SIMULATION_PROTOCOL_VERSION=v15`. Do not split one
 pipeline's Low/Medium/High jobs across machines. Old
 `e5-official-v15-absolute-high-exploration-v1` outputs are retained as failed
@@ -75,19 +75,19 @@ Each machine uses its own output root:
 
 | Machine | Pipelines | Jobs | Output root | Concurrency |
 |---|---|---:|---|---|
-| Mac | DRM-HO | 3 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1/mac` | 3 CPU workers |
-| Win1 | CAPUD-PPO, SA-D3QN | 6 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1/win1` | 3 CUDA workers |
-| Win2 | EEGA-TD3, MCO-A*+EEAP-PSO | 3 learning + 3 deterministic | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1/win2` | 3 CPU workers |
+| Mac | DRM-HO | 3 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/mac` | 3 CPU workers |
+| Win1 | CAPUD-PPO, SA-D3QN | 6 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win1` | 3 CUDA workers |
+| Win2 | EEGA-TD3, MCO-A*+EEAP-PSO | 3 learning + 3 deterministic | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win2` | 3 CPU workers |
 
 Mac must not be assigned CAPUD, EEGA, SA-D3QN, or MCO-A*. Win1 must pull the
-seed1/speedfloor10-v3 commit before starting SA-D3QN so that both the restored
+unified-reward-v4 commit before starting SA-D3QN so that both the restored
 30° mask and live TensorBoard reward curve are present.
 
 Mac (DRM-HO):
 
 ```bash
 SIMULATION_PROTOCOL_VERSION=v15 PYTHONUNBUFFERED=1 python3 run_final_e5.py \
-  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1/mac \
+  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/mac \
   --pipeline drm_ho \
   --levels low medium high \
   --parallel 3 \
@@ -102,7 +102,7 @@ set OMP_NUM_THREADS=1
 set MKL_NUM_THREADS=1
 set NUMEXPR_NUM_THREADS=1
 python run_final_e5.py ^
-  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1/win1 ^
+  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win1 ^
   --pipeline capud_g2a_tsp_ppo ^
   --pipeline sa_d3qn ^
   --levels low medium high ^
@@ -118,7 +118,7 @@ set OMP_NUM_THREADS=1
 set MKL_NUM_THREADS=1
 set NUMEXPR_NUM_THREADS=1
 python run_final_e5.py ^
-  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1/win2 ^
+  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win2 ^
   --pipeline eega_td3 ^
   --pipeline mco_astar_eeap_pso ^
   --levels low medium high ^
@@ -133,7 +133,7 @@ Each machine may first add `--plan_only` and verify that its
 ## Validation performed
 
 - Unit/integration suite: 599 passed, 14 skipped.
-- Seed1/speedfloor10 v3 short-gate plan: 4 learning pipelines x 3 levels = 12
+- Unified-reward v4 short-gate plan: 4 learning pipelines x 3 levels = 12
   jobs, each with 100 episodes and evaluation interval 5.
 - v15 plan-only launcher: 15 jobs, five frameworks, Distance absent.
 - v15 low-level runtime smoke passed for DRM-HO, EEGA-TD3, CAPUD-PPO, SA-D3QN.
@@ -171,7 +171,7 @@ speed stays at the 5 m/s remote floor, so a 7.4 km route cannot finish inside
 the 1000 s horizon without changing the speed incentive or adding G2A
 directional look-ahead.
 
-## Current seed1 / 10 m/s short-gate outcome
+## Pre-unification seed1 / 10 m/s short-gate outcome
 
 All 12 learning jobs finished all 100 episodes and exited normally. Results
 are stored under
@@ -203,11 +203,31 @@ the 5 s continuous-outage constraint. DRM-HO Low, Medium, and High have 11,
 learning baselines complete navigation in several cases but do not satisfy
 the outage constraint.
 
+## Unified shared-reward CAPUD rerun
+
+CAPUD-PPO Low/Medium/High were rerun for 100 episodes after restoring its
+shared reward parameters to match EEGA-TD3 and SA-D3QN:
+`contiguous_outage_penalty_cap=None`, `infeasible_penalty=1000`, and
+`unvisited_point_penalty=0`. Results are under
+`journal_results/e5-v15-relative-heading-seed1-speedfloor10-unified-reward-short-100ep-v1`.
+
+| Level | Best ep. | Visits | Upload | `T` | `tau` | Outage | Pre-unification outage | Outcome |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Low | 90 | 8/8 | 300/300 MB | 361.4 | 112.4 | 17.61 s | 16.21 s | mission pass, QoS fail |
+| Medium | 5 | 4/8 | 305.4 MB | 280.6 | 119.9 | 29.46 s | 34.04 s | fail |
+| High | 10 | 4/8 | 452.0/1000 MB | 323.6 | 175.8 | 69.18 s | 74.23 s | fail |
+
+Under the unified reward, CAPUD Low remains the only level that completes the
+mission, Medium/High still stop at 4/8, and the earlier High ep5
+full-mission/high-outage artifact no longer appears in `eval_best`. DRM-HO,
+EEGA-TD3, and SA-D3QN were not rerun because their configurations did not
+change.
+
 ## Launch command
 
 ```bash
 SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
-  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1 \
+  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1 \
   --plan_only
 ```
 
@@ -217,5 +237,7 @@ The failed absolute-heading attempt is retained under
 historical seed42 short-gate artifacts remain under
 `journal_results/e5-v15-relative-heading-short-100ep-v1`; the current
 seed1/speedfloor10 short-gate artifacts are retained under
-`journal_results/e5-v15-relative-heading-seed1-speedfloor10-short-100ep-v1`.
+`journal_results/e5-v15-relative-heading-seed1-speedfloor10-short-100ep-v1`;
+the unified-reward CAPUD rerun is retained under
+`journal_results/e5-v15-relative-heading-seed1-speedfloor10-unified-reward-short-100ep-v1`.
 `journal_results/e5-v15-relative-heading-short-100ep-v1`.
