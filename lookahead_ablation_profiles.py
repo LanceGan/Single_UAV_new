@@ -18,7 +18,9 @@ SCHEMA_VERSION = "lookahead-ablation-profiles-v2"
 DATA_LEVEL = "medium"
 DATA_LEVELS = ("low", "medium", "high")
 EVAL_INTERVAL = 25
-DEFAULT_EPISODES = int(PROTOCOL_V15.training_episodes)
+FORMAL_EPISODES = int(PROTOCOL_V15.training_episodes)
+SENSITIVITY_EPISODES = 100
+DEFAULT_EPISODES = FORMAL_EPISODES
 SEED = int(PROTOCOL_V15.training_seed)
 
 # Frozen from the v15 PRIGA runs on each data-level payload vector.
@@ -48,6 +50,7 @@ class LookaheadAblationProfile:
     lookahead_directions: int | None
     lookahead_samples: int | None
     data_levels: tuple[str, ...] = (DATA_LEVEL,)
+    training_episodes: int | None = SENSITIVITY_EPISODES
     training_required: bool = True
     reference_source: str | None = None
     base_profile: launch_profiles_v14.LaunchProfile = DRM_HO_V15_PROFILE
@@ -93,6 +96,7 @@ class LookaheadAblationProfile:
             "lookahead_directions": self.lookahead_directions,
             "lookahead_samples": self.lookahead_samples,
             "data_levels": list(self.data_levels),
+            "training_episodes": self.training_episodes,
             "training_required": self.training_required,
             "reference_source": self.reference_source,
             "map_neighborhood_steps": self.map_neighborhood_steps,
@@ -112,6 +116,7 @@ LOOKAHEAD_PROFILES = (
         lookahead_directions=None,
         lookahead_samples=None,
         data_levels=DATA_LEVELS,
+        training_episodes=FORMAL_EPISODES,
     ),
     LookaheadAblationProfile(
         experiment_id="E2",
@@ -131,9 +136,11 @@ LOOKAHEAD_PROFILES = (
         lookahead_directions=8,
         lookahead_samples=5,
         data_levels=DATA_LEVELS,
+        training_episodes=None,
         training_required=False,
         reference_source=(
-            "Current official v15 DRM-HO results at each data level"
+            "Official e2e v15 DRM-HO results; Medium is also the reused "
+            "default reference for the J/L sensitivity plots"
         ),
     ),
     LookaheadAblationProfile(
@@ -308,6 +315,7 @@ def validate_lookahead_profiles() -> None:
     if (
         not e1.training_required
         or e1.data_levels != DATA_LEVELS
+        or e1.training_episodes != FORMAL_EPISODES
         or e1.lookahead_enabled
     ):
         raise ValueError(
@@ -317,6 +325,7 @@ def validate_lookahead_profiles() -> None:
     if (
         e3.training_required
         or e3.data_levels != DATA_LEVELS
+        or e3.training_episodes is not None
         or not e3.lookahead_enabled
         or e3.lookahead_directions != 8
         or e3.lookahead_samples != 5
@@ -330,9 +339,11 @@ def validate_lookahead_profiles() -> None:
         if (
             not profile.training_required
             or profile.data_levels != (DATA_LEVEL,)
+            or profile.training_episodes != SENSITIVITY_EPISODES
         ):
             raise ValueError(
-                f"{profile.experiment_id} must be a Medium-only sweep arm"
+                f"{profile.experiment_id} must be a 100-episode "
+                "Medium-only sweep arm"
             )
     training_instances = sum(
         len(profile.data_levels) for profile in TRAINING_PROFILES

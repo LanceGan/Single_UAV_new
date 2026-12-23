@@ -9,7 +9,7 @@ active CAPUD output tree, or the paper source.
 The study uses:
 
 - seed: `1`
-- episodes: `3000` per training instance
+- episodes: formal `3000` for E1; short `100` for the J/L sensitivity arms
 - deterministic evaluation interval: `25`
 - A2G-visible, 12D observation, 2D action
 - current v15 navigation, exploration, reward, optimizer, and termination
@@ -28,28 +28,31 @@ level uses its corresponding frozen PRIGA order:
 
 ### Medium-only J/L sensitivity scans
 
-| ID | Lookahead | J | L | Data levels | Training required |
-|---|:---:|---:|---:|---|:---:|
-| E1 | Off | — | — | Low, Medium, High | Yes |
-| E2 | On | 4 | 5 | Medium | Yes |
-| E3 | On (default) | 8 | 5 | Low, Medium, High | No — reuse official DRM-HO |
-| E4 | On | 16 | 5 | Medium | Yes |
-| E5 | On | 32 | 5 | Medium | Yes |
-| E6 | On | 8 | 1 | Medium | Yes |
-| E7 | On | 8 | 3 | Medium | Yes |
-| E8 | On | 8 | 10 | Medium | Yes |
-| E9 | On | 8 | 20 | Medium | Yes |
+| ID | Lookahead | J | L | Data levels | Episodes | Training required |
+|---|:---:|---:|---:|---|---:|:---:|
+| E1 | Off | — | — | Low, Medium, High | 3000 | Yes |
+| E2 | On | 4 | 5 | Medium | 100 | Yes |
+| E3 | On (default) | 8 | 5 | Low, Medium, High | Official e2e | No — reuse official DRM-HO |
+| E4 | On | 16 | 5 | Medium | 100 | Yes |
+| E5 | On | 32 | 5 | Medium | 100 | Yes |
+| E6 | On | 8 | 1 | Medium | 100 | Yes |
+| E7 | On | 8 | 3 | Medium | 100 | Yes |
+| E8 | On | 8 | 10 | Medium | 100 | Yes |
+| E9 | On | 8 | 20 | Medium | 100 | Yes |
 
 E3 is the default `J=8, L=5` configuration and reuses the official v15
-DRM-HO results at all three levels. It remains a reference point in the
-runtime benchmark and plots, but is never launched as a separate training job.
+e2e DRM-HO results. The official Medium result is also the default point in
+the J/L sensitivity plots. E3 is never launched as a separate training job.
 
 The default training queue contains exactly ten instances:
 
 - three E1 training instances at Low, Medium, and High;
 - seven Medium-only sweep instances: E2, E4, E5, E6, E7, E8, and E9.
 
-This is 30000 new training episodes in total.
+This is 9700 new training episodes in total: `3 * 3000 + 7 * 100`. The
+mixed-horizon J/L figure must be described as a 100-episode sensitivity scan
+whose default point comes from the formal e2e DRM-HO result; it must not be
+claimed as equal-budget convergence.
 
 ## Lookahead semantics
 
@@ -101,7 +104,6 @@ Run the default matrix after machine allocation is confirmed:
 ```bash
 python3 run_lookahead_ablation.py \
   --output-root journal_results/lookahead-ablation-sensitivity-v15-v1 \
-  --episodes 3000 \
   --parallel 1 \
   --device cpu
 ```
@@ -109,7 +111,9 @@ python3 run_lookahead_ablation.py \
 The default is `--parallel 1`. Use an explicit higher value only on a host
 with enough CPU/GPU memory for concurrent jobs. A smoke run should use a new
 `--output-root`; partial or mismatched existing output directories are
-rejected rather than overwritten.
+rejected rather than overwritten. By default E1 uses 3000 episodes and
+E2/E4-E9 use 100 episodes. An explicit `--episodes` value overrides every
+selected arm and should be used only for diagnostics or smoke runs.
 
 Requesting only the three-level ablation expands E1 automatically:
 

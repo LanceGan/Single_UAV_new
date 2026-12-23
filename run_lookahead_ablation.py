@@ -28,7 +28,6 @@ from final_launch_profiles_v15 import (
 )
 from lookahead_ablation_profiles import (
     DATA_LEVELS,
-    DEFAULT_EPISODES,
     EVAL_INTERVAL,
     EXPECTED_PAYLOADS_MB,
     FROZEN_PRIGA_ORDERS,
@@ -164,13 +163,13 @@ def build_jobs(
     *,
     output_root: Path,
     python: str = sys.executable,
-    episodes: int = DEFAULT_EPISODES,
+    episodes: int | None = None,
     eval_interval: int = EVAL_INTERVAL,
     device: str = "cpu",
     experiment_ids=None,
 ) -> list[Job]:
     output_root = Path(output_root).resolve()
-    if int(episodes) <= 0:
+    if episodes is not None and int(episodes) <= 0:
         raise ValueError("episodes must be positive")
     if int(eval_interval) <= 0:
         raise ValueError("eval_interval must be positive")
@@ -194,6 +193,16 @@ def build_jobs(
         )
     jobs = []
     for profile in selected:
+        job_episodes = (
+            profile.training_episodes
+            if episodes is None
+            else int(episodes)
+        )
+        if job_episodes is None or int(job_episodes) <= 0:
+            raise ValueError(
+                f"{profile.experiment_id} has no positive training episode "
+                "budget"
+            )
         experiment_output = output_root / profile.experiment_id
         for level in profile.data_levels:
             paths = build_output_paths(
@@ -207,7 +216,7 @@ def build_jobs(
                 level=level,
                 output_root=experiment_output,
                 python=python,
-                episodes=int(episodes),
+                episodes=int(job_episodes),
                 eval_interval=int(eval_interval),
                 device=device,
             )
@@ -225,7 +234,7 @@ def build_jobs(
                     max_samples=profile.max_samples,
                     lookahead_distance_m=profile.lookahead_distance_m,
                     level=level,
-                    episodes=int(episodes),
+                    episodes=int(job_episodes),
                     eval_interval=int(eval_interval),
                     seed=SEED,
                     order=FROZEN_PRIGA_ORDERS[level],
@@ -255,6 +264,16 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
         for profile in LOOKAHEAD_PROFILES
         if not profile.training_required
     ]
+    episodes_by_configuration = {
+        experiment_id: next(
+            job.episodes
+            for job in jobs
+            if job.experiment_id == experiment_id
+        )
+        for experiment_id in dict.fromkeys(
+            job.experiment_id for job in jobs
+        )
+    }
     return {
         "schema": SCHEMA_VERSION,
         "protocol_version": PROTOCOL_V15.version,
@@ -286,7 +305,14 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
             }
             for profile in reference_profiles
         ],
-        "episodes": jobs[0].episodes if jobs else DEFAULT_EPISODES,
+        "episodes_by_configuration": episodes_by_configuration,
+        "episodes_by_job": {
+            job.job_id: job.episodes for job in jobs
+        },
+        "reference_episodes": {
+            profile.experiment_id: profile.training_episodes
+            for profile in reference_profiles
+        },
         "eval_interval": jobs[0].eval_interval if jobs else EVAL_INTERVAL,
         "device": device,
         "model_selection": (
@@ -305,6 +331,11 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
             "training_instances": len(jobs),
             "training_configuration_count": len(
                 {job.experiment_id for job in jobs}
+            ),
+            "episode_budget_policy": (
+                "E1 uses formal 3000 episodes at each data level; "
+                "E2/E4-E9 use 100-episode Medium-only sensitivity runs; "
+                "E3 reuses official e2e DRM-HO formal results"
             ),
             "lookahead_off_observation": (
                 "12D state retained; four trailing direction features are "
@@ -500,7 +531,13 @@ def main() -> None:
         help="subset of configurations; E1 expands to Low/Medium/High and "
              "Medium-only J/L sweeps are added by default. E3 is reference-only.",
     )
-    parser.add_argument("--episodes", type=int, default=DEFAULT_EPISODES)
+    parser.add_argument(
+        "--episodes",
+        type=int,
+        default=None,
+        help="optional episode override for smoke runs; by default E1 uses "
+             "3000 and E2/E4-E9 use 100 episodes",
+    )
     parser.add_argument("--eval-interval", type=int, default=EVAL_INTERVAL)
     parser.add_argument("--parallel", type=int, default=1)
     parser.add_argument(

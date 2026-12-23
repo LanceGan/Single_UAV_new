@@ -13,9 +13,11 @@ from final_launch_profiles_v15 import DRM_HO_V15_PROFILE
 from lookahead_ablation_profiles import (
     DATA_LEVELS,
     EXPECTED_PAYLOADS_MB,
+    FORMAL_EPISODES,
     FROZEN_PRIGA_ORDERS,
     FROZEN_PRIGA_MEDIUM_ORDER,
     LOOKAHEAD_PROFILES,
+    SENSITIVITY_EPISODES,
     TRAINING_EXPERIMENT_IDS,
     get_lookahead_profile,
     run_config_matches_profile,
@@ -99,9 +101,16 @@ def test_lookahead_profiles_match_confirmed_matrix():
     assert get_lookahead_profile("E9").lookahead_distance_m == 40.0
     assert get_lookahead_profile("E1").max_samples is None
     assert get_lookahead_profile("E1").data_levels == DATA_LEVELS
+    assert get_lookahead_profile("E1").training_episodes == FORMAL_EPISODES
     assert get_lookahead_profile("E1").training_required is True
     assert get_lookahead_profile("E3").data_levels == DATA_LEVELS
+    assert get_lookahead_profile("E3").training_episodes is None
     assert get_lookahead_profile("E3").training_required is False
+    for experiment_id in ("E2", "E4", "E5", "E6", "E7", "E8", "E9"):
+        assert (
+            get_lookahead_profile(experiment_id).training_episodes
+            == SENSITIVITY_EPISODES
+        )
     assert TRAINING_EXPERIMENT_IDS == (
         "E1",
         "E2",
@@ -187,8 +196,25 @@ def test_e3_default_reference_is_not_a_training_job(tmp_path):
         raise AssertionError("E3 must not be launched as a training arm")
 
 
+def test_default_episode_budgets_match_ablation_and_sensitivity_scope(
+    tmp_path,
+):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        experiment_ids=("E1", "E2", "E9"),
+    )
+    episodes = {job.job_id: job.episodes for job in jobs}
+    assert episodes == {
+        "E1-low": FORMAL_EPISODES,
+        "E1-medium": FORMAL_EPISODES,
+        "E1-high": FORMAL_EPISODES,
+        "E2-medium": SENSITIVITY_EPISODES,
+        "E9-medium": SENSITIVITY_EPISODES,
+    }
+
+
 def test_manifest_records_12d_action_and_shared_contract(tmp_path):
-    jobs = runner.build_jobs(output_root=tmp_path, episodes=3000)
+    jobs = runner.build_jobs(output_root=tmp_path)
     manifest = runner.build_manifest(jobs, device="cpu")
     encoded = json.dumps(manifest)
     assert json.loads(encoded)["state_dim"] == 12
@@ -207,6 +233,16 @@ def test_manifest_records_12d_action_and_shared_contract(tmp_path):
     assert len(manifest["jobs"]) == 10
     assert manifest["training_contract"]["training_configuration_count"] == 8
     assert manifest["training_contract"]["training_instances"] == 10
+    assert manifest["episodes_by_configuration"] == {
+        "E1": FORMAL_EPISODES,
+        "E2": SENSITIVITY_EPISODES,
+        "E4": SENSITIVITY_EPISODES,
+        "E5": SENSITIVITY_EPISODES,
+        "E6": SENSITIVITY_EPISODES,
+        "E7": SENSITIVITY_EPISODES,
+        "E8": SENSITIVITY_EPISODES,
+        "E9": SENSITIVITY_EPISODES,
+    }
     assert [job.job_id for job in jobs] == [
         "E1-low",
         "E1-medium",
