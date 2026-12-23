@@ -1,8 +1,8 @@
 """Immutable values that define the side-by-side v15 runtime protocol."""
 
-PROTOCOL_VERSION = "paper-final-v13-relative-high-exploration-3000ep-seed42"
+PROTOCOL_VERSION = "paper-final-v13-relative-high-exploration-3000ep-seed1"
 TRAINING_EPISODES = 3000
-TRAINING_SEED = 42
+TRAINING_SEED = 1
 
 PAYLOAD_LOW_MB = (42.0, 57.0, 25.0, 34.0, 44.0, 23.0, 39.0, 36.0)
 PAYLOAD_MEDIUM_MB = (73.0, 60.0, 136.0, 125.0, 55.0, 104.0, 63.0, 84.0)

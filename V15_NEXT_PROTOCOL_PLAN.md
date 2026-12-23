@@ -12,8 +12,9 @@
   DRM profile，因此现有 v14 结果仍可复现。
 - runner 已通过 `SIMULATION_PROTOCOL_VERSION=v15` 接入 v15 protocol 与
   v15 profiles；absolute-heading 首轮尝试因确定性评估持续超时、始终
-  `0/8` 巡检点而中止，失败现场保留。当前 v2 已恢复 v14 相对航向并完成
-  四个学习算法、三档数据的 100-episode 短测，结果见
+  `0/8` 巡检点而中止，失败现场保留。当前 v3 已恢复 v14 相对航向、
+  seed=1 与 DRM-HO 10 m/s 远距离速度下限，并完成四个学习算法、三档数据的
+  100-episode 短测，结果见
   `V15_FORMAL_EXPERIMENT_READINESS.md`。
 
 ## 2. v15 数据分布
@@ -32,7 +33,7 @@ High (1000 MB) =
 Low 保持 v14 不变；Medium 是代表性 Medium 交换点 1、2 后得到的分布；
 High 是代表性 High 交换点 6、7 后得到的分布。
 
-在当前正式方案二 PRIGA 目标下，seed=42：
+在当前正式方案二 PRIGA 目标下，seed=1：
 
 | 档位 | 顺序 | 目标值 |
 |---|---|---:|
@@ -43,14 +44,14 @@ High 是代表性 High 交换点 6、7 后得到的分布。
 ## 3. v15 训练预算
 
 - `episodes = 3000`
-- `seed = 42`
+- `seed = 1`
 - 其它协议字段保持 v14 相同。
 
 ## 4. v15 DRM-HO 已配置的 non-lookahead 改动
 
 - heading representation：恢复 v14 的 `target_bearing_residual`，目标方位
   残差范围 \(\pm30^\circ\)
-- remote speed floor：`5 m/s`
+- remote speed floor：`10 m/s`
 - upload-tightening slowdown：关闭，`a2g_upload_slowdown_speed_mps=0`
 
 ### A2G 塑形权重调整（仅 v15 DRM-HO）
@@ -71,7 +72,7 @@ High 是代表性 High 交换点 6、7 后得到的分布。
 v14 中连续学习器使用目标方位残差 ±30°，SA-D3QN 使用目标方位 ±30°
 动作 mask。v15 曾尝试改为完整航向动作空间，但 absolute-heading actor 在
 当前初始化与探索配置下无法进入首个巡检点验收圆盘：确定性评估从第 25
-轮起始终为 `0/8` 巡检点、`0 MB` 上传并最终超时。v15 v2 因此恢复 v14
+轮起始终为 `0/8` 巡检点、`0 MB` 上传并最终超时。v15 v3 因此恢复 v14
 航向参数化：
 
 - DRM-HO、EEGA-TD3、CAPUD-PPO、CA-TD3：恢复
@@ -139,13 +140,13 @@ v15 SA-D3QN 已强制匹配
 
 ```bash
 SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
-  --output_root journal_results/e5-official-v15-relative-heading-high-exploration-v1 \
+  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-v1 \
   --parallel 3 --plan_only
 ```
 
 `run_final_e5.py` 在 v15 下自动：
 
-- 选择 `simulation_protocol_v15` 参数和 seed=42 / 3000 episodes；
+- 选择 `simulation_protocol_v15` 参数和 seed=1 / 3000 episodes；
 - 选择 `final_launch_profiles_v15.py`；
 - 从官方 E5 矩阵移除 Distance-TSP+CA-TD3，共生成 5 个框架 × 3 档 = 15 个任务；
 - 在子进程环境中继承 `SIMULATION_PROTOCOL_VERSION=v15`。

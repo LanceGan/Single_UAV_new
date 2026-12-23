@@ -702,7 +702,7 @@ def main():
         ROOT
         / "journal_results"
         / (
-            "e5-official-v15-relative-heading-high-exploration-v1"
+            "e5-official-v15-relative-heading-seed1-speedfloor10-v1"
             if os.environ.get("SIMULATION_PROTOCOL_VERSION", "v14")
             .strip()
             .lower()

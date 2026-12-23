@@ -57,7 +57,7 @@ def test_v14_protocol_and_drm_profile_remain_frozen():
 def test_v15_protocol_has_requested_payloads_budget_and_seed():
     protocol = protocol_v15.PROTOCOL_V15
     assert protocol.training_episodes == 3000
-    assert protocol.training_seed == 42
+    assert protocol.training_seed == 1
     np.testing.assert_array_equal(
         protocol.payloads("low"),
         [42, 57, 25, 34, 44, 23, 39, 36],
@@ -85,7 +85,7 @@ def test_v15_drm_matches_continuous_benchmark_navigation_settings():
     assert profile.exploration_angle_end_rad == 0.15
     assert profile.exploration_speed_start_mps == 1.5
     assert profile.exploration_speed_end_mps == 0.75
-    assert profile.navigation_speed_floor_mps == 5.0
+    assert profile.navigation_speed_floor_mps == 10.0
     assert profile.a2g_upload_slowdown_speed_mps == 0.0
     assert profile.a2g_potential_weight == 5.0
     assert profile.a2g_upload_margin_weight == 20.0
@@ -237,7 +237,7 @@ print(json.dumps({
     )
     payload = json.loads(result.stdout)
     assert payload["version"] == protocol_v15.PROTOCOL_VERSION
-    assert payload["seed"] == 42
+    assert payload["seed"] == 1
     assert payload["episodes"] == 3000
     assert payload["pipelines"] == [
         "drm_ho",
@@ -305,7 +305,10 @@ print(json.dumps({
         "sa_d3qn",
     ]
     assert len(payload["jobs"]) == 12
-    assert "e5-v15-relative-heading-short-100ep-v1" in payload["gate_root"]
+    assert (
+        "e5-v15-relative-heading-seed1-speedfloor10-short-100ep-v1"
+        in payload["gate_root"]
+    )
     for job in payload["jobs"]:
         assert job["episodes"] == "100"
         assert job["eval_interval"] == "5"

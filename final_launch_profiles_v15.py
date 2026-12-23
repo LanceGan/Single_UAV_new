@@ -13,8 +13,8 @@ from discrete_actions import FINAL_ACTION_SCHEMA
 
 
 PROFILE_VERSION = (
-    "e5-official-v15-priga2-hotspots-3000ep-seed42-"
-    "paper-lookahead-relative-heading-high-exploration-v2"
+    "e5-official-v15-priga2-hotspots-3000ep-seed1-"
+    "paper-lookahead-relative-heading-high-exploration-v3"
 )
 
 DRM_HO_V15_PROFILE = replace(
@@ -26,7 +26,7 @@ DRM_HO_V15_PROFILE = replace(
     heading_representation="target_bearing_residual",
     heading_residual_limit_deg=30.0,
     random_heading_residual_init=False,
-    navigation_speed_floor_mps=5.0,
+    navigation_speed_floor_mps=10.0,
     exploration_strategy="scheduled_adaptive",
     exploration_angle_start_rad=0.35,
     exploration_angle_end_rad=0.15,
@@ -205,8 +205,8 @@ def validate_v15_profiles() -> None:
             raise ValueError(
                 f"{profile.name} exploration schedule drifted"
             )
-    if DRM_HO_V15_PROFILE.navigation_speed_floor_mps != 5.0:
-        raise ValueError("v15 DRM-HO remote speed floor must be 5 m/s")
+    if DRM_HO_V15_PROFILE.navigation_speed_floor_mps != 10.0:
+        raise ValueError("v15 DRM-HO remote speed floor must be 10 m/s")
     if DRM_HO_V15_PROFILE.a2g_upload_slowdown_speed_mps != 0.0:
         raise ValueError("v15 DRM-HO upload-tightening slowdown must be off")
     if DRM_HO_V15_PROFILE.a2g_potential_weight != 5.0:
