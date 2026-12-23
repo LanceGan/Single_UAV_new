@@ -67,16 +67,37 @@ EEGA_TD3_V15_PROFILE = replace(
 CAPUD_PPO_V15_PROFILE = replace(
     v14.CAPUD_PPO_E5_PROFILE,
     name="capud_ppo_v15",
+    state_dim=7,
     heading_representation="target_bearing_residual",
     heading_residual_limit_deg=30.0,
     random_heading_residual_init=True,
-    capud_exploration_mode="policy_std",
+    exploration_strategy="scheduled_adaptive",
+    exploration_angle_start_rad=0.35,
+    exploration_angle_end_rad=0.15,
+    exploration_speed_start_mps=1.5,
+    exploration_speed_end_mps=0.75,
+    exploration_decay_fraction=0.65,
+    exploration_stagnation_window=50,
+    exploration_stagnation_patience=3,
+    exploration_stagnation_boost=1.5,
+    exploration_stagnation_max_boost=2.0,
+    g2a_bs_control=False,
+    g2a_bs_count=4,
+    capud_conditional_reward=False,
+    capud_paper_exploration_gate=False,
+    capud_poor_sinr_db=0.0,
+    capud_good_sinr_db=10.0,
+    capud_excellent_sinr_db=20.0,
+    capud_paper_core_version=(
+        "capud-p3-continuous-shared-reward-td3-exploration-v6"
+    ),
+    capud_exploration_mode="scheduled_physical",
     capud_auxiliary_reward_scale=0.01,
-    capud_zone_reward_magnitude=2.0,
+    capud_zone_reward_magnitude=0.0,
     capud_progress_reward_weight=0.0,
-    capud_outage_penalty_weight=5.0,
-    capud_policy_std_gain=2.0,
-    ppo_entropy_coef=0.02,
+    capud_outage_penalty_weight=0.0,
+    capud_policy_std_gain=1.0,
+    ppo_entropy_coef=0.005,
     ppo_initial_log_std_speed=-1.2,
     ppo_initial_log_std_heading=0.15,
     ppo_log_std_min_speed=-1.5,
@@ -214,20 +235,63 @@ def validate_v15_profiles() -> None:
         raise ValueError("shared upload-delay weight must remain 10")
     if DRM_HO_V15_PROFILE.upload_rate_weight != 5.0:
         raise ValueError("v15 DRM-HO upload-rate weight must be 5")
-    if CAPUD_PPO_V15_PROFILE.capud_exploration_mode != "policy_std":
-        raise ValueError("v15 CAPUD must use on-policy policy-std exploration")
+    if CAPUD_PPO_V15_PROFILE.capud_exploration_mode != "scheduled_physical":
+        raise ValueError(
+            "v15 CAPUD must use TD3-matched scheduled physical exploration"
+        )
+    if CAPUD_PPO_V15_PROFILE.exploration_strategy != "scheduled_adaptive":
+        raise ValueError(
+            "v15 CAPUD must use scheduled_adaptive exploration"
+        )
+    if (
+        CAPUD_PPO_V15_PROFILE.exploration_angle_start_rad != 0.35
+        or CAPUD_PPO_V15_PROFILE.exploration_angle_end_rad != 0.15
+        or CAPUD_PPO_V15_PROFILE.exploration_speed_start_mps != 1.5
+        or CAPUD_PPO_V15_PROFILE.exploration_speed_end_mps != 0.75
+        or CAPUD_PPO_V15_PROFILE.exploration_decay_fraction != 0.65
+    ):
+        raise ValueError(
+            "v15 CAPUD exploration schedule must match TD3 baselines"
+        )
+    if CAPUD_PPO_V15_PROFILE.state_dim != 7:
+        raise ValueError("v15 CAPUD continuous state must be 7-dimensional")
+    if CAPUD_PPO_V15_PROFILE.g2a_bs_control:
+        raise ValueError(
+            "v15 CAPUD must not learn a discrete G2A BS action"
+        )
+    if CAPUD_PPO_V15_PROFILE.capud_conditional_reward:
+        raise ValueError(
+            "v15 CAPUD must disable method-specific conditional reward terms"
+        )
+    if CAPUD_PPO_V15_PROFILE.capud_paper_exploration_gate:
+        raise ValueError(
+            "v15 CAPUD scheduled exploration must not stack the legacy "
+            "paper gate"
+        )
+    if CAPUD_PPO_V15_PROFILE.capud_paper_core_version != (
+        "capud-p3-continuous-shared-reward-td3-exploration-v6"
+    ):
+        raise ValueError("v15 CAPUD paper-core provenance drifted")
     if CAPUD_PPO_V15_PROFILE.capud_auxiliary_reward_scale != 0.01:
         raise ValueError("v15 CAPUD auxiliary reward must use World scale")
-    if CAPUD_PPO_V15_PROFILE.capud_zone_reward_magnitude != 2.0:
-        raise ValueError("v15 CAPUD zone reward magnitude must be 2")
+    if CAPUD_PPO_V15_PROFILE.capud_zone_reward_magnitude != 0.0:
+        raise ValueError(
+            "v15 CAPUD conditional reward must disable legacy zone bonus"
+        )
     if CAPUD_PPO_V15_PROFILE.capud_progress_reward_weight != 0.0:
         raise ValueError("v15 CAPUD must not duplicate progress reward")
-    if CAPUD_PPO_V15_PROFILE.capud_outage_penalty_weight != 5.0:
-        raise ValueError("v15 CAPUD outage penalty weight must be 5")
-    if CAPUD_PPO_V15_PROFILE.capud_policy_std_gain != 2.0:
-        raise ValueError("v15 CAPUD policy std gain must be 2")
-    if CAPUD_PPO_V15_PROFILE.ppo_entropy_coef != 0.02:
-        raise ValueError("v15 CAPUD entropy coefficient must be 0.02")
+    if CAPUD_PPO_V15_PROFILE.capud_outage_penalty_weight != 0.0:
+        raise ValueError(
+            "v15 CAPUD conditional reward must disable duplicate outage bonus"
+        )
+    if CAPUD_PPO_V15_PROFILE.capud_policy_std_gain != 1.0:
+        raise ValueError(
+            "v15 CAPUD policy std gain is unused and must be 1"
+        )
+    if CAPUD_PPO_V15_PROFILE.ppo_entropy_coef != 0.005:
+        raise ValueError(
+            "v15 hybrid CAPUD entropy coefficient must match paper 0.005"
+        )
     if (
         CAPUD_PPO_V15_PROFILE.ppo_initial_log_std_speed != -1.2
         or CAPUD_PPO_V15_PROFILE.ppo_initial_log_std_heading != 0.15

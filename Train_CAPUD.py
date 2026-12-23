@@ -31,9 +31,11 @@ from capud_ppo import (
     communication_auxiliary_reward,
     compute_gae,
 )
+from exploration import StagnationBoost, exploration_scales
 from final_sequences import g2a_aware_tsp_final
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
+    CAPUD_HYBRID_BS_A2G_BLIND_STATE_SCHEMA,
     _build_world,
     load_run_context,
     rollout,
@@ -150,7 +152,11 @@ def create_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--capud_exploration_mode",
-        choices=("legacy_post_sample", "policy_std"),
+        choices=(
+            "legacy_post_sample",
+            "policy_std",
+            "scheduled_physical",
+        ),
         default="legacy_post_sample",
     )
     parser.add_argument(
@@ -178,6 +184,47 @@ def create_parser() -> argparse.ArgumentParser:
         type=float,
         default=1.0,
     )
+    parser.add_argument(
+        "--g2a_bs_control",
+        action="store_true",
+        help="learn a discrete G2A base-station action with the continuous action",
+    )
+    parser.add_argument(
+        "--g2a_bs_count",
+        type=int,
+        default=4,
+    )
+    parser.add_argument(
+        "--capud_conditional_reward",
+        action="store_true",
+        help="use CAPUD's SINR-conditioned branches and low-SINR progress gate",
+    )
+    parser.add_argument(
+        "--capud_paper_exploration_gate",
+        action="store_true",
+        help="use CAPUD's calibrated binary SINR-aware exploration gate",
+    )
+    parser.add_argument("--capud_poor_sinr_db", type=float, default=0.0)
+    parser.add_argument("--capud_good_sinr_db", type=float, default=10.0)
+    parser.add_argument("--capud_excellent_sinr_db", type=float, default=20.0)
+    parser.add_argument("--capud_mu_progress", type=float, default=10.0)
+    parser.add_argument("--capud_mu_handover", type=float, default=1.0)
+    parser.add_argument("--capud_mu_good_sinr", type=float, default=0.01)
+    parser.add_argument("--capud_mu_low_sinr", type=float, default=0.1)
+    parser.add_argument(
+        "--exploration_strategy",
+        choices=("guided", "scheduled_adaptive"),
+        default="guided",
+    )
+    parser.add_argument("--exploration_angle_start_rad", type=float, default=None)
+    parser.add_argument("--exploration_angle_end_rad", type=float, default=None)
+    parser.add_argument("--exploration_speed_start_mps", type=float, default=None)
+    parser.add_argument("--exploration_speed_end_mps", type=float, default=None)
+    parser.add_argument("--exploration_decay_fraction", type=float, default=0.6)
+    parser.add_argument("--exploration_stagnation_window", type=int, default=50)
+    parser.add_argument("--exploration_stagnation_patience", type=int, default=3)
+    parser.add_argument("--exploration_stagnation_boost", type=float, default=1.5)
+    parser.add_argument("--exploration_stagnation_max_boost", type=float, default=2.0)
     parser.add_argument(
         "--heading_representation",
         choices=("absolute", "target_bearing_residual"),
@@ -255,6 +302,41 @@ def capud_config_from_args(args) -> CAPUDAdaptationConfig:
         getattr(args, "capud_zone_reward_magnitude", 0.02)
     )
     return CAPUDAdaptationConfig(
+        exploration_angle_start_rad=float(
+            0.35
+            if getattr(args, "exploration_angle_start_rad", None) is None
+            else args.exploration_angle_start_rad
+        ),
+        exploration_angle_end_rad=float(
+            0.15
+            if getattr(args, "exploration_angle_end_rad", None) is None
+            else args.exploration_angle_end_rad
+        ),
+        exploration_speed_start_mps=float(
+            1.5
+            if getattr(args, "exploration_speed_start_mps", None) is None
+            else args.exploration_speed_start_mps
+        ),
+        exploration_speed_end_mps=float(
+            0.75
+            if getattr(args, "exploration_speed_end_mps", None) is None
+            else args.exploration_speed_end_mps
+        ),
+        exploration_decay_fraction=float(
+            getattr(args, "exploration_decay_fraction", 0.65)
+        ),
+        exploration_stagnation_window=int(
+            getattr(args, "exploration_stagnation_window", 50)
+        ),
+        exploration_stagnation_patience=int(
+            getattr(args, "exploration_stagnation_patience", 3)
+        ),
+        exploration_stagnation_boost=float(
+            getattr(args, "exploration_stagnation_boost", 1.5)
+        ),
+        exploration_stagnation_max_boost=float(
+            getattr(args, "exploration_stagnation_max_boost", 2.0)
+        ),
         zone_rewards=(-magnitude, 0.0, magnitude),
         progress_reward_weight=float(
             getattr(args, "capud_progress_reward_weight", 0.02)
@@ -274,6 +356,39 @@ def capud_config_from_args(args) -> CAPUDAdaptationConfig:
         ),
         policy_std_gain=float(
             getattr(args, "capud_policy_std_gain", 1.0)
+        ),
+        poor_sinr_db=float(
+            getattr(args, "capud_poor_sinr_db", 0.0)
+        ),
+        good_sinr_db=float(
+            getattr(args, "capud_good_sinr_db", 10.0)
+        ),
+        excellent_sinr_db=float(
+            getattr(args, "capud_excellent_sinr_db", 20.0)
+        ),
+        paper_exploration_gate=bool(
+            getattr(args, "capud_paper_exploration_gate", False)
+        ),
+        conditional_reward=bool(
+            getattr(args, "capud_conditional_reward", False)
+        ),
+        mu_progress=float(
+            getattr(args, "capud_mu_progress", 10.0)
+        ),
+        mu_handover=float(
+            getattr(args, "capud_mu_handover", 1.0)
+        ),
+        mu_good_sinr=float(
+            getattr(args, "capud_mu_good_sinr", 0.01)
+        ),
+        mu_low_sinr=float(
+            getattr(args, "capud_mu_low_sinr", 0.1)
+        ),
+        hybrid_association=bool(
+            getattr(args, "g2a_bs_control", False)
+        ),
+        bs_count=int(
+            getattr(args, "g2a_bs_count", 4)
         ),
     )
 
@@ -357,6 +472,18 @@ def _validate_required_cli(args) -> None:
         raise ValueError("CAPUD final runner requires balanced objective weights")
     if getattr(args, "variant", "baseline") != "baseline":
         raise ValueError("CAPUD final runner requires variant baseline")
+    if bool(getattr(args, "g2a_bs_control", False)):
+        if (
+            args.heading_representation
+            != "target_bearing_residual"
+        ):
+            raise ValueError(
+                "hybrid G2A BS control requires residual heading"
+            )
+        if int(args.g2a_bs_count) != World.G2A_BS_STATE_DIM:
+            raise ValueError(
+                "hybrid G2A BS control requires exactly 4 BS sites"
+            )
     if not 0.0 < float(args.heading_residual_limit_deg) <= 180.0:
         raise ValueError("heading residual limit must be in (0, 180]")
     if not (
@@ -371,6 +498,13 @@ def _validate_required_cli(args) -> None:
         raise ValueError("navigation_goal_radius_m must be positive")
     if int(args.target_bearing_pretrain_updates) < 0:
         raise ValueError("target-bearing pretraining updates must be non-negative")
+    if (
+        bool(getattr(args, "g2a_bs_control", False))
+        and int(args.target_bearing_pretrain_updates) > 0
+    ):
+        raise ValueError(
+            "hybrid CAPUD cannot use continuous-only navigation pretraining"
+        )
     if (
         int(args.target_bearing_pretrain_updates) > 0
         and args.heading_representation != "target_bearing_residual"
@@ -395,11 +529,23 @@ def _validate_required_cli(args) -> None:
         "capud_progress_reward_weight",
         "capud_outage_penalty_weight",
         "capud_policy_std_gain",
+        "capud_mu_progress",
+        "capud_mu_handover",
+        "capud_mu_good_sinr",
+        "capud_mu_low_sinr",
     ):
         value = getattr(args, name, 0.0)
         if not math.isfinite(float(value)) or float(value) < 0.0:
             raise ValueError(f"{name} must be finite and non-negative")
     capud_config_from_args(args).validate()
+    if (
+        args.capud_exploration_mode == "scheduled_physical"
+        and args.exploration_strategy != "scheduled_adaptive"
+    ):
+        raise ValueError(
+            "scheduled_physical CAPUD requires "
+            "exploration_strategy='scheduled_adaptive'"
+        )
     initial_log_std = (
         float(args.initial_log_std_speed),
         float(args.initial_log_std_heading),
@@ -427,6 +573,32 @@ def _final_map_hashes() -> dict[str, str]:
     }
 
 
+def _g2a_best_sector_sinr_quantiles() -> dict[str, float]:
+    path = Path(PROTOCOL.map_directory) / "RadioMap_G2A.npz"
+    with np.load(path) as payload:
+        sector_sinr = np.asarray(
+            payload["sector_sinr_lower_bound_linear"],
+            dtype=float,
+        )
+        selected = np.asarray(
+            payload["selected_sector"],
+            dtype=int,
+        )
+    best_linear = np.take_along_axis(
+        sector_sinr,
+        selected[..., None],
+        axis=2,
+    )[..., 0]
+    best_db = 10.0 * np.log10(np.maximum(best_linear, 1e-15))
+    return {
+        "p50_db": float(np.percentile(best_db, 50.0)),
+        "p90_db": float(np.percentile(best_db, 90.0)),
+        "fraction_ge_0_db": float(np.mean(best_db >= 0.0)),
+        "fraction_ge_4p5_db": float(np.mean(best_db >= 4.5)),
+        "fraction_ge_16p3_db": float(np.mean(best_db >= 16.3)),
+    }
+
+
 def make_world(args, order, payloads) -> World:
     world = World(
         length=PROTOCOL.world_length,
@@ -447,6 +619,9 @@ def make_world(args, order, payloads) -> World:
         traverse_sequence=list(order),
         variant=args.variant,
         a2g_blind=True,
+        g2a_bs_control=bool(
+            getattr(args, "g2a_bs_control", False)
+        ),
         objective_w1=float(args.objective_w1),
         objective_w2=float(args.objective_w2),
         outage_probability_threshold=float(args.outage_probability_threshold),
@@ -476,6 +651,11 @@ def _fresh_evaluation_world(context):
 
 
 def create_agent(args, state_dim):
+    bs_count = (
+        int(args.g2a_bs_count)
+        if bool(getattr(args, "g2a_bs_control", False))
+        else 0
+    )
     wrapper = CAPUDPPOAgent(
         state_dim=state_dim,
         action_dim=2,
@@ -504,6 +684,7 @@ def create_agent(args, state_dim):
             float(args.log_std_min_speed),
             float(args.log_std_min_heading),
         ),
+        bs_count=bs_count,
     )
     # CAPUDPPOAgent intentionally keeps its public wrapper small.  Replace the
     # wrapped PPO with the fully parameterized policy required by the formal CLI.
@@ -540,6 +721,10 @@ def create_agent(args, state_dim):
             float(args.log_std_min_speed),
             float(args.log_std_min_heading),
         ),
+        sector_count=bs_count,
+        physical_noise_policy=(
+            args.capud_exploration_mode == "scheduled_physical"
+        ),
     )
     return wrapper
 
@@ -565,30 +750,66 @@ def train_from_buffer(agent, transitions, args):
         gamma=float(args.gamma),
         gae_lambda=float(args.gae_lambda),
     )
-    return agent.update(
-        states=np.asarray([row["state"] for row in transitions]),
-        actions=np.asarray([row["latent_action"] for row in transitions]),
-        old_log_probs=np.asarray(
+    update_kwargs = {
+        "states": np.asarray(
+            [row["state"] for row in transitions]
+        ),
+        "actions": np.asarray(
+            [row["latent_action"] for row in transitions]
+        ),
+        "old_log_probs": np.asarray(
             [row["log_prob"] for row in transitions]
         ),
-        policy_std_scales=np.asarray(
+        "policy_std_scales": np.asarray(
             [
                 float(row.get("policy_std_scale", 1.0))
                 for row in transitions
             ],
             dtype=np.float32,
         ),
-        returns=returns,
-        advantages=advantages,
-        epochs=int(args.update_epochs),
-        batch_size=int(args.batch_size),
-        demo=None,
-        bc_weight=0.0,
-        demo_fraction=0.0,
+        "returns": returns,
+        "advantages": advantages,
+        "epochs": int(args.update_epochs),
+        "batch_size": int(args.batch_size),
+        "demo": None,
+        "bc_weight": 0.0,
+        "demo_fraction": 0.0,
+    }
+    if bool(getattr(args, "g2a_bs_control", False)):
+        update_kwargs["sector_actions"] = np.asarray(
+            [int(row["bs_action"]) for row in transitions],
+            dtype=np.int64,
+        )
+    if (
+        getattr(args, "capud_exploration_mode", "legacy_post_sample")
+        == "scheduled_physical"
+    ):
+        update_kwargs["physical_action_stds"] = np.asarray(
+            [
+                [
+                    float(row["speed_std_mps"]),
+                    float(row["heading_std_rad"]),
+                ]
+                for row in transitions
+            ],
+            dtype=np.float32,
+        )
+    return agent.update(
+        **update_kwargs
     )
 
 
-def collect_episode(agent, world, args, transitions, writer, global_step):
+def collect_episode(
+    agent,
+    world,
+    args,
+    transitions,
+    writer,
+    global_step,
+    *,
+    episode=1,
+    exploration_boost=1.0,
+):
     """Run one guide-free episode and retain latent-action PPO transitions."""
     training_reward_config = reward_config_from_args(args)
     capud_config = capud_config_from_args(args)
@@ -599,7 +820,21 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
     episode_unvisited_penalty = 0.0
     episode_reward = 0.0
     zone_steps = {"poor": 0, "fair": 0, "good": 0}
+    regime_steps = {
+        "poor": 0,
+        "fair": 0,
+        "good": 0,
+        "excellent": 0,
+    }
     gate_applied_steps = 0
+    episode_handovers = 0
+    progress_suppressed_steps = 0
+    episode_progress_suppressed = 0.0
+    low_sinr_steps = 0
+    selected_bs_counts = np.zeros(
+        World.G2A_BS_STATE_DIM,
+        dtype=int,
+    )
     episode_length = 0
     done = False
 
@@ -607,6 +842,42 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
         previous_state = np.asarray(state, dtype=np.float32).copy()
         previous_target = np.asarray(world.target_loc, dtype=float).copy()
         previous_distance = float(world.target_dis)
+        action_std = None
+        if capud_config.exploration_mode == "scheduled_physical":
+            target_distance = float(
+                math.hypot(
+                    float(previous_state[2]),
+                    float(previous_state[3]),
+                )
+                * float(PROTOCOL.world_length)
+            )
+            angle_noise, speed_noise_normalized = exploration_scales(
+                int(episode),
+                int(args.episodes),
+                target_distance,
+                angle_start=capud_config.exploration_angle_start_rad,
+                angle_end=capud_config.exploration_angle_end_rad,
+                distance_start=(
+                    capud_config.exploration_speed_start_mps
+                    / float(PROTOCOL.speed_max_mps)
+                ),
+                distance_end=(
+                    capud_config.exploration_speed_end_mps
+                    / float(PROTOCOL.speed_max_mps)
+                ),
+                decay_fraction=(
+                    capud_config.exploration_decay_fraction
+                ),
+                boost=float(exploration_boost),
+            )
+            action_std = np.asarray(
+                [
+                    speed_noise_normalized
+                    * float(PROTOCOL.speed_max_mps),
+                    angle_noise,
+                ],
+                dtype=np.float32,
+            )
 
         (
             latent_action,
@@ -614,9 +885,38 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
             log_prob,
             value,
             capud_metadata,
-        ) = agent.sample_action(
-            state,
-            sinr_db=float(world.current_g2a_sinr),
+        ) = (
+            agent.sample_action(
+                state,
+                sinr_db=float(world.current_g2a_sinr),
+                action_std=action_std,
+            )
+            if action_std is not None
+            else agent.sample_action(
+                state,
+                sinr_db=float(world.current_g2a_sinr),
+            )
+        )
+        bs_action = None
+        handover = False
+        if bool(getattr(args, "g2a_bs_control", False)):
+            if "bs_action" not in capud_metadata:
+                raise ValueError(
+                    "hybrid CAPUD agent must return a bs_action"
+                )
+            bs_action = int(capud_metadata["bs_action"])
+            handover = bool(
+                world.select_g2a_bs(bs_action)
+            )
+            episode_handovers += int(handover)
+            selected_bs_counts[bs_action] += 1
+        reward_totals_before = getattr(
+            world,
+            "reward_term_totals",
+            {},
+        )
+        progress_before = float(
+            reward_totals_before.get("progress", 0.0)
         )
         with contextlib.redirect_stdout(io.StringIO()):
             state, task_reward, done, step, _ = world.step_inside(
@@ -629,6 +929,13 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
             training_reward_config,
         )
         task_reward = float(task_reward) + map_reward
+        progress_after = float(
+            getattr(world, "reward_term_totals", {}).get(
+                "progress",
+                0.0,
+            )
+        )
+        progress_delta = progress_after - progress_before
 
         same_target = np.allclose(
             np.asarray(world.target_loc, dtype=float),
@@ -649,8 +956,33 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
             outage_probability=float(
                 world.current_g2a_outage_probability
             ),
+            is_handover=handover,
             config=capud_config,
         )
+        if capud_config.conditional_reward:
+            if float(auxiliary.get("sinr_reward", 0.0)) != 0.0:
+                world.add_reward_term(
+                    "capud_sinr_quality",
+                    float(auxiliary["sinr_reward"]),
+                )
+            if float(auxiliary.get("handover_penalty", 0.0)) != 0.0:
+                world.add_reward_term(
+                    "capud_handover_penalty",
+                    float(auxiliary["handover_penalty"]),
+                )
+            if float(auxiliary.get("progress_gate_multiplier", 1.0)) == 0.0:
+                task_reward -= progress_delta
+                suppressed = -float(progress_delta)
+                world.add_reward_term(
+                    "capud_progress_suppressed",
+                    suppressed,
+                )
+                episode_progress_suppressed += suppressed
+                progress_suppressed_steps += 1
+            if float(world.current_g2a_sinr) < float(
+                capud_config.good_sinr_db
+            ):
+                low_sinr_steps += 1
         reward = float(task_reward) + float(auxiliary["total"])
         if done and not bool(getattr(world, "terminal", False)):
             traverse = list(getattr(world, "Traverse", []))
@@ -679,6 +1011,7 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
         episode_auxiliary_reward += float(auxiliary["total"])
         episode_reward += reward
         zone_steps[str(auxiliary["zone"])] += 1
+        regime_steps[str(auxiliary["regime"])] += 1
         gate_applied_steps += int(bool(capud_metadata["applied"]))
 
         transitions.append(
@@ -701,6 +1034,22 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
                 "policy_std_scale": float(
                     capud_metadata.get("policy_std_scale", 1.0)
                 ),
+                "bs_action": bs_action,
+                "handover": bool(handover),
+                "progress_delta": float(progress_delta),
+                "progress_gate_multiplier": float(
+                    auxiliary.get("progress_gate_multiplier", 1.0)
+                ),
+                "speed_std_mps": (
+                    None
+                    if action_std is None
+                    else float(action_std[0])
+                ),
+                "heading_std_rad": (
+                    None
+                    if action_std is None
+                    else float(action_std[1])
+                ),
                 "done": bool(done),
             }
         )
@@ -719,6 +1068,27 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
             float(auxiliary["total"]),
             global_step,
         )
+        writer.add_scalar(
+            "rollout/capud_handover",
+            float(handover),
+            global_step,
+        )
+        writer.add_scalar(
+            "rollout/capud_progress_gate",
+            float(auxiliary.get("progress_gate_multiplier", 1.0)),
+            global_step,
+        )
+        if action_std is not None:
+            writer.add_scalar(
+                "rollout/capud_exploration_speed_std_mps",
+                float(action_std[0]),
+                global_step,
+            )
+            writer.add_scalar(
+                "rollout/capud_exploration_heading_std_rad",
+                float(action_std[1]),
+                global_step,
+            )
 
         if len(transitions) >= int(args.n_steps):
             metrics = train_from_buffer(agent, transitions, args)
@@ -745,7 +1115,18 @@ def collect_episode(agent, world, args, transitions, writer, global_step):
         "zone_poor_steps": int(zone_steps["poor"]),
         "zone_fair_steps": int(zone_steps["fair"]),
         "zone_good_steps": int(zone_steps["good"]),
+        "regime_poor_steps": int(regime_steps["poor"]),
+        "regime_fair_steps": int(regime_steps["fair"]),
+        "regime_good_steps": int(regime_steps["good"]),
+        "regime_excellent_steps": int(regime_steps["excellent"]),
         "gate_applied_steps": int(gate_applied_steps),
+        "handover_count": int(episode_handovers),
+        "progress_suppressed_steps": int(progress_suppressed_steps),
+        "episode_progress_suppressed": float(
+            episode_progress_suppressed
+        ),
+        "low_sinr_steps": int(low_sinr_steps),
+        "selected_bs_counts": selected_bs_counts.tolist(),
         "global_step": int(global_step),
     }
 
@@ -763,6 +1144,66 @@ def _public_best(eval_best):
 def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
     capud_config = capud_config_from_args(args)
     training_reward_config = reward_config_from_args(args)
+    paper_core = bool(
+        capud_config.hybrid_association
+        and (
+            capud_config.conditional_reward
+            or capud_config.exploration_mode == "scheduled_physical"
+        )
+    )
+    if (
+        not capud_config.hybrid_association
+        and capud_config.exploration_mode == "scheduled_physical"
+        and not capud_config.conditional_reward
+    ):
+        paper_core_version = (
+            "capud-p3-continuous-shared-reward-td3-exploration-v6"
+        )
+    elif paper_core and capud_config.exploration_mode == "scheduled_physical":
+        paper_core_version = (
+            "capud-p3-hybrid-bs-calibrated-map-td3-exploration-v4"
+            if capud_config.conditional_reward
+            else "capud-p3-hybrid-bs-td3-exploration-shared-reward-v5"
+        )
+    elif paper_core:
+        paper_core_version = (
+            "capud-p3-hybrid-bs-calibrated-map-v3"
+        )
+    else:
+        paper_core_version = None
+    capud_specific_reward_disabled = bool(
+        not capud_config.conditional_reward
+        and max(
+            abs(value)
+            for value in capud_config.zone_rewards
+        )
+        == 0.0
+        and capud_config.progress_reward_weight == 0.0
+        and capud_config.outage_penalty_weight == 0.0
+    )
+    sinr_calibration = (
+        {
+            "source": (
+                "RadioMap_G2A.npz best-sector "
+                "sector_sinr_lower_bound_linear"
+            ),
+            "rule": (
+                "poor=protocol outage SINR threshold; "
+                "good=rounded map median (p50); "
+                "excellent=rounded map p90"
+            ),
+            "thresholds_db": {
+                "poor": float(capud_config.poor_sinr_db),
+                "good": float(capud_config.good_sinr_db),
+                "excellent": float(
+                    capud_config.excellent_sinr_db
+                ),
+            },
+            "map_quantiles": _g2a_best_sector_sinr_quantiles(),
+        }
+        if capud_config.conditional_reward
+        else None
+    )
     return {
         **vars(args),
         "heading_residual_limit_deg": (
@@ -773,10 +1214,23 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
         "algorithm": "ppo",
         "base_agent": "ppo",
         "method": METHOD,
-        "method_display_name": METHOD_DISPLAY_NAME,
+        "method_display_name": (
+            "CAPUD hybrid BS PPO (P3 adapted)"
+            if capud_specific_reward_disabled
+            and capud_config.hybrid_association
+            else "CAPUD paper-core hybrid PPO (P3 adapted)"
+            if paper_core
+            else METHOD_DISPLAY_NAME
+        ),
         "capud_inspired": True,
+        "capud_paper_core": paper_core,
+        "capud_paper_core_version": paper_core_version,
+        "capud_specific_reward_disabled": (
+            capud_specific_reward_disabled
+        ),
+        "capud_sinr_calibration": sinr_calibration,
         "capud_adaptation": {
-            **CAPUDPPOAgent.adaptation_metadata(),
+            **CAPUDPPOAgent.adaptation_metadata(capud_config),
             "config": asdict(capud_config),
         },
         "teacher": "none",
@@ -790,7 +1244,11 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
         "navigation_speed_floor_mps": float(args.navigation_speed_floor_mps),
         "navigation_goal_radius_m": float(args.navigation_goal_radius_m),
         "state_dim": int(state_dim),
-        "state_schema": A2G_BLIND_STATE_SCHEMA,
+        "state_schema": (
+            CAPUD_HYBRID_BS_A2G_BLIND_STATE_SCHEMA
+            if capud_config.hybrid_association
+            else A2G_BLIND_STATE_SCHEMA
+        ),
         "variant": "baseline",
         "qos_constraint": "max_contiguous_outage",
         "objective_w1": 0.5,
@@ -809,21 +1267,47 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             "eval_best: feasible first, then minimum weighted T + tau"
         ),
         "evaluation_control": (
-            "deterministic policy mean (no sampling, no guidance)"
+            "deterministic policy mean and argmax G2A base station "
+            "(no sampling, no guidance)"
         ),
         "training_objective": (
             "clipped PPO surrogate with GAE; PPO ratios use latent "
-            "[speed, heading] actions"
+            "[speed, heading] continuous actions"
+            + (
+                " and joint categorical G2A base-station actions; the "
+                "serving sector follows fixed boresight geometry"
+                if capud_config.hybrid_association
+                else ""
+            )
         ),
         "execution_transformation": (
-            "CAPUD adaptive Gaussian standard deviation inside PPO policy"
+            "physical-action Gaussian PPO with TD3-matched scheduled "
+            "heading/speed exploration"
+            if capud_config.exploration_mode == "scheduled_physical"
+            else "CAPUD adaptive Gaussian standard deviation inside PPO policy"
             if capud_config.exploration_mode == "policy_std"
             else "legacy CAPUD communication-aware post-sample perturbation"
         ),
         "reward_schema": (
-            "G2A-only World task reward plus dense G2A outage-risk/upload "
-            "waiting shaping, conditional feasible-completion outcome reward, "
-            "and CAPUD G2A SINR-zone auxiliary terms; no A2G map"
+            (
+                "G2A-only World task reward plus dense G2A outage-risk/"
+                "upload-waiting shaping, with CAPUD's excellent/good/"
+                "low-SINR reward branches, low-SINR progress suppression, "
+                "and handover penalty; no A2G map"
+            )
+            if capud_config.conditional_reward
+            else (
+                "G2A-only shared World task reward plus the exact same dense "
+                "G2A outage-risk/upload-waiting shaping used by EEGA-TD3 and "
+                "SA-D3QN; all CAPUD-specific auxiliary reward terms are "
+                "disabled; no A2G map"
+            )
+            if capud_specific_reward_disabled
+            else (
+                "G2A-only World task reward plus dense G2A outage-risk/upload "
+                "waiting shaping, conditional feasible-completion outcome "
+                "reward, and CAPUD G2A SINR-zone auxiliary terms; no A2G map"
+            )
         ),
         "reward_parameters": {
             "progress_weight": float(training_reward_config.progress_weight),
@@ -882,6 +1366,82 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             "capud_effective_outage_penalty_weight": float(
                 capud_config.outage_penalty_weight
                 * capud_config.reward_scale
+            ),
+            "capud_conditional_reward": bool(
+                capud_config.conditional_reward
+            ),
+            "capud_specific_reward_disabled": bool(
+                capud_specific_reward_disabled
+            ),
+            "capud_paper_exploration_gate": bool(
+                capud_config.paper_exploration_gate
+            ),
+            "capud_poor_sinr_db": float(
+                capud_config.poor_sinr_db
+            ),
+            "capud_excellent_sinr_db": float(
+                capud_config.excellent_sinr_db
+            ),
+            "capud_good_sinr_db": float(
+                capud_config.good_sinr_db
+            ),
+            "capud_mu_progress": float(capud_config.mu_progress),
+            "capud_progress_reward_source": (
+                "shared World normalized progress, retained in Good/"
+                "Excellent and suppressed below the calibrated Good "
+                "threshold; mu_progress is the source-paper nominal weight"
+            ),
+            "capud_mu_handover": float(capud_config.mu_handover),
+            "capud_mu_good_sinr": float(capud_config.mu_good_sinr),
+            "capud_mu_low_sinr": float(capud_config.mu_low_sinr),
+            "capud_effective_mu_handover": float(
+                capud_config.mu_handover
+                * capud_config.reward_scale
+            ),
+            "capud_effective_mu_good_sinr": float(
+                capud_config.mu_good_sinr
+                * capud_config.reward_scale
+            ),
+            "capud_effective_mu_low_sinr": float(
+                capud_config.mu_low_sinr
+                * capud_config.reward_scale
+            ),
+            "capud_hybrid_association": bool(
+                capud_config.hybrid_association
+            ),
+            "capud_exploration_mode": (
+                capud_config.exploration_mode
+            ),
+            "capud_exploration_angle_start_rad": float(
+                capud_config.exploration_angle_start_rad
+            ),
+            "capud_exploration_angle_end_rad": float(
+                capud_config.exploration_angle_end_rad
+            ),
+            "capud_exploration_speed_start_mps": float(
+                capud_config.exploration_speed_start_mps
+            ),
+            "capud_exploration_speed_end_mps": float(
+                capud_config.exploration_speed_end_mps
+            ),
+            "capud_exploration_decay_fraction": float(
+                capud_config.exploration_decay_fraction
+            ),
+            "capud_exploration_stagnation_window": int(
+                capud_config.exploration_stagnation_window
+            ),
+            "capud_exploration_stagnation_patience": int(
+                capud_config.exploration_stagnation_patience
+            ),
+            "capud_exploration_stagnation_boost": float(
+                capud_config.exploration_stagnation_boost
+            ),
+            "capud_exploration_stagnation_max_boost": float(
+                capud_config.exploration_stagnation_max_boost
+            ),
+            "g2a_bs_count": int(capud_config.bs_count),
+            "g2a_bs_control": bool(
+                capud_config.hybrid_association
             ),
         },
         "demonstration": "none",
@@ -1029,8 +1589,28 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
         zone_poor_steps = []
         zone_fair_steps = []
         zone_good_steps = []
+        regime_poor_steps = []
+        regime_fair_steps = []
+        regime_good_steps = []
+        regime_excellent_steps = []
         gate_applied_steps = []
+        handover_counts = []
+        progress_suppressed_steps = []
+        progress_suppressed_rewards = []
+        low_sinr_steps = []
+        selected_bs_counts = []
         global_step = 0
+        capud_config = capud_config_from_args(args)
+        stagnation_boost = (
+            StagnationBoost(
+                window=capud_config.exploration_stagnation_window,
+                patience=capud_config.exploration_stagnation_patience,
+                boost_factor=capud_config.exploration_stagnation_boost,
+                max_boost=capud_config.exploration_stagnation_max_boost,
+            )
+            if capud_config.exploration_mode == "scheduled_physical"
+            else None
+        )
 
         def save_actor(label):
             agent.save_actor(
@@ -1118,6 +1698,12 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
                 transitions,
                 writer,
                 global_step,
+                episode=episode,
+                exploration_boost=(
+                    1.0
+                    if stagnation_boost is None
+                    else float(stagnation_boost.multiplier)
+                ),
             )
             global_step = int(stats["global_step"])
             rewards.append(stats["episode_reward"])
@@ -1133,7 +1719,24 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
             zone_poor_steps.append(stats["zone_poor_steps"])
             zone_fair_steps.append(stats["zone_fair_steps"])
             zone_good_steps.append(stats["zone_good_steps"])
+            regime_poor_steps.append(stats["regime_poor_steps"])
+            regime_fair_steps.append(stats["regime_fair_steps"])
+            regime_good_steps.append(stats["regime_good_steps"])
+            regime_excellent_steps.append(
+                stats["regime_excellent_steps"]
+            )
             gate_applied_steps.append(stats["gate_applied_steps"])
+            handover_counts.append(stats["handover_count"])
+            progress_suppressed_steps.append(
+                stats["progress_suppressed_steps"]
+            )
+            progress_suppressed_rewards.append(
+                stats["episode_progress_suppressed"]
+            )
+            low_sinr_steps.append(stats["low_sinr_steps"])
+            selected_bs_counts.append(
+                stats["selected_bs_counts"]
+            )
 
             writer.add_scalar(
                 "episode/reward", stats["episode_reward"], episode
@@ -1154,6 +1757,23 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
             writer.add_scalar(
                 "episode/steps", stats["episode_length"], episode
             )
+            writer.add_scalar(
+                "episode/capud_handovers",
+                stats["handover_count"],
+                episode,
+            )
+            writer.add_scalar(
+                "episode/capud_progress_suppressed_steps",
+                stats["progress_suppressed_steps"],
+                episode,
+            )
+            if stagnation_boost is not None:
+                stagnation_boost.update(stats["episode_reward"])
+                writer.add_scalar(
+                    "episode/capud_exploration_boost",
+                    float(stagnation_boost.multiplier),
+                    episode,
+                )
 
             if episode % int(args.checkpoint_interval) == 0:
                 save_actor(episode)
@@ -1185,8 +1805,35 @@ def run_training(args, dependencies: RunnerDependencies | None = None) -> Path:
             "capud_zone_good_steps": np.asarray(
                 zone_good_steps, dtype=int
             ),
+            "capud_regime_poor_steps": np.asarray(
+                regime_poor_steps, dtype=int
+            ),
+            "capud_regime_fair_steps": np.asarray(
+                regime_fair_steps, dtype=int
+            ),
+            "capud_regime_good_steps": np.asarray(
+                regime_good_steps, dtype=int
+            ),
+            "capud_regime_excellent_steps": np.asarray(
+                regime_excellent_steps, dtype=int
+            ),
             "capud_gate_applied_steps": np.asarray(
                 gate_applied_steps, dtype=int
+            ),
+            "capud_handover_counts": np.asarray(
+                handover_counts, dtype=int
+            ),
+            "capud_progress_suppressed_steps": np.asarray(
+                progress_suppressed_steps, dtype=int
+            ),
+            "capud_progress_suppressed_rewards": np.asarray(
+                progress_suppressed_rewards, dtype=float
+            ),
+            "capud_low_sinr_steps": np.asarray(
+                low_sinr_steps, dtype=int
+            ),
+            "capud_selected_bs_counts": np.asarray(
+                selected_bs_counts, dtype=int
             ),
         }
         np.savez(run_dir / "training_history.npz", **history)

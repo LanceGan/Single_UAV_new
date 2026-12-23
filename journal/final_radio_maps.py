@@ -45,6 +45,62 @@ class FinalRadioMaps:
         iy, ix = self.bundle._nearest(x, y)
         return int(self.bundle.g2a["selected_sector"][iy, ix])
 
+    @property
+    def g2a_bs_count(self) -> int:
+        return int(
+            np.asarray(self.bundle.g2a["bs_xyz_m"], dtype=float).shape[0]
+        )
+
+    @property
+    def g2a_sectors_per_bs(self) -> int:
+        sectors = int(
+            np.asarray(
+                self.bundle.g2a["sector_outage_evaluation"]
+            ).shape[-1]
+        )
+        if sectors % self.g2a_bs_count:
+            raise ValueError(
+                "G2A sector count is not divisible by BS count"
+            )
+        return sectors // self.g2a_bs_count
+
+    def g2a_boresight_sector_for_bs(
+        self,
+        xy_m,
+        bs_index: int,
+    ) -> int:
+        """Map a selected BS site to its geometric serving sector."""
+        sites = np.asarray(
+            self.bundle.g2a["bs_xyz_m"],
+            dtype=float,
+        )
+        boresights = np.asarray(
+            self.bundle.g2a["sector_boresight_deg"],
+            dtype=float,
+        ).reshape(-1)
+        bs_index = int(bs_index)
+        if not 0 <= bs_index < self.g2a_bs_count:
+            raise IndexError(
+                f"BS index {bs_index} is outside the map"
+            )
+        if boresights.size != self.g2a_sectors_per_bs:
+            raise ValueError(
+                "G2A sector boresight table disagrees with map sectors"
+            )
+        point = np.asarray(xy_m, dtype=float).reshape(-1)[:2]
+        delta = point - sites[bs_index, :2]
+        if float(np.hypot(delta[0], delta[1])) <= 1e-9:
+            sector_offset = int(np.argmin(np.abs(boresights)))
+        else:
+            bearing = math.degrees(
+                math.atan2(float(delta[1]), float(delta[0]))
+            )
+            relative = (
+                boresights - bearing + 180.0
+            ) % 360.0 - 180.0
+            sector_offset = int(np.argmin(np.abs(relative)))
+        return bs_index * self.g2a_sectors_per_bs + sector_offset
+
     def g2a_sector_probability(self, xy_m, sector_index: int) -> float:
         point = np.asarray(xy_m, dtype=float).reshape(-1)[:2]
         x, y, _ = self.bundle._point(point)

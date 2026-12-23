@@ -160,6 +160,7 @@ class TargetBearingResidualActor(nn.Module):
         a2g_snr_max_db=None,
         bandwidth_mhz=None,
         max_payload_mb=None,
+        sector_count=0,
     ):
         super().__init__()
         self.l1 = nn.Linear(state_dim, net_width)
@@ -167,6 +168,14 @@ class TargetBearingResidualActor(nn.Module):
         self.l3 = nn.Linear(net_width, net_width)
         self.speed_head = nn.Linear(net_width, 1)
         self.heading_residual_head = nn.Linear(net_width, 1)
+        self.sector_count = int(sector_count)
+        if self.sector_count < 0:
+            raise ValueError("sector_count must be non-negative")
+        self.sector_head = (
+            nn.Linear(net_width, self.sector_count)
+            if self.sector_count > 0
+            else None
+        )
         self.maxaction = maxaction
         self.heading_residual_limit_rad = float(heading_residual_limit_rad)
         self.navigation_speed_floor_mps = float(navigation_speed_floor_mps)
@@ -265,11 +274,22 @@ class TargetBearingResidualActor(nn.Module):
         if self.zero_heading_residual_init:
             nn.init.zeros_(self.heading_residual_head.weight)
             nn.init.zeros_(self.heading_residual_head.bias)
+        if self.sector_head is not None:
+            if int(state_dim) < self.sector_count:
+                raise ValueError(
+                    "sector state block must fit inside state_dim"
+                )
+            with torch.no_grad():
+                self.sector_head.weight.zero_()
+                self.sector_head.bias.zero_()
 
-    def forward(self, state):
+    def _encoded(self, state):
         hidden = torch.tanh(self.l1(state))
         hidden = torch.tanh(self.l2(hidden))
-        hidden = torch.tanh(self.l3(hidden))
+        return torch.tanh(self.l3(hidden))
+
+    def raw_continuous(self, state, hidden=None):
+        hidden = self._encoded(state) if hidden is None else hidden
         speed_raw = torch.tanh(self.speed_head(hidden))
         heading_raw = torch.tanh(self.heading_residual_head(hidden))[:, 0]
         speed = (speed_raw + 1.0) * 0.5 * self.maxaction[0]
@@ -344,8 +364,18 @@ class TargetBearingResidualActor(nn.Module):
                 torch.maximum(speed, speed_floor),
                 speed,
             )
-        action = torch.cat([speed, heading.unsqueeze(1)], dim=1)
-        return project_boundary_safe_action(
+        return torch.cat([speed, heading.unsqueeze(1)], dim=1)
+
+    def sector_logits(self, state, hidden=None):
+        if self.sector_head is None:
+            raise RuntimeError("actor does not define a G2A sector head")
+        hidden = self._encoded(state) if hidden is None else hidden
+        return self.sector_head(hidden)
+
+    def forward(self, state):
+        hidden = self._encoded(state)
+        action = self.raw_continuous(state, hidden)
+        action = project_boundary_safe_action(
             state,
             action,
             enabled=self.boundary_heading_projection,
@@ -353,3 +383,11 @@ class TargetBearingResidualActor(nn.Module):
             area_m=self.boundary_area_m,
             delta_t_s=self.boundary_delta_t_s,
         )
+        if self.sector_head is None:
+            return action
+        sector = torch.argmax(
+            self.sector_logits(state, hidden),
+            dim=1,
+            keepdim=True,
+        ).to(dtype=action.dtype)
+        return torch.cat((action, sector), dim=1)

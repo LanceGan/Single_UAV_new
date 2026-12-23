@@ -157,3 +157,19 @@ def test_gate_rejects_pretraining_episode_as_eval_best(
     result = gate.inspect_result(job, returncode=0, elapsed_s=1.0)
 
     assert result["gate_status"] == "invalid_online_selection"
+
+
+def test_gate_loads_or_rebuilds_orders_for_custom_gate_root(
+    tmp_path, monkeypatch
+):
+    gate_root = (tmp_path / "custom-gate").resolve()
+    rebuilt_for = []
+
+    def fake_solve_orders(output_root):
+        rebuilt_for.append(output_root)
+        return _orders()
+
+    monkeypatch.setattr(gate, "solve_orders", fake_solve_orders)
+
+    assert gate._load_orders(gate_root) == _orders()
+    assert rebuilt_for == [gate_root]

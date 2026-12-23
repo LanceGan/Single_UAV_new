@@ -109,16 +109,37 @@ def test_v15_priga_orders_under_upload_gap_objective():
 
 def test_v15_capud_uses_repaired_on_policy_reward_and_termination_settings():
     profile = profiles_v15.CAPUD_PPO_V15_PROFILE
+    assert profile.state_dim == 7
     assert profile.heading_representation == "target_bearing_residual"
     assert profile.heading_residual_limit_deg == 30.0
     assert profile.random_heading_residual_init is True
-    assert profile.capud_exploration_mode == "policy_std"
+    assert profile.g2a_bs_control is False
+    assert profile.g2a_bs_count == 4
+    assert profile.capud_conditional_reward is False
+    assert profile.capud_paper_exploration_gate is False
+    assert profile.exploration_strategy == "scheduled_adaptive"
+    assert profile.exploration_angle_start_rad == 0.35
+    assert profile.exploration_angle_end_rad == 0.15
+    assert profile.exploration_speed_start_mps == 1.5
+    assert profile.exploration_speed_end_mps == 0.75
+    assert profile.exploration_decay_fraction == 0.65
+    assert profile.capud_poor_sinr_db == 0.0
+    assert profile.capud_good_sinr_db == 10.0
+    assert profile.capud_excellent_sinr_db == 20.0
+    assert profile.capud_paper_core_version == (
+        "capud-p3-continuous-shared-reward-td3-exploration-v6"
+    )
+    assert profile.capud_exploration_mode == "scheduled_physical"
     assert profile.capud_auxiliary_reward_scale == 0.01
-    assert profile.capud_zone_reward_magnitude == 2.0
+    assert profile.capud_zone_reward_magnitude == 0.0
     assert profile.capud_progress_reward_weight == 0.0
-    assert profile.capud_outage_penalty_weight == 5.0
-    assert profile.capud_policy_std_gain == 2.0
-    assert profile.ppo_entropy_coef == 0.02
+    assert profile.capud_outage_penalty_weight == 0.0
+    assert profile.capud_policy_std_gain == 1.0
+    assert profile.capud_mu_progress == 10.0
+    assert profile.capud_mu_handover == 1.0
+    assert profile.capud_mu_good_sinr == 0.01
+    assert profile.capud_mu_low_sinr == 0.1
+    assert profile.ppo_entropy_coef == 0.005
     assert profile.ppo_initial_log_std_speed == -1.2
     assert profile.ppo_initial_log_std_heading == 0.15
     assert profile.ppo_log_std_min_speed == -1.5
@@ -128,13 +149,25 @@ def test_v15_capud_uses_repaired_on_policy_reward_and_termination_settings():
     assert profile.unvisited_point_penalty == 0.0
 
     args = capud_behavior_cli_args(profile)
-    assert args[args.index("--capud_exploration_mode") + 1] == "policy_std"
+    assert "--g2a_bs_control" not in args
+    assert "--g2a_bs_count" not in args
+    assert "--capud_conditional_reward" not in args
+    assert "--capud_paper_exploration_gate" not in args
+    assert "--capud_good_sinr_db" not in args
+    assert "--capud_excellent_sinr_db" not in args
+    assert args[args.index("--capud_exploration_mode") + 1] == "scheduled_physical"
+    assert args[args.index("--exploration_strategy") + 1] == "scheduled_adaptive"
+    assert args[args.index("--exploration_angle_start_rad") + 1] == "0.35"
+    assert args[args.index("--exploration_angle_end_rad") + 1] == "0.15"
+    assert args[args.index("--exploration_speed_start_mps") + 1] == "1.5"
+    assert args[args.index("--exploration_speed_end_mps") + 1] == "0.75"
+    assert args[args.index("--exploration_decay_fraction") + 1] == "0.65"
     assert args[args.index("--capud_auxiliary_reward_scale") + 1] == "0.01"
     assert args[args.index("--capud_progress_reward_weight") + 1] == "0"
     assert "--contiguous_outage_penalty_cap" not in args
     assert "--infeasible_penalty" not in args
     assert "--unvisited_point_penalty" not in args
-    assert args[args.index("--entropy_coef") + 1] == "0.02"
+    assert args[args.index("--entropy_coef") + 1] == "0.005"
     assert args[args.index("--initial_log_std_speed") + 1] == "-1.2"
     assert args[args.index("--initial_log_std_heading") + 1] == "0.15"
     assert args[args.index("--log_std_min_speed") + 1] == "-1.5"
@@ -148,17 +181,55 @@ def test_v15_capud_uses_repaired_on_policy_reward_and_termination_settings():
             "1",
             "--checkpoint_interval",
             "1",
+            *navigation_cli_args(profile),
             *args,
         ]
     )
     _validate_required_cli(parsed)
     config = capud_config_from_args(parsed)
-    assert config.exploration_mode == "policy_std"
+    assert config.hybrid_association is False
+    assert config.bs_count == 4
+    assert config.conditional_reward is False
+    assert config.paper_exploration_gate is False
+    assert config.exploration_mode == "scheduled_physical"
+    assert config.exploration_angle_start_rad == 0.35
+    assert config.exploration_angle_end_rad == 0.15
+    assert config.exploration_speed_start_mps == 1.5
+    assert config.exploration_speed_end_mps == 0.75
+    assert config.exploration_decay_fraction == 0.65
+    assert config.poor_sinr_db == 0.0
+    assert config.good_sinr_db == 10.0
+    assert config.excellent_sinr_db == 20.0
+    assert config.mu_progress == 10.0
+    assert config.mu_handover == 1.0
+    assert config.mu_good_sinr == 0.01
+    assert config.mu_low_sinr == 0.1
+    assert config.exploration_mode == "scheduled_physical"
     assert config.reward_scale == 0.01
     assert config.progress_reward_weight == 0.0
     assert parsed.contiguous_outage_penalty_cap is None
     assert parsed.infeasible_penalty == 1000.0
     assert parsed.unvisited_point_penalty == 0.0
+
+
+def test_v15_capud_reward_matches_eega_shared_g2a_terms():
+    capud = profiles_v15.CAPUD_PPO_V15_PROFILE
+    eega = profiles_v15.EEGA_TD3_V15_PROFILE
+    for key in (
+        "progress_weight",
+        "outage_risk_weight",
+        "contiguous_outage_weight",
+        "contiguous_outage_penalty_cap",
+        "infeasible_penalty",
+        "unvisited_point_penalty",
+        "upload_delay_weight",
+        "upload_rate_weight",
+    ):
+        assert getattr(capud, key) == getattr(eega, key)
+    assert capud.capud_conditional_reward is False
+    assert capud.capud_zone_reward_magnitude == 0.0
+    assert capud.capud_progress_reward_weight == 0.0
+    assert capud.capud_outage_penalty_weight == 0.0
 
 
 def test_v15_sa_d3qn_requires_the_new_discrete_action_schema():

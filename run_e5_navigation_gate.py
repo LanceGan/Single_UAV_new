@@ -75,18 +75,33 @@ class GateJob:
     progress_speed_weight: float = 0.0
 
 
-def _load_orders() -> dict:
-    if not ORDERS_PATH.is_file():
-        return solve_orders(ORDERS_PATH.parent)
-    payload = json.loads(ORDERS_PATH.read_text(encoding="utf-8"))
-    if payload.get("protocol_version") != PROTOCOL.version:
-        raise ValueError("cached order protocol is stale")
-    if payload.get("launch_profile_version") != PROFILE_VERSION:
-        raise ValueError("cached order launch profile is stale")
-    if payload.get("cache_schema") != ORDER_CACHE_SCHEMA:
-        raise ValueError("cached order schema is stale")
-    if payload.get("source_fingerprint") != order_source_fingerprint():
-        raise ValueError("cached order source fingerprint is stale")
+def _orders_path(gate_root: Path | None = None) -> Path:
+    if gate_root is None:
+        return ORDERS_PATH
+    gate_root = Path(gate_root).resolve()
+    direct = gate_root / "orders.json"
+    parent = gate_root.parent / "orders.json"
+    if direct.is_file():
+        return direct
+    if parent.is_file():
+        return parent
+    return direct
+
+
+def _load_orders(gate_root: Path | None = None) -> dict:
+    orders_path = _orders_path(gate_root)
+    if not orders_path.is_file():
+        return solve_orders(orders_path.parent)
+    payload = json.loads(orders_path.read_text(encoding="utf-8"))
+    valid = (
+        payload.get("protocol_version") == PROTOCOL.version
+        and payload.get("launch_profile_version") == PROFILE_VERSION
+        and payload.get("cache_schema") == ORDER_CACHE_SCHEMA
+        and payload.get("source_fingerprint")
+        == order_source_fingerprint()
+    )
+    if not valid:
+        return solve_orders(orders_path.parent)
     return payload["orders"]
 
 
@@ -127,7 +142,7 @@ def build_jobs(
     progress_speed_weight: float = 0.0,
 ) -> list[GateJob]:
     gate_root = Path(GATE_ROOT if gate_root is None else gate_root)
-    orders = _load_orders() if orders is None else orders
+    orders = _load_orders(gate_root) if orders is None else orders
     boundary_safe_pipelines = tuple(boundary_safe_pipelines)
     unsupported = set(boundary_safe_pipelines) - set(BOUNDARY_SAFE_PIPELINES)
     if unsupported:

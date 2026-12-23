@@ -85,6 +85,18 @@ class LaunchProfile:
     capud_progress_reward_weight: float = 0.02
     capud_outage_penalty_weight: float = 0.05
     capud_policy_std_gain: float = 1.0
+    g2a_bs_control: bool = False
+    g2a_bs_count: int = 4
+    capud_conditional_reward: bool = False
+    capud_paper_exploration_gate: bool = False
+    capud_poor_sinr_db: float = 0.0
+    capud_good_sinr_db: float = 10.0
+    capud_excellent_sinr_db: float = 20.0
+    capud_mu_progress: float = 10.0
+    capud_mu_handover: float = 1.0
+    capud_mu_good_sinr: float = 0.01
+    capud_mu_low_sinr: float = 0.1
+    capud_paper_core_version: str | None = None
     ppo_entropy_coef: float = 0.01
     ppo_initial_log_std_speed: float = -1.4
     ppo_initial_log_std_heading: float = -1.5
@@ -600,6 +612,8 @@ def capud_behavior_cli_args(profile: LaunchProfile | str = CAPUD_PPO_PROFILE) ->
         "none",
         "--variant",
         "baseline",
+        "--exploration_strategy",
+        profile.exploration_strategy,
     ]
     if profile.random_heading_residual_init:
         args.append("--random_heading_residual_init")
@@ -644,6 +658,56 @@ def capud_behavior_cli_args(profile: LaunchProfile | str = CAPUD_PPO_PROFILE) ->
                 "--capud_policy_std_gain",
                 _number(profile.capud_policy_std_gain),
             ]
+        )
+    if profile.g2a_bs_control:
+        args.append("--g2a_bs_control")
+    if profile.g2a_bs_count != 4 or profile.g2a_bs_control:
+        args.extend(
+            ["--g2a_bs_count", str(int(profile.g2a_bs_count))]
+        )
+    if profile.capud_conditional_reward:
+        args.append("--capud_conditional_reward")
+    if profile.capud_paper_exploration_gate:
+        args.append("--capud_paper_exploration_gate")
+    if not _close(profile.capud_poor_sinr_db, 0.0):
+        args.extend(
+            [
+                "--capud_poor_sinr_db",
+                _number(profile.capud_poor_sinr_db),
+            ]
+        )
+    if not _close(profile.capud_good_sinr_db, 10.0):
+        args.extend(
+            [
+                "--capud_good_sinr_db",
+                _number(profile.capud_good_sinr_db),
+            ]
+        )
+    if not _close(profile.capud_excellent_sinr_db, 20.0):
+        args.extend(
+            [
+                "--capud_excellent_sinr_db",
+                _number(profile.capud_excellent_sinr_db),
+            ]
+        )
+    if not _close(profile.capud_mu_progress, 10.0):
+        args.extend(
+            ["--capud_mu_progress", _number(profile.capud_mu_progress)]
+        )
+    if not _close(profile.capud_mu_handover, 1.0):
+        args.extend(
+            ["--capud_mu_handover", _number(profile.capud_mu_handover)]
+        )
+    if not _close(profile.capud_mu_good_sinr, 0.01):
+        args.extend(
+            [
+                "--capud_mu_good_sinr",
+                _number(profile.capud_mu_good_sinr),
+            ]
+        )
+    if not _close(profile.capud_mu_low_sinr, 0.1):
+        args.extend(
+            ["--capud_mu_low_sinr", _number(profile.capud_mu_low_sinr)]
         )
     if profile.contiguous_outage_penalty_cap is not None:
         args.extend(
@@ -699,6 +763,69 @@ def capud_behavior_cli_args(profile: LaunchProfile | str = CAPUD_PPO_PROFILE) ->
             [
                 "--log_std_min_heading",
                 _number(profile.ppo_log_std_min_heading),
+            ]
+        )
+    if profile.exploration_angle_start_rad is not None:
+        args.extend(
+            [
+                "--exploration_angle_start_rad",
+                _number(profile.exploration_angle_start_rad),
+            ]
+        )
+    if profile.exploration_angle_end_rad is not None:
+        args.extend(
+            [
+                "--exploration_angle_end_rad",
+                _number(profile.exploration_angle_end_rad),
+            ]
+        )
+    if profile.exploration_speed_start_mps is not None:
+        args.extend(
+            [
+                "--exploration_speed_start_mps",
+                _number(profile.exploration_speed_start_mps),
+            ]
+        )
+    if profile.exploration_speed_end_mps is not None:
+        args.extend(
+            [
+                "--exploration_speed_end_mps",
+                _number(profile.exploration_speed_end_mps),
+            ]
+        )
+    if not _close(profile.exploration_decay_fraction, 0.6):
+        args.extend(
+            [
+                "--exploration_decay_fraction",
+                _number(profile.exploration_decay_fraction),
+            ]
+        )
+    if profile.exploration_stagnation_window != 50:
+        args.extend(
+            [
+                "--exploration_stagnation_window",
+                str(profile.exploration_stagnation_window),
+            ]
+        )
+    if profile.exploration_stagnation_patience != 3:
+        args.extend(
+            [
+                "--exploration_stagnation_patience",
+                str(profile.exploration_stagnation_patience),
+            ]
+        )
+    if not _close(profile.exploration_stagnation_boost, 1.5):
+        args.extend(
+            [
+                "--exploration_stagnation_boost",
+                _number(profile.exploration_stagnation_boost),
+            ]
+        )
+    if not _close(profile.exploration_stagnation_max_boost, 2.0):
+        args.extend(
+            [
+                "--exploration_stagnation_max_boost",
+                _number(profile.exploration_stagnation_max_boost),
             ]
         )
     return args
@@ -956,6 +1083,13 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
             "capud_progress_reward_weight",
             "capud_outage_penalty_weight",
             "capud_policy_std_gain",
+            "capud_poor_sinr_db",
+            "capud_good_sinr_db",
+            "capud_excellent_sinr_db",
+            "capud_mu_progress",
+            "capud_mu_handover",
+            "capud_mu_good_sinr",
+            "capud_mu_low_sinr",
             "ppo_entropy_coef",
             "ppo_initial_log_std_speed",
             "ppo_initial_log_std_heading",
@@ -986,6 +1120,71 @@ def run_config_matches_profile(config: dict, profile: LaunchProfile | str) -> bo
                 "legacy_post_sample",
             )
             != profile.capud_exploration_mode
+        ):
+            return False
+        if (
+            config.get("exploration_strategy", "guided")
+            != profile.exploration_strategy
+        ):
+            return False
+        for key in (
+            "exploration_angle_start_rad",
+            "exploration_angle_end_rad",
+            "exploration_speed_start_mps",
+            "exploration_speed_end_mps",
+        ):
+            expected = getattr(profile, key)
+            configured = config.get(key)
+            if expected is None:
+                if configured is not None:
+                    return False
+            elif not _close(configured, expected):
+                return False
+        for key in (
+            "exploration_decay_fraction",
+            "exploration_stagnation_boost",
+            "exploration_stagnation_max_boost",
+        ):
+            if not _close(
+                config.get(key, getattr(profile, key)),
+                getattr(profile, key),
+            ):
+                return False
+        for key in (
+            "exploration_stagnation_window",
+            "exploration_stagnation_patience",
+        ):
+            if int(config.get(key, getattr(profile, key))) != int(
+                getattr(profile, key)
+            ):
+                return False
+        if (
+            bool(config.get("g2a_bs_control", False))
+            != profile.g2a_bs_control
+        ):
+            return False
+        if int(config.get("g2a_bs_count", 4)) != int(
+            profile.g2a_bs_count
+        ):
+            return False
+        if (
+            bool(config.get("capud_conditional_reward", False))
+            != profile.capud_conditional_reward
+        ):
+            return False
+        if (
+            bool(
+                config.get(
+                    "capud_paper_exploration_gate",
+                    False,
+                )
+            )
+            != profile.capud_paper_exploration_gate
+        ):
+            return False
+        if (
+            config.get("capud_paper_core_version")
+            != profile.capud_paper_core_version
         ):
             return False
         configured_cap = config.get(

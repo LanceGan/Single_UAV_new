@@ -52,6 +52,11 @@ PAPER_LOOKAHEAD_STATE_SCHEMA = (
 A2G_BLIND_STATE_SCHEMA = ("v4-max-contiguous-blind: uav xy, target-minus-uav xy, pending payload, "
                           "current contiguous outage usage, "
                           "G2A outage probability (A2G SNR feature denied to sequence baselines)")
+CAPUD_HYBRID_BS_A2G_BLIND_STATE_SCHEMA = (
+    "v10-capud-hybrid-bs-a2g-blind: uav xy, target-minus-uav xy, "
+    "pending payload, current contiguous outage usage, G2A outage "
+    "probability, current G2A base-station one-hot (4 sites)"
+)
 REQUIRED_CONFIG_FIELDS = {
     "algorithm",
     "data_level",
@@ -164,6 +169,8 @@ class RunContext:
     a2g_snr_min_db: float | None = None
     a2g_snr_max_db: float | None = None
     max_payload_mb: float | None = None
+    g2a_bs_control: bool = False
+    g2a_bs_count: int = 4
     protocol: object = PROTOCOL
 
     @property
@@ -227,6 +234,21 @@ def load_run_context(
     if config["variant"] not in World.VARIANTS:
         raise ValueError(f"unsupported variant: {config['variant']!r}")
     a2g_blind = bool(config.get("a2g_blind", False))
+    g2a_bs_control = bool(
+        config.get("g2a_bs_control", False)
+    )
+    g2a_bs_count = int(config.get("g2a_bs_count", 4))
+    if g2a_bs_count != World.G2A_BS_STATE_DIM:
+        raise ValueError(
+            "run_config.json g2a_bs_count must equal "
+            f"{World.G2A_BS_STATE_DIM}"
+        )
+    if g2a_bs_control and (
+        not final or not a2g_blind
+    ):
+        raise ValueError(
+            "CAPUD hybrid G2A BS control requires final A2G-blind runs"
+        )
     source_total_steps = int(
         config.get("total_steps", PROTOCOL.horizon_steps if final else 1000)
     )
@@ -423,11 +445,18 @@ def load_run_context(
             if config["variant"] == "paper_lookahead"
             else 0
         )
+        + (
+            World.G2A_BS_STATE_DIM
+            if g2a_bs_control
+            else 0
+        )
     )
     if int(config["state_dim"]) != expected_dim:
         raise ValueError(f"variant {config['variant']} expects state_dim {expected_dim}, got {config['state_dim']}")
     expected_schema = (
-        A2G_BLIND_STATE_SCHEMA
+        CAPUD_HYBRID_BS_A2G_BLIND_STATE_SCHEMA
+        if g2a_bs_control
+        else A2G_BLIND_STATE_SCHEMA
         if a2g_blind
         else PAPER_LOOKAHEAD_STATE_SCHEMA
         if config["variant"] == "paper_lookahead"
@@ -497,6 +526,8 @@ def load_run_context(
         max_payload_mb=float(
             config.get("max_payload_mb", np.max(payloads))
         ),
+        g2a_bs_count=g2a_bs_count,
+        g2a_bs_control=g2a_bs_control,
     )
 
 
@@ -567,6 +598,7 @@ def load_actor(
     a2g_snr_max_db=None,
     bandwidth_mhz=None,
     max_payload_mb=None,
+    sector_count=0,
 ):
     checkpoint = Path(checkpoint)
     if not checkpoint.is_file():
@@ -608,6 +640,7 @@ def load_actor(
                 a2g_snr_max_db=a2g_snr_max_db,
                 bandwidth_mhz=bandwidth_mhz,
                 max_payload_mb=max_payload_mb,
+                sector_count=sector_count,
             ).cpu()
         else:
             actor_class = FinalActor if final_action_order else Actor
@@ -688,6 +721,7 @@ def _build_world(context):
             bandwidth_mhz=context.bandwidth_mhz,
             data_rate_in_mb=context.data_rate_in_mb,
             protocol_mode="final",
+            g2a_bs_control=context.g2a_bs_control,
             acceptance_radius_override_m=context.acceptance_radius_m,
             arrival_mode=context.arrival_mode,
             progress_weight=context.progress_weight,
@@ -755,6 +789,11 @@ def evaluate_checkpoint(context, checkpoint):
         a2g_snr_max_db=context.a2g_snr_max_db,
         bandwidth_mhz=context.bandwidth_mhz,
         max_payload_mb=context.max_payload_mb,
+        sector_count=(
+            context.g2a_bs_count
+            if context.g2a_bs_control
+            else 0
+        ),
     )
     with contextlib.redirect_stdout(io.StringIO()):
         world = _build_world(context)
@@ -782,6 +821,16 @@ def rollout(context, world, act, action_repeat=None):
     else:
         lower = np.asarray([-math.pi, 0.0])
         upper = np.asarray([math.pi, context.dist_max])
+    g2a_bs_control = bool(
+        getattr(context, "g2a_bs_control", False)
+    )
+    g2a_bs_count = int(
+        getattr(context, "g2a_bs_count", 4)
+    )
+    if g2a_bs_control and action_repeat != 1:
+        raise ValueError(
+            "hybrid G2A BS control requires action_repeat=1"
+        )
     with contextlib.redirect_stdout(io.StringIO()):
         state, step = world.reset()
     positions = [[world.UAVs[0].x, world.UAVs[0].y]]
@@ -793,6 +842,18 @@ def rollout(context, world, act, action_repeat=None):
     visited = [int(world.Traverse_order)]
     a2g_snr = [float(world.current_a2g_snr)]
     g2a_outage = [float(world.current_g2a_outage_probability)]
+    g2a_sinr = [float(world.current_g2a_sinr)]
+    selected_g2a_sectors = [
+        -1
+        if getattr(world, "current_g2a_sector", None) is None
+        else int(world.current_g2a_sector)
+    ]
+    selected_g2a_bs = [
+        -1
+        if getattr(world, "current_g2a_bs", None) is None
+        else int(world.current_g2a_bs)
+    ]
+    g2a_handover_events = [0]
     data_rates_mb_s = [0.0]
     instantaneous_snr_linear = [float("nan")]
     selected_uplink_sectors = [-1]
@@ -807,7 +868,21 @@ def rollout(context, world, act, action_repeat=None):
     held_distance = None
 
     while not done:
-        if action_repeat == 1:
+        selected_g2a_bs_action = None
+        if g2a_bs_control:
+            raw_action = np.asarray(act(state), dtype=float).reshape(-1)
+            if raw_action.size != 3:
+                raise ValueError(
+                    "hybrid CAPUD policy must return "
+                    "[speed, heading, BS]"
+                )
+            action = np.clip(raw_action[:2], lower, upper)
+            selected_g2a_bs_action = int(round(float(raw_action[2])))
+            if not 0 <= selected_g2a_bs_action < g2a_bs_count:
+                raise ValueError(
+                    f"selected G2A BS {selected_g2a_bs_action} is out of range"
+                )
+        elif action_repeat == 1:
             action = np.clip(
                 np.asarray(act(state), dtype=float),
                 lower,
@@ -843,6 +918,9 @@ def rollout(context, world, act, action_repeat=None):
             )
         previous_position = np.array([world.UAVs[0].x, world.UAVs[0].y])
         previous_visit = world.Traverse_order
+        handover = False
+        if selected_g2a_bs_action is not None:
+            handover = world.select_g2a_bs(selected_g2a_bs_action)
         with contextlib.redirect_stdout(io.StringIO()):
             state, reward, done, step, terminal = world.step_inside(action, state, step)
         position = np.array([world.UAVs[0].x, world.UAVs[0].y])
@@ -858,6 +936,18 @@ def rollout(context, world, act, action_repeat=None):
         visited.append(int(world.Traverse_order))
         a2g_snr.append(float(world.current_a2g_snr))
         g2a_outage.append(float(world.current_g2a_outage_probability))
+        g2a_sinr.append(float(world.current_g2a_sinr))
+        selected_g2a_sectors.append(
+            -1
+            if getattr(world, "current_g2a_sector", None) is None
+            else int(world.current_g2a_sector)
+        )
+        selected_g2a_bs.append(
+            -1
+            if getattr(world, "current_g2a_bs", None) is None
+            else int(world.current_g2a_bs)
+        )
+        g2a_handover_events.append(int(bool(handover)))
         data_rates_mb_s.append(float(world.data_rate))
         instantaneous_snr_linear.append(
             float("nan")
@@ -912,6 +1002,19 @@ def rollout(context, world, act, action_repeat=None):
         "visited_points": np.asarray(visited, dtype=int),
         "a2g_snr_db": np.asarray(a2g_snr, dtype=float),
         "g2a_outage_probability": np.asarray(g2a_outage, dtype=float),
+        "g2a_sinr_db": np.asarray(g2a_sinr, dtype=float),
+        "selected_g2a_sector": np.asarray(
+            selected_g2a_sectors,
+            dtype=int,
+        ),
+        "selected_g2a_bs": np.asarray(
+            selected_g2a_bs,
+            dtype=int,
+        ),
+        "g2a_handover": np.asarray(
+            g2a_handover_events,
+            dtype=int,
+        ),
         "data_rate_mb_s": np.asarray(data_rates_mb_s, dtype=float),
         "instantaneous_snr_linear": np.asarray(
             instantaneous_snr_linear,
@@ -997,7 +1100,34 @@ def rollout(context, world, act, action_repeat=None):
         "max_stall_run": int(world.max_stall_run),
         "mean_a2g_snr_db": float(np.mean(a2g_snr)),
         "min_a2g_snr_db": float(np.min(a2g_snr)),
+        "mean_g2a_sinr_db": float(np.mean(g2a_sinr)),
         "mean_g2a_outage_probability": float(np.mean(g2a_outage)),
+        "g2a_bs_control": bool(g2a_bs_control),
+        "g2a_bs_count": int(g2a_bs_count),
+        "g2a_handover_count": (
+            int(world.g2a_handover_count)
+            if g2a_bs_control
+            else 0
+        ),
+        "g2a_handover_per_100s": (
+            float(
+                100.0
+                * int(world.g2a_handover_count)
+                / time_s
+            )
+            if g2a_bs_control and time_s
+            else 0.0
+        ),
+        "g2a_selected_bs_counts": (
+            [int(value) for value in world.g2a_selected_bs_counts]
+            if g2a_bs_control
+            else []
+        ),
+        "g2a_selected_sector_counts": (
+            [int(value) for value in world.g2a_selected_sector_counts]
+            if g2a_bs_control
+            else []
+        ),
         "high_outage_time_fraction": float(np.mean(high_outage_mask)),
         "outage_region_distance_m": float(
             np.sum(step_distance_m[high_outage_mask])

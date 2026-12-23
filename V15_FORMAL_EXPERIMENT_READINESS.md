@@ -1,8 +1,8 @@
 # v15 Formal Experiment Readiness Check
 
-> **Active execution phase:** See `V15_FORMAL_PHASE1_LAUNCH.md`. CAPUD-PPO is
-> paused pending diagnosis; Mac is idle; Win1 runs DRM-HO + SA-D3QN; Win2 runs
-> EEGA-TD3 + MCO-A*+EEAP-PSO.
+> **Active execution phase:** See `V15_FORMAL_PHASE1_LAUNCH.md`. Mac runs
+> CAPUD-PPO v6; Win1 runs DRM-HO + SA-D3QN; Win2 runs EEGA-TD3 +
+> MCO-A*+EEAP-PSO.
 
 ## Frozen runtime
 
@@ -40,9 +40,10 @@ Distance-TSP+CA-TD3 is excluded. The v15 runner generates 15 jobs:
   target-bearing heading mask.
 - TD3 family: scheduled adaptive noise, heading 0.35 -> 0.15 rad, speed
   1.5 -> 0.75 m/s, decay over 65% episodes, stagnation boost up to 2x.
-- CAPUD-PPO: policy-internal `policy_std`; initial log-std `[-1.2, 0.15]`,
-  floor `[-1.5, -0.4]`, entropy coefficient 0.02; no duplicate auxiliary
-  progress reward.
+- CAPUD-PPO: 7D continuous `[speed, heading]` PPO with automatic G2A sector
+  association; scheduled physical exploration matching EEGA-TD3/DRM-HO;
+  shared task/G2A reward only, with all CAPUD-specific auxiliary terms
+  disabled.
 - SA-D3QN: episode-based epsilon 1 -> 0.15 over 65% episodes, then 0.15.
 
 ## V14-to-V15 configuration delta
@@ -56,7 +57,7 @@ Distance-TSP+CA-TD3 is excluded. The v15 runner generates 15 jobs:
 | DRM-HO state | 8D current state, no local map look-ahead | 12D state with 8 directions x 5 look-ahead samples |
 | DRM-HO speed floor | 10 m/s remote floor with upload-tightening slowdown available at 5 m/s | 10 m/s remote floor; upload-tightening slowdown disabled |
 | DRM-HO A2G weights | potential 20, upload margin 100, upload rate 10 | potential 5, upload margin 20, upload rate 5 |
-| CAPUD-PPO | legacy post-sample noise and legacy auxiliary reward scale | on-policy `policy_std` and unified auxiliary reward scale; shared dense/terminal reward parameters remain identical to EEGA-TD3 and SA-D3QN, while retaining CAPUD's method-specific G2A zone/outage auxiliary reward |
+| CAPUD-PPO | 7D continuous PPO and automatic G2A sector association | 7D continuous PPO and automatic G2A sector association; TD3-matched scheduled physical exploration; exact shared task/G2A reward with all CAPUD-specific auxiliary terms disabled |
 | SA-D3QN | hover + 16 headings x {10, 20} m/s, 30° mask | hover + 8 headings x {5, 10, 15, 20} m/s, episode epsilon schedule, v14 30° mask |
 
 The failed absolute-heading attempt began in
@@ -70,17 +71,27 @@ profiles are therefore the only v15 profiles eligible for new training.
 
 ## Three-machine assignment
 
-The active Phase-1 split excludes CAPUD and leaves Mac idle. It supersedes the
-earlier Mac/DRM-HO assignment until CAPUD is ready:
+The active Phase-1 split assigns CAPUD v6 to Mac:
 
 | Machine | Pipelines | Jobs | Output root | Concurrency |
 |---|---|---:|---|---|
-| Mac | none | 0 | --- | idle |
+| Mac | CAPUD-PPO | 3 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/capud` | 3 CPU workers |
 | Win1 | DRM-HO, SA-D3QN | 6 learning | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win1` | 3 CUDA workers |
 | Win2 | EEGA-TD3, MCO-A*+EEAP-PSO | 3 learning + 3 deterministic | `journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win2` | up to 6 CPU workers |
-| CAPUD-PPO | paused | 0 | --- | do not launch |
+| CAPUD-PPO | launched on Mac | 3 | `.../capud` | `--device cpu` |
 
 Exact plan-only and launch commands are in `V15_FORMAL_PHASE1_LAUNCH.md`.
+
+Mac (CAPUD-PPO v6):
+
+```bash
+SIMULATION_PROTOCOL_VERSION=v15 python3 run_final_e5.py \
+  --output_root journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/capud \
+  --pipeline capud_g2a_tsp_ppo \
+  --levels low medium high \
+  --parallel 3 \
+  --device cpu
+```
 
 Win1 (DRM-HO and SA-D3QN):
 
@@ -120,7 +131,7 @@ Each machine may first add `--plan_only` and verify that its
 
 ## Validation performed
 
-- Unit/integration suite: 599 passed, 14 skipped.
+- Unit/integration suite: 610 passed, 14 skipped.
 - Unified-reward v4 short-gate plan: 4 learning pipelines x 3 levels = 12
   jobs, each with 100 episodes and evaluation interval 5.
 - v15 plan-only launcher: 15 jobs, five frameworks, Distance absent.
@@ -219,13 +230,7 @@ SIMULATION_PROTOCOL_VERSION=v15 python run_final_e5.py \
   --plan_only
 ```
 
-Current execution status (2026-12-23): all Mac training processes have stopped.
-The failed absolute-heading attempt is retained under
-`journal_results/e5-official-v15-absolute-high-exploration-v1/mac`; the
-historical seed42 short-gate artifacts remain under
-`journal_results/e5-v15-relative-heading-short-100ep-v1`; the current
-seed1/speedfloor10 short-gate artifacts are retained under
-`journal_results/e5-v15-relative-heading-seed1-speedfloor10-short-100ep-v1`;
-the unified-reward CAPUD rerun is retained under
-`journal_results/e5-v15-relative-heading-seed1-speedfloor10-unified-reward-short-100ep-v1`.
-`journal_results/e5-v15-relative-heading-short-100ep-v1`.
+Current execution status: Mac is assigned CAPUD-PPO v6 under the dedicated
+`.../capud` output root. Historical CAPUD diagnostics remain preserved under
+`journal_results/capud-paper-core-*`; none of those directories may be mixed
+into the new formal run.

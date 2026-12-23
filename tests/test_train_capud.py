@@ -148,6 +148,14 @@ def test_parser_defaults_freeze_final_capud_protocol():
     assert args.capud_progress_reward_weight == 0.02
     assert args.capud_outage_penalty_weight == 0.05
     assert args.capud_policy_std_gain == 1.0
+    assert args.g2a_bs_control is False
+    assert args.g2a_bs_count == 4
+    assert args.capud_conditional_reward is False
+    assert args.capud_excellent_sinr_db == 20.0
+    assert args.capud_mu_progress == 10.0
+    assert args.capud_mu_handover == 1.0
+    assert args.capud_mu_good_sinr == 0.01
+    assert args.capud_mu_low_sinr == 0.1
     assert args.a2g_potential_weight == 0.0
     assert args.navigation_speed_floor_mps == 0.0
     assert args.navigation_goal_radius_m == 10.0
@@ -254,6 +262,53 @@ def test_policy_std_mode_is_on_policy_and_records_std_scale():
     assert transitions[0]["policy_std_scale"] == pytest.approx(2.3)
 
 
+def test_scheduled_physical_mode_uses_td3_scale_and_updates_on_latent():
+    class FarWorld(OneStepWorld):
+        def reset(self):
+            state, step = super().reset()
+            state[2] = 0.5
+            return state, step
+
+    args = _minimal_args()
+    args.episodes = 100
+    args.capud_exploration_mode = "scheduled_physical"
+    args.exploration_strategy = "scheduled_adaptive"
+    args.exploration_angle_start_rad = 0.35
+    args.exploration_angle_end_rad = 0.15
+    args.exploration_speed_start_mps = 1.5
+    args.exploration_speed_end_mps = 0.75
+    args.exploration_decay_fraction = 0.65
+    agent = create_agent(args, state_dim=7)
+    world = FarWorld()
+    transitions = []
+
+    collect_episode(
+        agent,
+        world,
+        args,
+        transitions,
+        FakeWriter(),
+        0,
+        episode=1,
+        exploration_boost=1.0,
+    )
+
+    fraction = 1.0 / (0.65 * 100.0)
+    expected_heading_std = 0.35 + (0.15 - 0.35) * fraction
+    expected_speed_std = 1.5 + (0.75 - 1.5) * fraction
+    assert transitions[0]["heading_std_rad"] == pytest.approx(
+        expected_heading_std
+    )
+    assert transitions[0]["speed_std_mps"] == pytest.approx(
+        expected_speed_std
+    )
+    assert world.received_actions[0][0] == pytest.approx(
+        transitions[0]["executed_action"][0]
+    )
+    transitions.append(dict(transitions[0]))
+    train_from_buffer(agent, transitions, args)
+
+
 def test_unvisited_points_add_effective_early_termination_penalty():
     class EarlyStopWorld(OneStepWorld):
         def __init__(self):
@@ -326,6 +381,118 @@ def test_real_agent_checkpoint_loads_through_public_evaluator(tmp_path):
     )[0].detach().numpy()
     assert 0.0 <= action[0] <= PROTOCOL.speed_max_mps
     assert -math.pi <= action[1] <= math.pi
+
+
+def test_hybrid_capud_checkpoint_loads_through_public_evaluator(tmp_path):
+    args = _minimal_args()
+    args.heading_representation = "target_bearing_residual"
+    args.heading_residual_limit_deg = 30.0
+    args.random_heading_residual_init = True
+    args.g2a_bs_control = True
+    args.g2a_bs_count = 4
+    args.capud_conditional_reward = True
+    agent = create_agent(args, state_dim=11)
+    checkpoint = tmp_path / "hybrid_ppo_actor.pth"
+    agent.save_actor(checkpoint)
+
+    actor = load_actor(
+        checkpoint,
+        state_dim=11,
+        net_width=args.net_width,
+        algorithm="ppo",
+        max_action_value=PROTOCOL.speed_max_mps,
+        final_action_order=True,
+        heading_representation="target_bearing_residual",
+        heading_residual_limit_rad=math.radians(30.0),
+        sector_count=4,
+    )
+    state = __import__("torch").zeros(1, 11, dtype=__import__("torch").float32)
+    state[0, 7 + 3] = 1.0
+    action = actor(state)[0].detach().numpy()
+    assert action.shape == (3,)
+    assert 0.0 <= action[0] <= PROTOCOL.speed_max_mps
+    assert -math.pi <= action[1] <= math.pi
+    assert 0 <= int(action[2]) < 4
+
+
+def test_conditional_hybrid_reward_suppresses_progress_and_penalizes_handover():
+    class ConditionalWorld(OneStepWorld):
+        state_dim = 11
+
+        def __init__(self):
+            super().__init__()
+            self.reward_term_totals = {"progress": 0.0}
+            self.selected = []
+            self.added_terms = {}
+
+        def reset(self):
+            state, step = super().reset()
+            return np.zeros(11, dtype=np.float32), step
+
+        def select_g2a_bs(self, bs):
+            self.selected.append(int(bs))
+            return True
+
+        def step_inside(self, action, state, step):
+            self.current_g2a_sinr = 5.0
+            self.reward_term_totals["progress"] += 0.04
+            return (
+                np.zeros(11, dtype=np.float32),
+                0.04,
+                True,
+                int(step) + 1,
+                True,
+            )
+
+        def add_reward_term(self, name, value):
+            self.added_terms[name] = self.added_terms.get(name, 0.0) + float(value)
+            self.reward_term_totals[name] = (
+                self.reward_term_totals.get(name, 0.0) + float(value)
+            )
+
+    class HybridAgent(FixedActionAgent):
+        def sample_action(self, state, *, sinr_db=None):
+            latent, executed, log_prob, value, metadata = super().sample_action(
+                state,
+                sinr_db=sinr_db,
+            )
+            metadata["bs_action"] = 2
+            metadata["policy_std_scale"] = 1.0
+            return latent, executed, log_prob, value, metadata
+
+    args = _minimal_args()
+    args.g2a_bs_control = True
+    args.capud_conditional_reward = True
+    args.capud_auxiliary_reward_scale = 0.01
+    args.capud_progress_reward_weight = 0.0
+    args.capud_outage_penalty_weight = 0.0
+    args.capud_zone_reward_magnitude = 0.0
+    args.progress_weight = 0.0
+    args.outage_risk_weight = 0.0
+    args.contiguous_outage_weight = 0.0
+    args.upload_delay_weight = 0.0
+    args.upload_rate_weight = 0.0
+    world = ConditionalWorld()
+    transitions = []
+    stats = collect_episode(
+        HybridAgent(),
+        world,
+        args,
+        transitions,
+        FakeWriter(),
+        0,
+    )
+
+    assert world.selected == [2]
+    assert world.added_terms["capud_progress_suppressed"] == pytest.approx(-0.04)
+    assert world.added_terms["capud_handover_penalty"] == pytest.approx(-0.01)
+    assert 0.0 < world.added_terms["capud_sinr_quality"] < 0.001
+    assert transitions[0]["bs_action"] == 2
+    assert transitions[0]["handover"] is True
+    assert transitions[0]["progress_gate_multiplier"] == 0.0
+    assert stats["handover_count"] == 1
+    assert stats["progress_suppressed_steps"] == 1
+    assert stats["episode_progress_suppressed"] == pytest.approx(-0.04)
 
 
 def test_tiny_end_to_end_run_writes_complete_provenance_and_outputs(tmp_path):

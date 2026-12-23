@@ -43,6 +43,8 @@ class World(object):
     MAP_GUIDANCE_FEATURE_DIM = 6
     PAPER_LOOKAHEAD_FEATURE_DIM = 4
     PAPER_LOOKAHEAD_SAMPLES = 5
+    G2A_BS_STATE_DIM = 4
+    G2A_SECTOR_STATE_DIM = 12
     STALL_DISTANCE = 1e-3  # slots moving less than this count as motionless
     QOS_ENFORCEMENT_MODES = ("hard", "continue")
     ARRIVAL_MODES = ("segment", "endpoint")
@@ -62,6 +64,7 @@ class World(object):
                  map_directory=None, fading_seed=None,
                  allow_budget_override=False,
                  g2a_sector_override=None,
+                 g2a_bs_control=False,
                  progress_weight=None,
                  progress_speed_weight=None,
                  boundary_scale=None,
@@ -90,6 +93,19 @@ class World(object):
         self.final_protocol = load_protocol(map_directory) if protocol_mode == "final" else None
         self._initial_g2a_sector_override = g2a_sector_override
         self.g2a_sector_override = g2a_sector_override
+        self.g2a_bs_control = bool(g2a_bs_control)
+        if self.g2a_bs_control and protocol_mode != "final":
+            raise ValueError(
+                "explicit G2A BS control requires the final protocol"
+            )
+        if (
+            self.g2a_bs_control
+            and self._initial_g2a_sector_override is not None
+        ):
+            raise ValueError(
+                "g2a_sector_override is incompatible with learned G2A "
+                "BS control"
+            )
         if protocol_mode == "final" and qos_enforcement != "continue":
             raise ValueError("the frozen final protocol requires qos_enforcement='continue'")
         self.variant = variant
@@ -139,6 +155,11 @@ class World(object):
                 if self.variant == "AB"
                 else self.PAPER_LOOKAHEAD_FEATURE_DIM
                 if self.paper_lookahead
+                else 0
+            )
+            + (
+                self.G2A_BS_STATE_DIM
+                if self.g2a_bs_control
                 else 0
             )
         )
@@ -284,6 +305,22 @@ class World(object):
         self.current_a2g_snr = 0.0
         self.current_g2a_sinr = 0.0
         self.current_g2a_outage_probability = 0.0
+        self.current_g2a_sector = (
+            None
+            if self._initial_g2a_sector_override is None
+            else int(self._initial_g2a_sector_override)
+        )
+        self.current_g2a_bs = None
+        self.g2a_bs_override = None
+        self.g2a_handover_count = 0
+        self.g2a_selected_bs_counts = np.zeros(
+            self.G2A_BS_STATE_DIM,
+            dtype=int,
+        )
+        self.g2a_selected_sector_counts = np.zeros(
+            self.G2A_SECTOR_STATE_DIM,
+            dtype=int,
+        )
         self.last_executed_speed_mps = 0.0
         self.last_upload_margin_s = None
         self._boundary_soft_penalty_s = 0.0
@@ -410,6 +447,17 @@ class World(object):
         target = self.target_loc if target_loc is None else target_loc
         return math.atan2(target[1] - self.UAVs[0].y, target[0] - self.UAVs[0].x)
 
+    def _write_g2a_bs_state(self, state):
+        if not self.g2a_bs_control:
+            return
+        if self.current_g2a_bs is None:
+            raise RuntimeError(
+                "current G2A BS must be initialized before observation"
+            )
+        offset = self.state_dim - self.G2A_BS_STATE_DIM
+        state[offset:] = 0.0
+        state[offset + int(self.current_g2a_bs)] = 1.0
+
     def observe(self, target_loc):
         uav = self.UAVs[0]
         snr_span = self.a2g_snr_max - self.a2g_snr_min
@@ -424,6 +472,7 @@ class World(object):
         if self.a2g_blind:
             # Sequence baselines are denied uplink knowledge: no A2G SNR feature.
             s[6] = np.clip(self.current_g2a_outage_probability, 0.0, 1.0)
+            self._write_g2a_bs_state(s)
             return s
         s[6] = np.clip((self.current_a2g_snr - self.a2g_snr_min) / snr_span, 0.0, 1.0)
         s[7] = np.clip(self.current_g2a_outage_probability, 0.0, 1.0)
@@ -483,6 +532,7 @@ class World(object):
             s[8:10] = g2a_direction
             if self.data_size > 1e-12:
                 s[10:12] = a2g_direction
+        self._write_g2a_bs_state(s)
         return s
 
     def _paper_lookahead_directions(
@@ -710,11 +760,38 @@ class World(object):
             raise RuntimeError("G2A sector override is only defined in final mode")
         if sector_index is None:
             self.g2a_sector_override = None
+            if not self.g2a_bs_control:
+                self.current_g2a_sector = None
             return
         sector_index = int(sector_index)
         if not 0 <= sector_index < 12:
             raise ValueError("G2A sector index must be in [0, 12)")
         self.g2a_sector_override = sector_index
+        self.current_g2a_sector = sector_index
+
+    def select_g2a_bs(self, bs_index):
+        """Apply a learned G2A BS association and report BS handover."""
+        if not self.g2a_bs_control:
+            raise RuntimeError(
+                "learned G2A BS selection is not enabled"
+            )
+        previous = (
+            None
+            if self.current_g2a_bs is None
+            else int(self.current_g2a_bs)
+        )
+        selected = int(bs_index)
+        if not 0 <= selected < self.G2A_BS_STATE_DIM:
+            raise ValueError(
+                f"G2A BS index must be in [0, {self.G2A_BS_STATE_DIM})"
+            )
+        self.g2a_bs_override = selected
+        self.current_g2a_bs = selected
+        handover = previous is not None and previous != selected
+        if handover:
+            self.g2a_handover_count += 1
+        self.g2a_selected_bs_counts[selected] += 1
+        return bool(handover)
 
     def step_inside(self, actions,s,t): # 输入动作，状态值，时间步,输出下一状态和其他标志
         if self.protocol_mode == "final":
@@ -916,7 +993,47 @@ class World(object):
         self.last_instantaneous_snr_linear = None
         self.boundary_clip_count = 0
         self._boundary_soft_penalty_s = 0.0
-        self.g2a_sector_override = self._initial_g2a_sector_override
+        self.g2a_handover_count = 0
+        self.g2a_selected_bs_counts = np.zeros(
+            self.G2A_BS_STATE_DIM,
+            dtype=int,
+        )
+        self.g2a_selected_sector_counts = np.zeros(
+            self.G2A_SECTOR_STATE_DIM,
+            dtype=int,
+        )
+        if self.g2a_bs_control:
+            initial_position_m = (
+                np.asarray([self.UAVs[0].x, self.UAVs[0].y], dtype=float)
+                * 100.0
+            )
+            initial_map_sector = self.radio_maps.g2a_selected_sector_at(
+                initial_position_m
+            )
+            initial_bs = int(initial_map_sector) // int(
+                self.radio_maps.g2a_sectors_per_bs
+            )
+            initial_sector = (
+                self.radio_maps.g2a_boresight_sector_for_bs(
+                    initial_position_m,
+                    initial_bs,
+                )
+            )
+            self.g2a_bs_override = initial_bs
+            self.current_g2a_bs = initial_bs
+            self.g2a_sector_override = int(initial_sector)
+            self.current_g2a_sector = int(initial_sector)
+            self.g2a_selected_bs_counts[self.current_g2a_bs] += 1
+            self.g2a_selected_sector_counts[self.current_g2a_sector] += 1
+        else:
+            self.g2a_bs_override = None
+            self.current_g2a_bs = None
+            self.g2a_sector_override = self._initial_g2a_sector_override
+            self.current_g2a_sector = (
+                None
+                if self.g2a_sector_override is None
+                else int(self.g2a_sector_override)
+            )
         initial_location = np.array([[self.UAVs[0].x, self.UAVs[0].y]])
         self.current_a2g_snr = self.get_date_rate_A2G(initial_location)
         self.current_g2a_sinr = self.get_date_rate_G2A(initial_location)
@@ -1056,6 +1173,19 @@ class World(object):
         progress_m = (
             endpoint_distance_before - endpoint_distance_after
         ) * 100.0
+
+        if self.g2a_bs_control:
+            if self.g2a_bs_override is None:
+                raise RuntimeError(
+                    "G2A BS must be selected before stepping"
+                )
+            sector = self.radio_maps.g2a_boresight_sector_for_bs(
+                end_position * 100.0,
+                int(self.g2a_bs_override),
+            )
+            self.g2a_sector_override = int(sector)
+            self.current_g2a_sector = int(sector)
+            self.g2a_selected_sector_counts[int(sector)] += 1
 
         location = end_position.reshape(1, 2)
         self.current_a2g_snr = self.get_date_rate_A2G(location)
