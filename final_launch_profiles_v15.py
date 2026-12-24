@@ -46,6 +46,17 @@ DRM_HO_V15_PROFILE = replace(
     upload_rate_reference_mb_s=10.0,
 )
 
+DRM_HO_V15_A2G_BLIND_PROFILE = replace(
+    DRM_HO_V15_PROFILE,
+    name="drm_ho_v15_a2g_blind",
+    a2g_blind=True,
+    state_dim=12,
+    a2g_potential_weight=0.0,
+    a2g_upload_margin_weight=0.0,
+    a2g_upload_slowdown_speed_mps=0.0,
+    upload_rate_weight=0.0,
+)
+
 EEGA_TD3_V15_PROFILE = replace(
     v14.EEGA_TD3_REPAIR_PROFILE,
     name="eega_td3_v15",
@@ -328,6 +339,41 @@ def validate_v15_profiles() -> None:
         or SA_D3QN_V15_PROFILE.epsilon_decay_fraction != 0.65
     ):
         raise ValueError("v15 SA-D3QN epsilon schedule drifted")
+    blind = DRM_HO_V15_A2G_BLIND_PROFILE
+    aware = DRM_HO_V15_PROFILE
+    if (
+        not blind.a2g_blind
+        or blind.state_dim != 12
+        or blind.variant != "paper_lookahead"
+        or blind.map_neighborhood_steps != 5
+    ):
+        raise ValueError("v15 A2G-blind DRM-HO architecture drifted")
+    if (
+        blind.a2g_potential_weight != 0.0
+        or blind.a2g_upload_margin_weight != 0.0
+        or blind.a2g_upload_slowdown_speed_mps != 0.0
+        or blind.upload_rate_weight != 0.0
+    ):
+        raise ValueError("v15 A2G-blind must disable A2G guidance rewards")
+    for key in (
+        "heading_representation",
+        "heading_residual_limit_deg",
+        "navigation_speed_floor_mps",
+        "exploration_strategy",
+        "exploration_angle_start_rad",
+        "exploration_angle_end_rad",
+        "exploration_speed_start_mps",
+        "exploration_speed_end_mps",
+        "exploration_decay_fraction",
+        "progress_weight",
+        "outage_risk_weight",
+        "contiguous_outage_weight",
+        "upload_delay_weight",
+    ):
+        if getattr(blind, key) != getattr(aware, key):
+            raise ValueError(
+                f"v15 A2G-blind drifted from aware profile on {key}"
+            )
 
 
 validate_v15_profiles()

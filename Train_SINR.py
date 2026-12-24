@@ -36,6 +36,7 @@ from mission_preflight import run_preflight
 from evaluate_policy import (
     A2G_BLIND_STATE_SCHEMA,
     DUAL_LOOKAHEAD_STATE_SCHEMA,
+    PAPER_LOOKAHEAD_A2G_BLIND_STATE_SCHEMA,
     STATE_SCHEMA,
     _build_world,
     load_run_context,
@@ -891,7 +892,9 @@ if args.preflight_only:
         args.allow_preflight_failure and not preflight["success"]
     ),
     "state_schema": (
-        A2G_BLIND_STATE_SCHEMA
+        PAPER_LOOKAHEAD_A2G_BLIND_STATE_SCHEMA
+        if args.a2g_blind and args.variant == "paper_lookahead"
+        else A2G_BLIND_STATE_SCHEMA
         if args.a2g_blind
         else paper_lookahead_state_schema(
             enabled=world.lookahead_enabled,

@@ -182,13 +182,21 @@ class World(object):
         # Baselines whose published input does not include an A2G uplink map
         # receive no A2G-rate-shaped positive reward.
         self.reward_a2g_aware = not self.a2g_blind
-        if self.a2g_blind and self.map_neighborhood:
+        if (
+            self.a2g_blind
+            and self.map_neighborhood
+            and not self.paper_lookahead
+        ):
             raise ValueError(
                 "a2g_blind is not supported with a map-lookahead variant"
             )
         self.state_dim = (
             self.BASE_STATE_DIM
-            - (1 if self.a2g_blind else 0)
+            - (
+                1
+                if self.a2g_blind and not self.paper_lookahead
+                else 0
+            )
             + (
                 self.MAP_GUIDANCE_FEATURE_DIM
                 if self.variant == "AB"
@@ -510,12 +518,21 @@ class World(object):
         s[3] = (target_loc[1] - uav.y) / self.width
         s[4] = self.data_size / self.max_payload
         s[5] = self.current_contiguous_outage_s / self.state_outage_max_s
-        if self.a2g_blind:
+        if self.a2g_blind and not self.paper_lookahead:
             # Sequence baselines are denied uplink knowledge: no A2G SNR feature.
             s[6] = np.clip(self.current_g2a_outage_probability, 0.0, 1.0)
             self._write_g2a_bs_state(s)
             return s
-        s[6] = np.clip((self.current_a2g_snr - self.a2g_snr_min) / snr_span, 0.0, 1.0)
+        if self.a2g_blind:
+            # Keep the v15 12D architecture identical to A2G-visible DRM-HO,
+            # but replace the A2G SNR feature by a fixed zero placeholder.
+            s[6] = 0.0
+        else:
+            s[6] = np.clip(
+                (self.current_a2g_snr - self.a2g_snr_min) / snr_span,
+                0.0,
+                1.0,
+            )
         s[7] = np.clip(self.current_g2a_outage_probability, 0.0, 1.0)
         if self.variant == "AB":
             # Sample a fixed-horizon ring and expose only its two actionable
@@ -572,7 +589,7 @@ class World(object):
                     self._paper_lookahead_directions()
                 )
                 s[8:10] = g2a_direction
-                if self.data_size > 1e-12:
+                if not self.a2g_blind and self.data_size > 1e-12:
                     s[10:12] = a2g_direction
             else:
                 # Preserve the 12D observation contract while skipping all
@@ -597,6 +614,7 @@ class World(object):
             "valid_directions": 0,
             "valid_samples": 0,
             "map_queries": 0,
+                "a2g_map_queried": False,
             "elapsed_s": 0.0,
         }
 
@@ -648,6 +666,7 @@ class World(object):
                 "valid_directions": 0,
                 "valid_samples": 0,
                 "map_queries": 0,
+                "a2g_map_queried": False,
                 "elapsed_s": time.perf_counter() - started,
             }
             zero = np.zeros(2, dtype=float)
@@ -657,32 +676,37 @@ class World(object):
         outage_probabilities = (
             self.radio_maps.g2a_probability_batch(points_m)
         )
-        upload_rates = (
-            self.radio_maps.a2g_nominal_rate_mb_s_batch(points_m)
-        )
+        upload_rates = None
+        if not self.a2g_blind:
+            upload_rates = (
+                self.radio_maps.a2g_nominal_rate_mb_s_batch(points_m)
+            )
         self.lookahead_query_count += 1
         outage_scores = np.full(
             directions_count,
             np.inf,
             dtype=float,
         )
-        rate_scores = np.full(
-            directions_count,
-            -np.inf,
-            dtype=float,
-        )
         outage_scores[valid_directions] = (
             outage_probabilities.reshape(-1, sample_count)
             .sum(axis=1)
         )
-        rate_scores[valid_directions] = (
-            upload_rates.reshape(-1, sample_count)
-            .mean(axis=1)
-        )
         safest_g2a = int(np.argmin(outage_scores))
-        best_a2g = int(np.argmax(rate_scores))
         g2a_direction = directions[safest_g2a].copy()
-        a2g_direction = directions[best_a2g].copy()
+        if self.a2g_blind:
+            a2g_direction = np.zeros(2, dtype=float)
+        else:
+            rate_scores = np.full(
+                directions_count,
+                -np.inf,
+                dtype=float,
+            )
+            rate_scores[valid_directions] = (
+                upload_rates.reshape(-1, sample_count)
+                .mean(axis=1)
+            )
+            best_a2g = int(np.argmax(rate_scores))
+            a2g_direction = directions[best_a2g].copy()
         self.last_lookahead_stats = {
             "enabled": True,
             "configured_directions": directions_count,
@@ -690,6 +714,7 @@ class World(object):
             "valid_directions": int(np.count_nonzero(valid)),
             "valid_samples": int(np.count_nonzero(valid) * sample_count),
             "map_queries": 1,
+            "a2g_map_queried": not self.a2g_blind,
             "elapsed_s": time.perf_counter() - started,
         }
         return g2a_direction, a2g_direction
