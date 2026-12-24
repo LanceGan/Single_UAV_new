@@ -62,6 +62,14 @@ PAPER_LOOKAHEAD_DISABLED_STATE_SCHEMA = (
     "probability; the four trailing lookahead direction placeholders are "
     "always zero and no lookahead map queries are issued"
 )
+PAPER_LOOKAHEAD_A2G_BLIND_STATE_SCHEMA = (
+    "v8-paper-dual-map-lookahead-a2g-blind: uav xy, target-minus-uav xy, "
+    "pending payload, current contiguous outage usage, zero A2G SNR "
+    "placeholder, G2A outage probability, safest-G2A lookahead direction xy, "
+    "and zero A2G lookahead direction placeholders; G2A lookahead uses eight "
+    "directions and five samples per direction while the A2G map is never "
+    "queried"
+)
 A2G_BLIND_STATE_SCHEMA = ("v4-max-contiguous-blind: uav xy, target-minus-uav xy, pending payload, "
                           "current contiguous outage usage, "
                           "G2A outage probability (A2G SNR feature denied to sequence baselines)")
@@ -451,7 +459,7 @@ def load_run_context(
         radio_maps = FinalRadioMaps(PROTOCOL.map_directory)
         a2g_snr_min_db = float(np.min(radio_maps.a2g_mean_snr_db_grid))
         a2g_snr_max_db = float(np.max(radio_maps.a2g_mean_snr_db_grid))
-    if a2g_blind and config["variant"] in ("AB", "paper_lookahead"):
+    if a2g_blind and config["variant"] == "AB":
         raise ValueError(
             "a2g_blind runs cannot use a map-lookahead variant"
         )
@@ -510,7 +518,11 @@ def load_run_context(
         )
     expected_dim = (
         World.BASE_STATE_DIM
-        - (1 if a2g_blind else 0)
+        - (
+            1
+            if a2g_blind and config["variant"] != "paper_lookahead"
+            else 0
+        )
         + (
             World.MAP_GUIDANCE_FEATURE_DIM
             if config["variant"] == "AB"
@@ -529,6 +541,8 @@ def load_run_context(
     expected_schema = (
         CAPUD_HYBRID_BS_A2G_BLIND_STATE_SCHEMA
         if g2a_bs_control
+        else PAPER_LOOKAHEAD_A2G_BLIND_STATE_SCHEMA
+        if a2g_blind and config["variant"] == "paper_lookahead"
         else A2G_BLIND_STATE_SCHEMA
         if a2g_blind
         else paper_lookahead_state_schema(
