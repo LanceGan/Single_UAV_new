@@ -1,0 +1,72 @@
+{
+  "machine": "win1",
+  "protocol": "paper-final-v13-relative-high-exploration-3000ep-seed1",
+  "runs": [
+    {
+      "id": "drm_ho_low",
+      "files": {
+        "td3_bc_td3_actoreval_best.pth": {
+          "file": "drm_ho_low_td3_bc_td3_actoreval_best.pth",
+          "sha256": "5404a62467d28396d918d2631070b1eb31b7b14479e0c91725e43d36f521bccf"
+        },
+        "td3_bc_td3_q_criticeval_best.pth": {
+          "file": "drm_ho_low_td3_bc_td3_q_criticeval_best.pth",
+          "sha256": "13998b848d85e49d986a637dfac777eca899f72451c37f4cb5c23f8542127d6a"
+        }
+      }
+    },
+    {
+      "id": "drm_ho_medium",
+      "files": {
+        "td3_bc_td3_actoreval_best.pth": {
+          "file": "drm_ho_medium_td3_bc_td3_actoreval_best.pth",
+          "sha256": "0af2367b93c84f85a8585c3c8411f13682dc573724e076e999666fff3a4c075b"
+        },
+        "td3_bc_td3_q_criticeval_best.pth": {
+          "file": "drm_ho_medium_td3_bc_td3_q_criticeval_best.pth",
+          "sha256": "69cddaf77fadee2874efc78fbab944f52b722ab3de81278ae3c420b0de66d74a"
+        }
+      }
+    },
+    {
+      "id": "drm_ho_high",
+      "files": {
+        "td3_bc_td3_actoreval_best.pth": {
+          "file": "drm_ho_high_td3_bc_td3_actoreval_best.pth",
+          "sha256": "ad892af6623b32229f69711ab8d14b24a2a399f66faf79e1ea9788d34f6201b8"
+        },
+        "td3_bc_td3_q_criticeval_best.pth": {
+          "file": "drm_ho_high_td3_bc_td3_q_criticeval_best.pth",
+          "sha256": "ae87c92c80992c20944cbdcc07bdbe89e417b606f6dddc0369266cde4ad96a31"
+        }
+      }
+    },
+    {
+      "id": "sa_d3qn_low",
+      "files": {
+        "d3qn_eval_best.pt": {
+          "file": "sa_d3qn_low_d3qn_eval_best.pt",
+          "sha256": "ab8d60ea14a6e4243500749a447043602f62fd54f7caf49d601c1e65ba6af4ef"
+        }
+      }
+    },
+    {
+      "id": "sa_d3qn_medium",
+      "files": {
+        "d3qn_eval_best.pt": {
+          "file": "sa_d3qn_medium_d3qn_eval_best.pt",
+          "sha256": "aee7d9201953b5c1de38781c7f4f4b6886b7a80df2c722d0c8c61f61b1cdfa9d"
+        }
+      }
+    },
+    {
+      "id": "sa_d3qn_high",
+      "files": {
+        "d3qn_eval_best.pt": {
+          "file": "sa_d3qn_high_d3qn_eval_best.pt",
+          "sha256": "1e9a92e525a502546c72bab9550a4957604ca4f0b181f69c216d1a2c909af76d"
+        }
+      }
+    }
+  ]
+}
