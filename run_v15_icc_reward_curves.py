@@ -12,6 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 ALGORITHMS = ("drm_ho", "eega_td3", "sa_d3qn", "capud_ppo")
+BASELINES = ("eega_td3", "sa_d3qn", "capud_ppo")
 
 
 def build_commands(args, output_root: Path) -> dict[str, list[str]]:
@@ -325,7 +326,11 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--algorithm", choices=(*ALGORITHMS, "all"), default="all")
+    parser.add_argument(
+        "--algorithm",
+        choices=(*ALGORITHMS, "baselines", "all"),
+        default="all",
+    )
     parser.add_argument("--level", choices=("low", "medium", "high"), default="medium")
     parser.add_argument("--episodes", type=int, default=30)
     parser.add_argument("--seed", type=int, default=1)
@@ -348,7 +353,12 @@ def main() -> None:
     log_root = output_root / "logs"
     log_root.mkdir(parents=True, exist_ok=True)
     commands = build_commands(args, output_root)
-    selected = list(ALGORITHMS) if args.algorithm == "all" else [args.algorithm]
+    if args.algorithm == "all":
+        selected = list(ALGORITHMS)
+    elif args.algorithm == "baselines":
+        selected = list(BASELINES)
+    else:
+        selected = [args.algorithm]
     env = os.environ.copy()
     env.update(
         {
@@ -361,7 +371,8 @@ def main() -> None:
     processes = {}
     log_handles = {}
     for name in selected:
-        handle = (log_root / f"{name}.log").open("w", encoding="utf-8")
+        log_name = f"{name}_{args.level}.log"
+        handle = (log_root / log_name).open("w", encoding="utf-8")
         log_handles[name] = handle
         processes[name] = subprocess.Popen(
             commands[name],

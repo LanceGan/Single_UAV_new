@@ -76,6 +76,10 @@ def test_hybrid_commands_disable_guides_and_select_exploration():
             for command in commands.values()
         }
         assert values == {"0"}
+    assert (
+        build_parser().parse_args(["--algorithm", "baselines"]).algorithm
+        == "baselines"
+    )
 
 
 def test_icc_final_action_noise_uses_normalized_speed_and_heading_scale():

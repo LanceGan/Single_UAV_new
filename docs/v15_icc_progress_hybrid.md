@@ -81,6 +81,11 @@ The launcher sets `SIMULATION_PROTOCOL_VERSION=v16` only in its child
 processes. Unit and regression coverage is in
 `tests/test_v15_icc_hybrid.py` and the existing v15 test suite.
 
+For the win2 allocation, use `--algorithm baselines` once per data level to
+launch EEGA-TD3, SA-D3QN, and CAPUD-PPO together. Logs include the data level,
+so the three level invocations can share one output root without overwriting
+one another.
+
 ## Short-run result summary
 
 The isolated 30-episode Medium check wrote:
