@@ -47,6 +47,7 @@ def test_hybrid_commands_disable_guides_and_select_exploration():
         assert command[command.index("--teacher") + 1] == "none"
         assert command[command.index("--acceptance_radius_m") + 1] == "20"
         assert command[command.index("--arrival_mode") + 1] == "segment"
+        assert command[command.index("--eval_interval") + 1] == "25"
         if name in ("drm_ho", "eega_td3", "sa_d3qn"):
             assert command[command.index("--guide_prob") + 1] == "0"
             assert command[command.index("--bc_weight") + 1] == "0"

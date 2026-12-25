@@ -83,7 +83,7 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
         "--train_memory_size",
         "2000",
         "--eval_interval",
-        str(args.episodes),
+        str(args.eval_interval),
     ]
     drm = [
         sys.executable,
@@ -241,7 +241,7 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
         "--learning_rate",
         "1e-4",
         "--eval_interval",
-        str(args.episodes),
+        str(args.eval_interval),
         *common,
         *preflight,
         *failure,
@@ -320,7 +320,7 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
         "--capud_outage_penalty_weight",
         "0",
         "--eval_interval",
-        str(args.episodes),
+        str(args.eval_interval),
         *common,
         *preflight,
         *failure,
@@ -343,6 +343,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--level", choices=("low", "medium", "high"), default="medium")
     parser.add_argument("--episodes", type=int, default=30)
+    parser.add_argument("--eval_interval", type=int, default=25)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--device", choices=("cpu", "cuda", "mps"), default="cpu")
     parser.add_argument(

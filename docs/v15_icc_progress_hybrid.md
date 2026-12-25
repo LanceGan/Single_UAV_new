@@ -91,6 +91,9 @@ For the Mac E1 allocation, run `--algorithm drm_ho` for lookahead-off and
 only algorithmic difference between these two launcher modes is the
 `--disable_lookahead` versus `--lookahead_enabled` switch.
 
+Formal runs use `--eval_interval 25` so deterministic evaluation and
+`eval_best` selection follow the frozen v15 cadence.
+
 ## Short-run result summary
 
 The isolated 30-episode Medium check wrote:
