@@ -8,11 +8,22 @@ import numpy as np
 import pytest
 import torch
 
-from icc_reward_world import ICCRewardWorld, ICCRewardWorldConfig
+from icc_reward_world import (
+    ICC_ACCEPTANCE_RADIUS_M,
+    ICC_DELTA_T_S,
+    ICC_DISPLACEMENT_MAX_WORLD,
+    ICC_HORIZON_STEPS,
+    ICC_SPEED_MAX_MPS,
+    ICC_STAY_PROGRESS_THRESHOLD_M,
+    ICCRewardWorld,
+    ICCRewardWorldConfig,
+)
 from run_icc_reward_curves import (
     DEFAULT_OUTPUT_ROOT,
     ICCAdaptiveExploration,
+    ICCDiscreteActionCodec,
     ICCLegacyActor,
+    _d3qn_env_action,
     _td3_action,
     build_parser,
 )
@@ -63,28 +74,42 @@ def test_reset_state_is_exact_five_dimensional_icc_layout():
     assert state[4] == 0.0
 
 
-def test_action_bounds_match_current_dt_and_speed():
+def test_action_bounds_match_archived_icc_kinematics():
+    config = ICCRewardWorldConfig()
     world = _world()
     lower, upper = world.action_bounds()
     np.testing.assert_allclose(lower, [-math.pi, 0.0])
-    np.testing.assert_allclose(upper, [math.pi, 0.02])
-    assert world.displacement_max_world == pytest.approx(0.02)
+    np.testing.assert_allclose(upper, [math.pi, 0.25])
+    assert config.delta_t_s == pytest.approx(0.5)
+    assert config.speed_max_mps == pytest.approx(50.0)
+    assert config.horizon_steps == 2_000
+    assert config.acceptance_radius_m == pytest.approx(50.0)
+    assert config.stay_progress_threshold_m == pytest.approx(5.0)
+    assert world.displacement_max_world == pytest.approx(0.25)
+    assert ICC_DELTA_T_S == pytest.approx(0.5)
+    assert ICC_SPEED_MAX_MPS == pytest.approx(50.0)
+    assert ICC_HORIZON_STEPS == 2_000
+    assert ICC_DISPLACEMENT_MAX_WORLD == pytest.approx(0.25)
+    assert ICC_ACCEPTANCE_RADIUS_M == pytest.approx(50.0)
+    assert ICC_STAY_PROGRESS_THRESHOLD_M == pytest.approx(5.0)
 
 
 def test_forward_progress_reward_is_meter_scaled():
     world = _world()
     heading = _heading_to(world, world.target)
-    _, reward, done, info = world.step([heading, 0.02])
+    _, reward, done, info = world.step([heading, 0.25])
     assert not done
-    assert info["progress_reward"] == pytest.approx(2.0, abs=1e-9)
+    assert info["progress_reward"] == pytest.approx(25.0, abs=1e-9)
     assert info["stay_penalty"] == 0.0
-    assert reward == pytest.approx(2.0, abs=1e-9)
+    assert reward == pytest.approx(25.0, abs=1e-9)
 
 
-def test_slow_motion_triggers_icc_stay_penalty_without_cone():
+def test_icc_stay_uses_radial_progress_not_actual_speed():
     world = _world()
-    _, reward, _, info = world.step([0.0, 0.005])
-    assert info["executed_speed_mps"] == pytest.approx(5.0)
+    heading = _heading_to(world, world.target) + math.pi / 2.0
+    _, reward, _, info = world.step([heading, 0.25])
+    assert info["executed_speed_mps"] == pytest.approx(50.0)
+    assert abs(info["signed_progress_m"]) < 5.0
     assert info["stay_penalty"] == pytest.approx(-20.0)
     assert reward == pytest.approx(info["progress_reward"] - 20.0)
 
@@ -93,7 +118,7 @@ def test_out_of_bounds_action_is_rejected_and_not_coordinate_clipped():
     world = _world()
     world.position[:] = [19.99, 10.0]
     before = world.position.copy()
-    _, reward, _, info = world.step([0.0, 0.02])
+    _, reward, _, info = world.step([0.0, 0.25])
     np.testing.assert_allclose(world.position, before)
     assert info["boundary_rejected"] is True
     assert info["boundary_penalty"] > 0.0
@@ -126,16 +151,16 @@ def test_upload_uses_rate_times_delta_and_can_be_penalized_on_arrival():
 
     # Hover away from the next point long enough for one upload slot.
     _, _, _, upload_info = world.step([0.0, 0.0])
-    assert upload_info["uploaded_mb"] == pytest.approx(1.0)
-    assert world.data_size == pytest.approx(99.0)
+    assert upload_info["uploaded_mb"] == pytest.approx(5.0)
+    assert world.data_size == pytest.approx(95.0)
 
-    # Arrive at point 2 with 98 MB remaining after the second slot upload.
+    # Arrive at point 2 with 90 MB remaining after the second slot upload.
     world.position = world.target.copy()
     _, _, _, arrival_info = world.step([0.0, 0.0])
     assert arrival_info["arrived"] is True
     assert arrival_info["upload_complete"] is False
     assert arrival_info["arrival_reward"] == 0.0
-    assert arrival_info["arrival_penalty"] == pytest.approx(-294.0)
+    assert arrival_info["arrival_penalty"] == pytest.approx(-270.0)
 
 
 def test_completion_and_timeout_are_mutually_exclusive():
@@ -151,7 +176,7 @@ def test_completion_and_timeout_are_mutually_exclusive():
     assert info["terminal"] is True
     assert info["timeout_penalty"] == 0.0
     assert info["completion_reward"] == pytest.approx(
-        2000.0 + (PROTOCOL_V15.horizon_steps - info["step"])
+        2000.0 + (ICCRewardWorldConfig().horizon_steps - info["step"])
     )
 
     timeout_world = _world(
@@ -183,7 +208,7 @@ def test_nonterminal_arrival_on_final_slot_still_times_out():
 def test_no_g2a_outage_reward_is_evaluated():
     maps = FixedA2GMaps()
     world = _world(maps=maps)
-    _, reward, _, _ = world.step([_heading_to(world, world.target), 0.02])
+    _, reward, _, _ = world.step([_heading_to(world, world.target), 0.25])
     # Fake map raises if g2a_probability is queried.
     assert math.isfinite(reward)
 
@@ -198,13 +223,13 @@ def test_icc_runner_defaults_match_archived_training_protocol():
     assert args.td3_actor_parameterization == "icc_legacy"
     assert args.td3_exploration_strategy == "icc_adaptive"
     assert args.icc_exploration_start == pytest.approx(0.7)
-    assert args.icc_displacement_noise_scale == pytest.approx(0.08)
+    assert args.icc_displacement_noise_scale == pytest.approx(1.0)
     assert "icc-reward-curves" in str(DEFAULT_OUTPUT_ROOT)
     assert "v15" not in str(DEFAULT_OUTPUT_ROOT)
 
 
 def test_icc_legacy_actor_allows_negative_raw_displacement_before_env_clip():
-    max_action = torch.tensor([math.pi, 0.02])
+    max_action = torch.tensor([math.pi, 0.25])
     actor = ICCLegacyActor(5, 2, 8, max_action)
     with torch.no_grad():
         actor.l4.weight.zero_()
@@ -212,9 +237,19 @@ def test_icc_legacy_actor_allows_negative_raw_displacement_before_env_clip():
         raw = actor(torch.zeros((1, 5)))
     np.testing.assert_allclose(
         raw.detach().numpy()[0],
-        [-math.pi, -0.02],
+        [-math.pi, -0.25],
         atol=1e-6,
     )
+
+
+def test_icc_d3qn_action_set_reaches_fifty_meters_per_second():
+    codec = ICCDiscreteActionCodec()
+    assert len(codec) == 33
+    np.testing.assert_allclose(codec.decode(0), [0.0, 0.0])
+    np.testing.assert_allclose(codec.decode(1), [12.5, 0.0])
+    np.testing.assert_allclose(codec.decode(len(codec) - 1), [50.0, -math.pi / 4])
+    env_action = _d3qn_env_action(codec, len(codec) - 1)
+    assert env_action[1] == pytest.approx(0.25)
 
 
 def test_icc_adaptive_exploration_scales_with_distance_and_decays():

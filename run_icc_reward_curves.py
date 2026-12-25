@@ -16,8 +16,18 @@ import torch
 from torch import nn
 
 from D3QN import D3QNAgent, DiscreteReplayBuffer, NStepAssembler
-from discrete_actions import FinalDiscreteActionCodec
-from icc_reward_world import ICCRewardWorld, ICCRewardWorldConfig
+from icc_reward_world import (
+    ICC_ACCEPTANCE_RADIUS_M,
+    ICC_DELTA_T_S,
+    ICC_DISPLACEMENT_MAX_WORLD,
+    ICC_HORIZON_STEPS,
+    ICC_SPEED_MAX_MPS,
+    ICC_STAY_PROGRESS_THRESHOLD_M,
+    ICC_TRAIN_FREQUENCY,
+    ICC_WARMUP_STEPS,
+    ICCRewardWorld,
+    ICCRewardWorldConfig,
+)
 from PPO import PPOAgent, generalized_advantage_estimate
 from ReplayBuffer import ReplayBuffer
 from simulation_protocol_v15 import PROTOCOL_V15
@@ -71,6 +81,9 @@ REWARD_ACCUMULATORS = (
     "timeout_penalty",
 )
 
+ICC_DISCRETE_HEADING_COUNT = 8
+ICC_DISCRETE_SPEEDS_MPS = (0.0, 12.5, 25.0, 37.5, 50.0)
+
 
 class ICCLegacyActor(nn.Module):
     """Actor from the archived ICC implementation.
@@ -96,6 +109,39 @@ class ICCLegacyActor(nn.Module):
         hidden = torch.tanh(self.l2(hidden))
         hidden = torch.tanh(self.l3(hidden))
         return torch.tanh(self.l4(hidden)) * self.max_action
+
+
+class ICCDiscreteActionCodec:
+    """Hover plus eight absolute headings at four positive speed levels."""
+
+    def __init__(self):
+        headings = [
+            math.atan2(
+                math.sin(2.0 * math.pi * index / ICC_DISCRETE_HEADING_COUNT),
+                math.cos(2.0 * math.pi * index / ICC_DISCRETE_HEADING_COUNT),
+            )
+            for index in range(ICC_DISCRETE_HEADING_COUNT)
+        ]
+        self._actions = np.asarray(
+            [[0.0, 0.0]]
+            + [
+                [speed, heading]
+                for speed in ICC_DISCRETE_SPEEDS_MPS[1:]
+                for heading in headings
+            ],
+            dtype=np.float64,
+        )
+
+    def __len__(self):
+        return len(self._actions)
+
+    def decode(self, action_index):
+        action_index = int(action_index)
+        if action_index < 0 or action_index >= len(self):
+            raise IndexError(
+                f"action index {action_index} is outside [0, {len(self)})"
+            )
+        return self._actions[action_index].copy()
 
 
 class ICCAdaptiveExploration:
@@ -182,10 +228,11 @@ def _common_run_config(args) -> dict:
         "order": ORDERS[args.algorithm][args.level],
         "payloads_mb": PROTOCOL_V15.payloads(args.level).tolist(),
         "episodes": int(args.episodes),
-        "horizon_steps": int(PROTOCOL_V15.horizon_steps),
-        "delta_t_s": float(PROTOCOL_V15.delta_t_s),
-        "speed_max_mps": float(PROTOCOL_V15.speed_max_mps),
-        "displacement_max_world": float(PROTOCOL_V15.world_speed_max),
+        "horizon_steps": int(ICC_HORIZON_STEPS),
+        "delta_t_s": float(ICC_DELTA_T_S),
+        "speed_max_mps": float(ICC_SPEED_MAX_MPS),
+        "displacement_max_world": float(ICC_DISPLACEMENT_MAX_WORLD),
+        "acceptance_radius_m": float(ICC_ACCEPTANCE_RADIUS_M),
         "state_dim": 5,
         "state_schema": (
             "icc-five-state: [uav_x, uav_y, target_x, target_y, "
@@ -207,8 +254,8 @@ def _common_run_config(args) -> dict:
         "reward_schema": {
             "progress": "100 * max(0, distance_before - distance_after)",
             "stay": (
-                "-10 when executed speed < 10 m/s; doubled while "
-                "transmit is true"
+                "-10 when abs(net target-distance progress) < 5 m; "
+                "doubled while transmit is true"
             ),
             "boundary": (
                 "reject whole out-of-bounds action and restore previous "
@@ -219,7 +266,13 @@ def _common_run_config(args) -> dict:
             "timeout": "-1000",
         },
         "timestep_adaptations": {
-            "stay_threshold": "speed < 10 m/s (equivalent scaled ICC threshold)",
+            "stay_threshold": (
+                "archived ICC criterion: "
+                "abs(distance_before - distance_after) < 0.05 world unit"
+            ),
+            "stay_progress_threshold_m": float(
+                ICC_STAY_PROGRESS_THRESHOLD_M
+            ),
             "upload": "min(data_size, a2g_rate_mb_s * delta_t_s)",
         },
     }
@@ -311,7 +364,7 @@ def _td3_action(
         noisy = np.asarray(
             [
                 rng.uniform(-math.pi, math.pi),
-                rng.uniform(0.0, PROTOCOL_V15.world_speed_max),
+                rng.uniform(0.0, ICC_DISPLACEMENT_MAX_WORLD),
             ],
             dtype=float,
         )
@@ -325,7 +378,7 @@ def _td3_action(
         noisy = deterministic + noise
     else:
         displacement_sigma = (
-            speed_sigma_mps * PROTOCOL_V15.delta_t_s / 100.0
+            speed_sigma_mps * ICC_DELTA_T_S / 100.0
         )
         noisy = deterministic + np.asarray(
             [
@@ -336,7 +389,7 @@ def _td3_action(
     action = np.clip(
         noisy,
         [-math.pi, 0.0],
-        [math.pi, PROTOCOL_V15.world_speed_max],
+        [math.pi, ICC_DISPLACEMENT_MAX_WORLD],
     ).astype(np.float32)
     return action, deterministic
 
@@ -354,7 +407,7 @@ def run_td3(args, output_dir: Path) -> dict:
         env_with_Dead=True,
         state_dim=5,
         action_dim=2,
-        max_action=[math.pi, PROTOCOL_V15.world_speed_max],
+        max_action=[math.pi, ICC_DISPLACEMENT_MAX_WORLD],
         train_path=str(tb_dir),
         gamma=float(args.gamma),
         net_width=int(args.net_width),
@@ -507,9 +560,9 @@ def run_td3(args, output_dir: Path) -> dict:
     return history
 
 
-def _d3qn_env_action(codec: FinalDiscreteActionCodec, index: int) -> np.ndarray:
+def _d3qn_env_action(codec: ICCDiscreteActionCodec, index: int) -> np.ndarray:
     speed_mps, heading = codec.decode(index)
-    displacement = float(speed_mps) * PROTOCOL_V15.delta_t_s / 100.0
+    displacement = float(speed_mps) * ICC_DELTA_T_S / 100.0
     return np.asarray([float(heading), displacement], dtype=np.float32)
 
 
@@ -519,7 +572,7 @@ def run_d3qn(args, output_dir: Path) -> dict:
     np.random.seed(seed)
     torch.manual_seed(seed)
     world = _new_world(args.algorithm, args.level)
-    codec = FinalDiscreteActionCodec()
+    codec = ICCDiscreteActionCodec()
     agent = D3QNAgent(
         state_dim=5,
         action_dim=len(codec),
@@ -641,7 +694,7 @@ def run_ppo(args, output_dir: Path) -> dict:
     agent = PPOAgent(
         state_dim=5,
         action_dim=2,
-        max_action=[math.pi, PROTOCOL_V15.world_speed_max],
+        max_action=[math.pi, ICC_DISPLACEMENT_MAX_WORLD],
         net_width=int(args.net_width),
         actor_lr=float(args.ppo_actor_lr),
         critic_lr=float(args.critic_lr),
@@ -720,7 +773,7 @@ def run_ppo(args, output_dir: Path) -> dict:
                 np.asarray(action, dtype=np.float32),
                 np.asarray([-math.pi, 0.0], dtype=np.float32),
                 np.asarray(
-                    [math.pi, PROTOCOL_V15.world_speed_max],
+                    [math.pi, ICC_DISPLACEMENT_MAX_WORLD],
                     dtype=np.float32,
                 ),
             )
@@ -863,7 +916,7 @@ def _algorithm_parameters(args) -> dict:
             "type": "Dueling Double DQN",
             "action_count": 33,
             "action_schema": (
-                "hover + 8 absolute headings at 5, 10, 15 and 20 m/s; "
+                "hover + 8 absolute headings at 12.5, 25, 37.5 and 50 m/s; "
                 "converted to [heading, speed*dt/100]"
             ),
             "epsilon_start": float(args.epsilon_start),
@@ -905,8 +958,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--net_width", type=int, default=256)
     parser.add_argument("--batch_size", type=int, default=256)
     parser.add_argument("--replay_size", type=int, default=200_000)
-    parser.add_argument("--warmup_steps", type=int, default=10_000)
-    parser.add_argument("--train_frequency", type=int, default=2)
+    parser.add_argument(
+        "--warmup_steps",
+        type=int,
+        default=ICC_WARMUP_STEPS,
+    )
+    parser.add_argument(
+        "--train_frequency",
+        type=int,
+        default=ICC_TRAIN_FREQUENCY,
+    )
     parser.add_argument("--actor_lr", type=float, default=1e-4)
     parser.add_argument("--critic_lr", type=float, default=1e-3)
     parser.add_argument(
@@ -925,7 +986,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--icc_displacement_noise_scale",
         type=float,
-        default=PROTOCOL_V15.world_speed_max / 0.25,
+        default=ICC_DISPLACEMENT_MAX_WORLD / 0.25,
         help=(
             "Preserve the archived ICC displacement-noise/action-max ratio "
             "when dt and vmax change."

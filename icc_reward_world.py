@@ -7,8 +7,8 @@ shaping.  It preserves the ICC convention:
 * action = [absolute_heading, displacement_per_slot]
 * reward = forward progress, stay/boundary penalties, arrival/completion bonuses
 
-Current-paper geometry, payloads, radio maps, time step, speed, horizon, and
-trained-inspection orders are supplied by the caller.
+Current-paper geometry, payloads, radio maps, and trained-inspection orders are
+combined with the archived ICC kinematics and reward criteria.
 """
 
 from __future__ import annotations
@@ -27,6 +27,16 @@ from simulation_protocol_v15 import PROTOCOL_V15
 STATE_DIM = 5
 ACTION_DIM = 2
 WORLD_UNITS_PER_100M = 1.0
+ICC_DELTA_T_S = 0.5
+ICC_HORIZON_STEPS = 2_000
+ICC_SPEED_MAX_MPS = 50.0
+ICC_DISPLACEMENT_MAX_WORLD = (
+    ICC_SPEED_MAX_MPS * ICC_DELTA_T_S / 100.0
+)
+ICC_ACCEPTANCE_RADIUS_M = 50.0
+ICC_STAY_PROGRESS_THRESHOLD_M = 5.0
+ICC_WARMUP_STEPS = 10_000
+ICC_TRAIN_FREQUENCY = 2
 
 
 @dataclass(frozen=True)
@@ -34,12 +44,12 @@ class ICCRewardWorldConfig:
     """Configuration for the isolated ICC-style reward-curve environment."""
 
     level: str = "medium"
-    delta_t_s: float = PROTOCOL_V15.delta_t_s
-    horizon_steps: int = PROTOCOL_V15.horizon_steps
-    speed_max_mps: float = PROTOCOL_V15.speed_max_mps
-    acceptance_radius_m: float = PROTOCOL_V15.acceptance_radius_m
+    delta_t_s: float = ICC_DELTA_T_S
+    horizon_steps: int = ICC_HORIZON_STEPS
+    speed_max_mps: float = ICC_SPEED_MAX_MPS
+    acceptance_radius_m: float = ICC_ACCEPTANCE_RADIUS_M
     progress_reward_per_m: float = 1.0
-    stay_speed_threshold_mps: float = 10.0
+    stay_progress_threshold_m: float = ICC_STAY_PROGRESS_THRESHOLD_M
     stay_penalty: float = 10.0
     arrival_reward: float = 1000.0
     incomplete_upload_penalty_per_mb: float = 3.0
@@ -69,8 +79,8 @@ class ICCRewardWorldConfig:
             raise ValueError("acceptance_radius_m must be positive")
         if self.progress_reward_per_m < 0.0:
             raise ValueError("progress_reward_per_m must be non-negative")
-        if self.stay_speed_threshold_mps < 0.0:
-            raise ValueError("stay_speed_threshold_mps must be non-negative")
+        if self.stay_progress_threshold_m < 0.0:
+            raise ValueError("stay_progress_threshold_m must be non-negative")
         if self.arrival_reward < 0.0 or self.completion_reward < 0.0:
             raise ValueError("terminal rewards must be non-negative")
         if self.incomplete_upload_penalty_per_mb < 0.0:
@@ -217,7 +227,8 @@ class ICCRewardWorld:
         self.t += 1
 
         distance_after = float(np.linalg.norm(self.position - self.target))
-        progress_world = max(0.0, distance_before - distance_after)
+        signed_progress_world = distance_before - distance_after
+        progress_world = max(0.0, signed_progress_world)
         progress_reward = (
             self.config.progress_reward_per_m * progress_world * 100.0
         )
@@ -226,7 +237,11 @@ class ICCRewardWorld:
         )
         actual_speed_mps = actual_move_m / self.config.delta_t_s
         stay_penalty = 0.0
-        if actual_speed_mps < self.config.stay_speed_threshold_mps:
+        signed_progress_m = signed_progress_world * 100.0
+        if (
+            abs(signed_progress_m)
+            < self.config.stay_progress_threshold_m
+        ):
             stay_penalty = -self.config.stay_penalty
             if self.transmit:
                 stay_penalty *= 2.0
@@ -310,6 +325,7 @@ class ICCRewardWorld:
             "heading_rad": heading,
             "requested_displacement_m": requested_displacement * 100.0,
             "executed_speed_mps": actual_speed_mps,
+            "signed_progress_m": signed_progress_m,
             "progress_m": progress_world * 100.0,
             "progress_reward": float(progress_reward),
             "boundary_penalty": float(boundary_penalty),
@@ -350,6 +366,14 @@ class ICCRewardWorld:
 
 __all__ = [
     "ACTION_DIM",
+    "ICC_ACCEPTANCE_RADIUS_M",
+    "ICC_DELTA_T_S",
+    "ICC_DISPLACEMENT_MAX_WORLD",
+    "ICC_HORIZON_STEPS",
+    "ICC_SPEED_MAX_MPS",
+    "ICC_STAY_PROGRESS_THRESHOLD_M",
+    "ICC_TRAIN_FREQUENCY",
+    "ICC_WARMUP_STEPS",
     "ICCRewardWorld",
     "ICCRewardWorldConfig",
     "STATE_DIM",

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent
 DEFAULT_OUTPUT_ROOT = (
     ROOT
     / "journal_results"
-    / "icc-reward-curves-short-30ep-v2"
+    / "icc-reward-curves-short-30ep-icc-kinematics-v4"
 )
 ALGORITHMS = ("ca_td3", "td3", "d3qn", "ppo")
 LABELS = {
