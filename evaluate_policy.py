@@ -315,7 +315,7 @@ def load_run_context(
     if target_total_steps <= 0:
         raise ValueError("total_steps must be positive")
     if final and policy_interval_s is None:
-        target_policy_interval = 0.1
+        target_policy_interval = PROTOCOL.delta_t_s
     else:
         target_policy_interval = float(
             source_delta_t if policy_interval_s is None else policy_interval_s
@@ -1283,7 +1283,11 @@ def rollout(context, world, act, action_repeat=None):
         "total_return": total_reward,
         "reward_terms": reward_terms,
         "reward_accounting_error": float(abs(sum(reward_terms.values()) - total_reward)),
-        "progress_schema": World.PROGRESS_SCHEMA,
+        "progress_schema": getattr(
+            world,
+            "progress_schema",
+            World.PROGRESS_SCHEMA,
+        ),
         "inspection_order": list(context.order),
         "payloads_mb": context.payloads_mb.tolist(),
         "visits": visits,

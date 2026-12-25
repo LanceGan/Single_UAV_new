@@ -44,6 +44,9 @@ from evaluate_policy import (
 from mission_preflight import run_preflight
 from navigation_pretraining import make_target_bearing_dataset
 from simulation_protocol import PROTOCOL
+from simulation_protocol_v16_config import (
+    PROTOCOL_VERSION as ICC_POSITIVE_PROGRESS_PROTOCOL_VERSION,
+)
 from training_config import build_output_paths
 from training_reward import (
     apply_training_reward_shaping,
@@ -1144,6 +1147,10 @@ def _public_best(eval_best):
 def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
     capud_config = capud_config_from_args(args)
     training_reward_config = reward_config_from_args(args)
+    icc_positive_progress = (
+        PROTOCOL.version
+        == ICC_POSITIVE_PROGRESS_PROTOCOL_VERSION
+    )
     paper_core = bool(
         capud_config.hybrid_association
         and (
@@ -1290,6 +1297,12 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
         ),
         "reward_schema": (
             (
+                "G2A-only original v15 rewards with ICC positive net progress "
+                "max(0, progress_m); CAPUD-specific rewards disabled; x0.01"
+            )
+            if icc_positive_progress and capud_specific_reward_disabled
+            else
+            (
                 "G2A-only World task reward plus dense G2A outage-risk/"
                 "upload-waiting shaping, with CAPUD's excellent/good/"
                 "low-SINR reward branches, low-SINR progress suppression, "
@@ -1308,6 +1321,11 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
                 "waiting shaping, conditional feasible-completion outcome "
                 "reward, and CAPUD G2A SINR-zone auxiliary terms; no A2G map"
             )
+        ),
+        "progress_schema": (
+            World.ICC_PROGRESS_SCHEMA
+            if icc_positive_progress
+            else World.PROGRESS_SCHEMA
         ),
         "reward_parameters": {
             "progress_weight": float(training_reward_config.progress_weight),
@@ -1387,7 +1405,10 @@ def _run_config(args, payloads, order, sequence_meta, state_dim, preflight):
             ),
             "capud_mu_progress": float(capud_config.mu_progress),
             "capud_progress_reward_source": (
-                "shared World normalized progress, retained in Good/"
+                "shared World ICC positive net progress; CAPUD auxiliary "
+                "progress branch disabled"
+                if icc_positive_progress
+                else "shared World normalized progress, retained in Good/"
                 "Excellent and suppressed below the calibrated Good "
                 "threshold; mu_progress is the source-paper nominal weight"
             ),

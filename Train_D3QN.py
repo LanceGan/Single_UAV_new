@@ -59,6 +59,9 @@ from sequence_optimizers import (
 from training_config import load_fixed_payloads
 from training_actions import demonstration_action
 from simulation_protocol import PROTOCOL
+from simulation_protocol_v16_config import (
+    PROTOCOL_VERSION as ICC_POSITIVE_PROGRESS_PROTOCOL_VERSION,
+)
 
 
 ROOT = Path(__file__).resolve().parent
@@ -605,6 +608,11 @@ def run_training(
     guide_factory=MapGuide,
 ):
     final = getattr(args, "protocol_mode", "legacy") == "final"
+    icc_positive_progress = bool(
+        final
+        and PROTOCOL.version
+        == ICC_POSITIVE_PROGRESS_PROTOCOL_VERSION
+    )
     if args.episodes <= 0:
         raise ValueError("episodes must be positive")
     if args.eval_interval <= 0 or args.checkpoint_interval <= 0:
@@ -704,11 +712,22 @@ def run_training(
         "state_schema": state_schema,
         "a2g_blind": a2g_blind,
         "reward_schema": (
-            "G2A-only task reward with dense G2A outage risk and upload waiting; "
-            "conditional feasible-completion outcome reward; no A2G uplink-map shaping"
+            (
+                "G2A-only original v15 rewards with ICC positive net progress "
+                "max(0, progress_m); scaled x0.01"
+                if icc_positive_progress
+                else
+                "G2A-only task reward with dense G2A outage risk and upload waiting; "
+                "conditional feasible-completion outcome reward; no A2G uplink-map shaping"
+            )
             if a2g_blind
             else "dual-map task reward plus dense G2A risk, A2G upload-rate shaping, "
             "and conditional feasible-completion outcome reward"
+        ),
+        "progress_schema": (
+            World.ICC_PROGRESS_SCHEMA
+            if icc_positive_progress
+            else World.PROGRESS_SCHEMA
         ),
         "reward_parameters": {
             "progress_weight": float(training_reward_config.progress_weight),

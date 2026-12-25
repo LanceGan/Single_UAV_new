@@ -16,6 +16,7 @@ import torch
 from torch import nn
 
 from D3QN import D3QNAgent, DiscreteReplayBuffer, NStepAssembler
+from icc_exploration import ICCAdaptiveExploration
 from icc_reward_world import (
     ICC_ACCEPTANCE_RADIUS_M,
     ICC_DELTA_T_S,
@@ -142,57 +143,6 @@ class ICCDiscreteActionCodec:
                 f"action index {action_index} is outside [0, {len(self)})"
             )
         return self._actions[action_index].copy()
-
-
-class ICCAdaptiveExploration:
-    """Distance-aware adaptive exploration from the archived ICC trainer."""
-
-    def __init__(
-        self,
-        *,
-        initial_noise: float,
-        min_noise: float,
-        decay_rate: float = 0.9995,
-        stagnation_threshold: int = 50,
-        boost_factor: float = 1.5,
-    ):
-        if initial_noise < min_noise or min_noise <= 0.0:
-            raise ValueError("exploration noise bounds are invalid")
-        self.initial_noise = float(initial_noise)
-        self.min_noise = float(min_noise)
-        self.decay_rate = float(decay_rate)
-        self.stagnation_threshold = int(stagnation_threshold)
-        self.boost_factor = float(boost_factor)
-        self.current_noise = self.initial_noise
-        self.reward_history: list[float] = []
-        self.stagnation_count = 0
-        self.last_avg_reward = -float("inf")
-
-    def noise_for_distance(self, distance_world: float) -> float:
-        multiplier = min(3.0, 1.0 + 0.1 * float(distance_world))
-        return float(min(3.0 * self.current_noise, self.current_noise * multiplier))
-
-    def update(self, episode_reward: float) -> None:
-        self.reward_history.append(float(episode_reward))
-        if len(self.reward_history) >= self.stagnation_threshold:
-            current_avg = float(
-                np.mean(self.reward_history[-self.stagnation_threshold :])
-            )
-            if current_avg <= self.last_avg_reward + 1e-3:
-                self.stagnation_count += 1
-                if self.stagnation_count >= 3:
-                    self.current_noise = min(
-                        self.initial_noise,
-                        self.current_noise * self.boost_factor,
-                    )
-                    self.stagnation_count = 0
-            else:
-                self.stagnation_count = 0
-            self.last_avg_reward = current_avg
-        self.current_noise = max(
-            self.min_noise,
-            self.current_noise * self.decay_rate,
-        )
 
 
 def _schedule(start: float, end: float, fraction: float, episode: int, episodes: int):

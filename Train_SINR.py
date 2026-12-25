@@ -19,6 +19,10 @@ from sequence_optimizers import (
 )
 from training_transitions import replay_terminal_mask
 from exploration import StagnationBoost, exploration_scales
+from icc_exploration import (
+    ICCAdaptiveExploration,
+    sample_final_action_noise,
+)
 from map_guidance import MapGuide
 from astar_teacher import AStarTeacher, load_or_plan_teacher_path
 from demonstration import linear_decay
@@ -917,8 +921,13 @@ if args.preflight_only:
     "qos_constraint": "max_contiguous_outage",
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
-    "reward_schema": "v7-conditional-completion: v6 dense shaping + feasible-completion bonus vs complete-but-QoS-infeasible penalty; x0.01",
-    "progress_schema": World.PROGRESS_SCHEMA,
+    "reward_schema": (
+        "v15 hybrid: original v15 completion/communication rewards with "
+        "ICC positive net progress max(0, progress_m), scaled x0.01"
+        if world.icc_positive_progress
+        else "v7-conditional-completion: v6 dense shaping + feasible-completion bonus vs complete-but-QoS-infeasible penalty; x0.01"
+    ),
+    "progress_schema": world.progress_schema,
     "heading_representation": args.heading_representation,
     "heading_residual_limit_deg": (
         args.heading_residual_limit_deg
@@ -1030,7 +1039,15 @@ np.random.seed(args.seed)
 random.seed(args.seed)
 
 # 初始化探索策略
-if exploration_strategy == "adaptive":
+if exploration_strategy == "icc_adaptive":
+    explorer = ICCAdaptiveExploration(
+        initial_noise=max_exploration,
+        min_noise=min_exploration,
+        stagnation_threshold=args.exploration_stagnation_window,
+        boost_factor=args.exploration_stagnation_boost,
+    )
+    stagnation_boost = None
+elif exploration_strategy == "adaptive":
     explorer = AdaptiveExploration(initial_noise=max_exploration, min_noise=min_exploration)
     stagnation_boost = None
 elif exploration_strategy == "scheduled_adaptive":
@@ -1344,7 +1361,26 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
         if FINAL_PROTOCOL:
             distance_noise *= PROTOCOL.speed_max_mps
 
-        if exploration_strategy == "guided":
+        if exploration_strategy == "icc_adaptive":
+            if not FINAL_PROTOCOL:
+                raise RuntimeError(
+                    "icc_adaptive exploration requires the final action protocol"
+                )
+            base_noise = explorer.get_noise()
+            current_noise = distance_based_exploration(
+                [world.UAVs[0].x, world.UAVs[0].y],
+                world.target_loc,
+                base_noise,
+            )
+            a = model.select_action(s) + sample_final_action_noise(
+                current_noise,
+                max_speed_mps=float(PROTOCOL.speed_max_mps),
+            )
+            angle_noise = current_noise
+            distance_noise = current_noise * float(
+                PROTOCOL.speed_max_mps
+            )
+        elif exploration_strategy == "guided":
             if guided_episode:
                 guidance_steps += 1
                 # Demonstrations must be clean teacher trajectories. Exploration
@@ -1419,7 +1455,7 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
     
     
     # 更新探索策略
-    if exploration_strategy == "adaptive":
+    if exploration_strategy in ("adaptive", "icc_adaptive"):
         explorer.update(sum_reward)
         current_noise = explorer.get_noise()
     elif exploration_strategy == "scheduled_adaptive":

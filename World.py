@@ -14,11 +14,15 @@ from evaluation_protocol import (
     data_rate_mb_s,
     update_probability_weighted_contiguous_outage,
 )
-from simulation_protocol import load_protocol
+from simulation_protocol import runtime_protocol
+from simulation_protocol_v16_config import (
+    PROTOCOL_VERSION as ICC_POSITIVE_PROGRESS_PROTOCOL_VERSION,
+)
 
 
 class World(object):
     PROGRESS_SCHEMA = "signed_endpoint_distance_v1"
+    ICC_PROGRESS_SCHEMA = "icc_positive_net_progress_m_v1"
     # Reward terms are designed in seconds of the objective T + tau, then
     # scaled once by REWARD_SCALE so returns stay in a critic-friendly range.
     REWARD_SCALE = 0.01
@@ -95,7 +99,21 @@ class World(object):
         self.allow_incomplete_inspection_progress = bool(
             allow_incomplete_inspection_progress
         )
-        self.final_protocol = load_protocol(map_directory) if protocol_mode == "final" else None
+        self.final_protocol = (
+            runtime_protocol(map_directory)
+            if protocol_mode == "final"
+            else None
+        )
+        self.icc_positive_progress = bool(
+            self.final_protocol is not None
+            and self.final_protocol.version
+            == ICC_POSITIVE_PROGRESS_PROTOCOL_VERSION
+        )
+        self.progress_schema = (
+            self.ICC_PROGRESS_SCHEMA
+            if self.icc_positive_progress
+            else self.PROGRESS_SCHEMA
+        )
         self._initial_g2a_sector_override = g2a_sector_override
         self.g2a_sector_override = g2a_sector_override
         self.g2a_bs_control = bool(g2a_bs_control)
@@ -759,9 +777,13 @@ class World(object):
                 self.BOUNDARY_EVENT_PENALTY_S,
                 self.boundary_event_penalty_s,
             )
-        progress = self.PROGRESS_WEIGHT * dis_forward / speed
+        if self.icc_positive_progress:
+            progress = max(0.0, float(dis_forward))
+        else:
+            progress = self.PROGRESS_WEIGHT * dis_forward / speed
         if (
-            self.protocol_mode == "final"
+            not self.icc_positive_progress
+            and self.protocol_mode == "final"
             and speed_mps is not None
             and self.PROGRESS_SPEED_WEIGHT > 0.0
             and dis_forward > 0.0

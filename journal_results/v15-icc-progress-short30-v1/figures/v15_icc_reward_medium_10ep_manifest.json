@@ -1,0 +1,94 @@
+{
+  "level": "medium",
+  "moving_average_window_episodes": 10,
+  "algorithms": {
+    "drm_ho": {
+      "label": "DRM-HO",
+      "episodes": 30,
+      "guided_any": false,
+      "first_moving_average": -340.0394533908321,
+      "last_moving_average": -244.79397330942177,
+      "best_episode_reward": -98.62166391753252,
+      "best_episode": 23,
+      "source": "journal_results/v15-icc-progress-short30-v1/drm_ho/paper_lookahead/medium/td3_bc/training_history.npz",
+      "eval_best": {
+        "episode": 30,
+        "success": false,
+        "mission_complete": true,
+        "qos_feasible": false,
+        "visited_inspection_points": 8,
+        "uploaded_mb": 700.0,
+        "task_time_s": 685.0,
+        "transmission_delay_s": 259.0,
+        "outage_time_s": 8.495882202177738,
+        "mean_upload_rate_mb_s": 2.715747425694284
+      }
+    },
+    "eega_td3": {
+      "label": "EEGA-TD3",
+      "episodes": 30,
+      "guided_any": false,
+      "first_moving_average": -17609.087319275026,
+      "last_moving_average": -481.99694961807865,
+      "best_episode_reward": -131.50330161058722,
+      "best_episode": 14,
+      "source": "journal_results/v15-icc-progress-short30-v1/eega_td3/baseline/medium/td3/training_history.npz",
+      "eval_best": {
+        "episode": 30,
+        "success": false,
+        "mission_complete": false,
+        "qos_feasible": false,
+        "visited_inspection_points": 1,
+        "uploaded_mb": 91.78429302,
+        "task_time_s": 144.0,
+        "transmission_delay_s": 33.5,
+        "outage_time_s": 12.082897406566513,
+        "mean_upload_rate_mb_s": 2.7398296423275097
+      }
+    },
+    "sa_d3qn": {
+      "label": "SA-D3QN",
+      "episodes": 30,
+      "guided_any": false,
+      "first_moving_average": -72.7765539083003,
+      "last_moving_average": -41.38293463833182,
+      "best_episode_reward": 11.750982810425896,
+      "best_episode": 27,
+      "source": "journal_results/v15-icc-progress-short30-v1/sa_d3qn/medium/d3qn/training_history.npz",
+      "eval_best": {
+        "episode": 30,
+        "success": false,
+        "mission_complete": true,
+        "qos_feasible": false,
+        "visited_inspection_points": 8,
+        "uploaded_mb": 700.0,
+        "task_time_s": 582.5,
+        "transmission_delay_s": 255.0,
+        "outage_time_s": 6.128681858497933,
+        "mean_upload_rate_mb_s": 2.7702505873361973
+      }
+    },
+    "capud_ppo": {
+      "label": "CAPUD-PPO",
+      "episodes": 30,
+      "guided_any": false,
+      "first_moving_average": -1480.0237807454935,
+      "last_moving_average": -628.726461467793,
+      "best_episode_reward": -534.7728598637112,
+      "best_episode": 28,
+      "source": "journal_results/v15-icc-progress-short30-v1/capud_ppo/baseline/medium/ppo/training_history.npz",
+      "eval_best": {
+        "episode": 30,
+        "success": false,
+        "mission_complete": false,
+        "qos_feasible": false,
+        "visited_inspection_points": 4,
+        "uploaded_mb": 300.52423369,
+        "task_time_s": 266.5,
+        "transmission_delay_s": 117.0,
+        "outage_time_s": 23.873048052961273,
+        "mean_upload_rate_mb_s": 2.582203746033652
+      }
+    }
+  }
+}
