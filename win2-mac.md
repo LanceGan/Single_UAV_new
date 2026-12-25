@@ -1,96 +1,54 @@
-# Win2 正式 E5 启动与同步
+# Win2 → Mac 同步备忘
 
-> **Historical launch instructions.** Use
-> `E5_FORMAL_TRAINING_PLAN_V12.md`,
-> `E5_FINAL_SIX_ASSIGNMENT.md`, and
-> `DRL_TRAINING_PROTOCOL_V12.md` for the active common-guidance protocol.
+> 维护：Win2 侧
+> 分支：`codex/lookahead-ablation`@`2134e7b0`
+> 协议：`paper-final-v13-relative-high-exploration-3000ep-seed1`（`SIMULATION_PROTOCOL_VERSION=v15`）
+> 权威分工：`V15_FORMAL_PHASE1_LAUNCH.md`
 
-分支：`feat/final-mac`
+## 1. Win2 任务
 
-协议：`paper-final-v3-b10-dense`
+| 组 | 内容 | 状态 |
+|---|---|---|
+| E1 ablation | DRM-HO Lookahead-Off，low/medium/high × 3000ep | ✅ 全部完成 |
+| EEGA-TD3 | v15 phase-one，low/medium/high × 3000ep | medium ✅ 完成；low/high 运行中 |
+| MCO-A*+EEAP-PSO | 确定性，low/medium/high | ✅ 完成 |
 
-启动 profile：`e5-official-v6-map-aware`
+## 2. E1（DRM-HO Lookahead-Off）最终结果 —— 三档全可行
 
-权威任务分配：`E5_FINAL_THREE_MACHINE_ASSIGNMENT.md`
+| 档位 | ep | 访问/上传 | T | τ | T+τ | T_out 峰值 | QoS |
+|---|---|---|---|---|---|---|---|
+| low | 1700 | 8/8, 300/300MB | 514.7s | 108.9s | 623.6s | 3.19s | ✅ 可行 |
+| medium | 500 | 8/8, 700/700MB | 577.4s | 261.0s | 838.4s | 4.31s | ✅ 可行 |
+| high | 600 | 8/8, 1000/1000MB | 624.4s | 369.9s | 994.3s | 3.93s | ✅ 可行 |
 
-训练协议与短跑审计：`DRL_TRAINING_PROTOCOL_V6.md`
+关键：DRM-HO 关前瞻三档全部 8/8 + 满上传 + QoS 可行（medium 首次可行）。
 
-## 启动条件
+## 3. EEGA-TD3（默认前瞻）结果
 
-新的 `e5-official-v6-map-aware` DRM-HO 三维 100-episode 门禁已经通过。
-DRM-HO 使用 24D 双地图 10 m 前瞻；Win2 负责的基线保持 7D/8D 当前位置
-观测，radio map 仅通过奖励进入训练。可以等待 Mac 推送通过门禁的 commit 后
-按任务表启动正式训练。
+| 档位 | 状态 | 说明 |
+|---|---|---|
+| medium | ✅ 3000ep 完成 | ❌ 1/8，Cmax 20.4s（导航失败）|
+| low | 🔄 运行中 ~ep2375 | 8/8，Cmax 曾到 4.50s 成功 |
+| high | 🔄 运行中 ~ep2575 | 8/8 与 1/8 间震荡 |
 
-Win2 负责三条自包含 pipeline，共 9 个实例：
+## 4. MCO-A*+EEAP-PSO（确定性）
 
-- Distance-TSP + CA-TD3：Low/Medium/High；
-- SA-D3QN：Low/Medium/High；
-- MCO-A* + EEAP-PSO：Low/Medium/High。
+| 档位 | rc | 访问/上传 | Cmax |
+|---|---|---|---|
+| low | 0 | 8/8, 300/300MB | 5.31s（超 0.31s）|
+| medium | 1 | 8/8, 624/700MB | 5.61s |
+| high | 1 | 8/8, 816/1000MB | 5.61s |
 
-CPU 并发上限为 3。不得把一个 pipeline 的三档拆到不同机器，也不得手工
-修改 episode、seed、地图、动作输出或 evaluation interval。
+## 5. 已推送产物
 
-## 拉取与顺序文件
+`sync_bundles/v15-phase-one-win2/`（47 文件 9.3MB，含 MANIFEST SHA-256）：
+- E1_drm_ho_lookahead_off/{low,medium,high}/（eval_best actor + run_config + eval_history + training_history）
+- EEGA-TD3/{low,medium,high}/（medium 完整，low/high 部分）
+- MCO-A-star/{low,medium,high}/
+- orders.json + MANIFEST.json
 
-先保留本地未提交改动，只拉取远程分支并检查：
+## 6. 结论摘要
 
-```bash
-git fetch origin
-git status --short --branch
-git log -1 --oneline origin/feat/final-mac
-```
-
-不要把本地未提交修改覆盖掉，不要执行 `git reset --hard` 或
-`git checkout --`。checkout 必须保持 LF 行尾：
-
-```bash
-git config core.autocrlf input
-```
-
-复制 Mac 冻结的巡检顺序：
-
-```bash
-python -c "from pathlib import Path; import shutil; p=Path('journal_results/e5-official-v6-map-aware/win2'); p.mkdir(parents=True, exist_ok=True); shutil.copy2('journal_results/e5-official-v6-map-aware/orders.json', p/'orders.json')"
-```
-
-## 启动正式训练
-
-```bash
-python run_final_e5.py \
-  --output_root journal_results/e5-official-v6-map-aware/win2 \
-  --pipeline distance_tsp_ca_td3 \
-  --pipeline sa_d3qn \
-  --pipeline mco_astar_eeap_pso \
-  --levels low medium high \
-  --parallel 3 \
-  --device cpu
-```
-
-运行前若 `win2` 中已有旧实验目录，先移动归档到独立位置，不能删除或覆盖
-其他机器的数据。正式训练必须使用全新的输出目录。
-
-## 完成与同步
-
-每个学习任务必须跑满 3000 episodes，每 25 episodes 评估一次，并保存
-在线 `eval_best`。允许任务最终不可行，但不得将失败改写成目标值。
-
-每个 run 至少同步：
-
-```text
-run_config.json
-eval_history.json
-training_history.npz
-stdout/log
-eval_best actor
-training/final checkpoints
-```
-
-使用 `build_final_sync_bundle.py` 生成 actor bundle 和 SHA-256 manifest。
-在独立结果分支推送后通知 Mac。Mac 将按
-`e5-official-v6-map-aware` profile、地图哈希、顺序、episode 数和 checkpoint
-哈希复核，并在统一 CPU 环境重评。
-
-MCO-A*+EEAP-PSO 是确定性 pipeline，不进行神经网络训练；其余六个学习实例
-必须遵循同一冻结协议。旧 B20、短跑和 `e5-official-v2/v3` 结果只能作为
-历史 provenance，不得混入正式表。
+- DRM-HO 关前瞻（E1）三档全 QoS 可行，是当前唯一全可行的方法；正确对比需等 E3（DRM-HO 开前瞻）。
+- EEGA-TD3 medium（默认前瞻）1/8 失败；low 曾成功。
+- MCO-A* 三档 Cmax 卡在 5.3–5.6s（差零点几秒），dense B10 + 5s 约束对确定性搜索也偏紧。
