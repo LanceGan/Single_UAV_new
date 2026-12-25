@@ -86,6 +86,11 @@ launch EEGA-TD3, SA-D3QN, and CAPUD-PPO together. Logs include the data level,
 so the three level invocations can share one output root without overwriting
 one another.
 
+For the Mac E1 allocation, run `--algorithm drm_ho` for lookahead-off and
+`--algorithm drm_ho_lookahead_on` for lookahead-on at each data level. The
+only algorithmic difference between these two launcher modes is the
+`--disable_lookahead` versus `--lookahead_enabled` switch.
+
 ## Short-run result summary
 
 The isolated 30-episode Medium check wrote:

@@ -13,6 +13,8 @@ import sys
 ROOT = Path(__file__).resolve().parent
 ALGORITHMS = ("drm_ho", "eega_td3", "sa_d3qn", "capud_ppo")
 BASELINES = ("eega_td3", "sa_d3qn", "capud_ppo")
+DRM_LOOKAHEAD_ON = "drm_ho_lookahead_on"
+SELECTABLE_ALGORITHMS = (*ALGORITHMS, DRM_LOOKAHEAD_ON)
 
 
 def build_commands(args, output_root: Path) -> dict[str, list[str]]:
@@ -122,6 +124,13 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
         *preflight,
         *failure,
     ]
+    drm_lookahead_on = list(drm)
+    output_index = drm_lookahead_on.index("--output_root") + 1
+    drm_lookahead_on[output_index] = str(
+        output_root / "drm_ho_lookahead_on"
+    )
+    lookahead_index = drm_lookahead_on.index("--disable_lookahead")
+    drm_lookahead_on[lookahead_index] = "--lookahead_enabled"
     eega = [
         sys.executable,
         "Train_SINR.py",
@@ -318,6 +327,7 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
     ]
     return {
         "drm_ho": drm,
+        DRM_LOOKAHEAD_ON: drm_lookahead_on,
         "eega_td3": eega,
         "sa_d3qn": d3qn,
         "capud_ppo": capud,
@@ -328,7 +338,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--algorithm",
-        choices=(*ALGORITHMS, "baselines", "all"),
+        choices=(*SELECTABLE_ALGORITHMS, "baselines", "all"),
         default="all",
     )
     parser.add_argument("--level", choices=("low", "medium", "high"), default="medium")

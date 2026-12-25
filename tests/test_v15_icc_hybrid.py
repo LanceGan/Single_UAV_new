@@ -14,6 +14,8 @@ import pytest
 from icc_exploration import sample_final_action_noise
 from run_v15_icc_reward_curves import (
     ALGORITHMS,
+    DRM_LOOKAHEAD_ON,
+    SELECTABLE_ALGORITHMS,
     build_commands,
     build_parser,
 )
@@ -39,7 +41,7 @@ def test_v16_protocol_restores_hybrid_kinematics():
 def test_hybrid_commands_disable_guides_and_select_exploration():
     args = build_parser().parse_args([])
     commands = build_commands(args, Path("/tmp/v15-icc-test"))
-    assert tuple(commands) == ALGORITHMS
+    assert set(commands) == set(SELECTABLE_ALGORITHMS)
     for name, command in commands.items():
         assert "--teacher" in command
         assert command[command.index("--teacher") + 1] == "none"
@@ -79,6 +81,12 @@ def test_hybrid_commands_disable_guides_and_select_exploration():
     assert (
         build_parser().parse_args(["--algorithm", "baselines"]).algorithm
         == "baselines"
+    )
+    assert (
+        "--lookahead_enabled" in commands[DRM_LOOKAHEAD_ON]
+        and "--disable_lookahead"
+        not in commands[DRM_LOOKAHEAD_ON]
+        and "--disable_lookahead" in commands["drm_ho"]
     )
 
 
