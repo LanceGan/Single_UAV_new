@@ -82,7 +82,7 @@ REWARD_ACCUMULATORS = (
 )
 
 ICC_DISCRETE_HEADING_COUNT = 8
-ICC_DISCRETE_SPEEDS_MPS = (0.0, 12.5, 25.0, 37.5, 50.0)
+ICC_DISCRETE_SPEEDS_MPS = (0.0, 5.0, 10.0, 15.0, 20.0)
 
 
 class ICCLegacyActor(nn.Module):
@@ -916,7 +916,7 @@ def _algorithm_parameters(args) -> dict:
             "type": "Dueling Double DQN",
             "action_count": 33,
             "action_schema": (
-                "hover + 8 absolute headings at 12.5, 25, 37.5 and 50 m/s; "
+                "hover + 8 absolute headings at 5, 10, 15 and 20 m/s; "
                 "converted to [heading, speed*dt/100]"
             ),
             "epsilon_start": float(args.epsilon_start),
@@ -986,10 +986,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--icc_displacement_noise_scale",
         type=float,
-        default=ICC_DISPLACEMENT_MAX_WORLD / 0.25,
+        default=1.0,
         help=(
-            "Preserve the archived ICC displacement-noise/action-max ratio "
-            "when dt and vmax change."
+            "Scale displacement exploration noise while retaining the archived "
+            "ICC same-scalar heading/displacement exploration."
         ),
     )
     parser.add_argument("--icc_stagnation_window", type=int, default=50)

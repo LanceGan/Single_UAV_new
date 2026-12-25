@@ -79,17 +79,17 @@ def test_action_bounds_match_archived_icc_kinematics():
     world = _world()
     lower, upper = world.action_bounds()
     np.testing.assert_allclose(lower, [-math.pi, 0.0])
-    np.testing.assert_allclose(upper, [math.pi, 0.25])
+    np.testing.assert_allclose(upper, [math.pi, 0.1])
     assert config.delta_t_s == pytest.approx(0.5)
-    assert config.speed_max_mps == pytest.approx(50.0)
+    assert config.speed_max_mps == pytest.approx(20.0)
     assert config.horizon_steps == 2_000
     assert config.acceptance_radius_m == pytest.approx(50.0)
     assert config.stay_progress_threshold_m == pytest.approx(5.0)
-    assert world.displacement_max_world == pytest.approx(0.25)
+    assert world.displacement_max_world == pytest.approx(0.1)
     assert ICC_DELTA_T_S == pytest.approx(0.5)
-    assert ICC_SPEED_MAX_MPS == pytest.approx(50.0)
+    assert ICC_SPEED_MAX_MPS == pytest.approx(20.0)
     assert ICC_HORIZON_STEPS == 2_000
-    assert ICC_DISPLACEMENT_MAX_WORLD == pytest.approx(0.25)
+    assert ICC_DISPLACEMENT_MAX_WORLD == pytest.approx(0.1)
     assert ICC_ACCEPTANCE_RADIUS_M == pytest.approx(50.0)
     assert ICC_STAY_PROGRESS_THRESHOLD_M == pytest.approx(5.0)
 
@@ -97,18 +97,18 @@ def test_action_bounds_match_archived_icc_kinematics():
 def test_forward_progress_reward_is_meter_scaled():
     world = _world()
     heading = _heading_to(world, world.target)
-    _, reward, done, info = world.step([heading, 0.25])
+    _, reward, done, info = world.step([heading, 0.1])
     assert not done
-    assert info["progress_reward"] == pytest.approx(25.0, abs=1e-9)
+    assert info["progress_reward"] == pytest.approx(10.0, abs=1e-9)
     assert info["stay_penalty"] == 0.0
-    assert reward == pytest.approx(25.0, abs=1e-9)
+    assert reward == pytest.approx(10.0, abs=1e-9)
 
 
 def test_icc_stay_uses_radial_progress_not_actual_speed():
     world = _world()
     heading = _heading_to(world, world.target) + math.pi / 2.0
-    _, reward, _, info = world.step([heading, 0.25])
-    assert info["executed_speed_mps"] == pytest.approx(50.0)
+    _, reward, _, info = world.step([heading, 0.1])
+    assert info["executed_speed_mps"] == pytest.approx(20.0)
     assert abs(info["signed_progress_m"]) < 5.0
     assert info["stay_penalty"] == pytest.approx(-20.0)
     assert reward == pytest.approx(info["progress_reward"] - 20.0)
@@ -118,7 +118,7 @@ def test_out_of_bounds_action_is_rejected_and_not_coordinate_clipped():
     world = _world()
     world.position[:] = [19.99, 10.0]
     before = world.position.copy()
-    _, reward, _, info = world.step([0.0, 0.25])
+    _, reward, _, info = world.step([0.0, 0.1])
     np.testing.assert_allclose(world.position, before)
     assert info["boundary_rejected"] is True
     assert info["boundary_penalty"] > 0.0
@@ -208,7 +208,7 @@ def test_nonterminal_arrival_on_final_slot_still_times_out():
 def test_no_g2a_outage_reward_is_evaluated():
     maps = FixedA2GMaps()
     world = _world(maps=maps)
-    _, reward, _, _ = world.step([_heading_to(world, world.target), 0.25])
+    _, reward, _, _ = world.step([_heading_to(world, world.target), 0.1])
     # Fake map raises if g2a_probability is queried.
     assert math.isfinite(reward)
 
@@ -242,14 +242,14 @@ def test_icc_legacy_actor_allows_negative_raw_displacement_before_env_clip():
     )
 
 
-def test_icc_d3qn_action_set_reaches_fifty_meters_per_second():
+def test_icc_d3qn_action_set_matches_twenty_meter_speed_limit():
     codec = ICCDiscreteActionCodec()
     assert len(codec) == 33
     np.testing.assert_allclose(codec.decode(0), [0.0, 0.0])
-    np.testing.assert_allclose(codec.decode(1), [12.5, 0.0])
-    np.testing.assert_allclose(codec.decode(len(codec) - 1), [50.0, -math.pi / 4])
+    np.testing.assert_allclose(codec.decode(1), [5.0, 0.0])
+    np.testing.assert_allclose(codec.decode(len(codec) - 1), [20.0, -math.pi / 4])
     env_action = _d3qn_env_action(codec, len(codec) - 1)
-    assert env_action[1] == pytest.approx(0.25)
+    assert env_action[1] == pytest.approx(0.1)
 
 
 def test_icc_adaptive_exploration_scales_with_distance_and_decays():

@@ -1,0 +1,54 @@
+{
+  "ca_td3": {
+    "label": "CA-TD3",
+    "level": "medium",
+    "episodes": 30,
+    "moving_average_window_episodes": 10,
+    "first_moving_average": -29582.065877932968,
+    "last_moving_average": -20960.40237940666,
+    "best_episode_reward": -17484.694485854958,
+    "best_episode": 27,
+    "completed_episodes": 0,
+    "max_visited_inspection_points": 3,
+    "source": "journal_results/icc-reward-curves-short-30ep-v20ms-v5/ca_td3/medium/training_history.npz"
+  },
+  "td3": {
+    "label": "TD3",
+    "level": "medium",
+    "episodes": 30,
+    "moving_average_window_episodes": 10,
+    "first_moving_average": -28388.288892356322,
+    "last_moving_average": -22573.83065098175,
+    "best_episode_reward": -20136.26809152661,
+    "best_episode": 25,
+    "completed_episodes": 0,
+    "max_visited_inspection_points": 2,
+    "source": "journal_results/icc-reward-curves-short-30ep-v20ms-v5/td3/medium/training_history.npz"
+  },
+  "d3qn": {
+    "label": "D3QN",
+    "level": "medium",
+    "episodes": 30,
+    "moving_average_window_episodes": 10,
+    "first_moving_average": -20526.955284985142,
+    "last_moving_average": 15896.809759066035,
+    "best_episode_reward": 16699.170144159183,
+    "best_episode": 27,
+    "completed_episodes": 16,
+    "max_visited_inspection_points": 8,
+    "source": "journal_results/icc-reward-curves-short-30ep-v20ms-v5/d3qn/medium/training_history.npz"
+  },
+  "ppo": {
+    "label": "PPO",
+    "level": "medium",
+    "episodes": 30,
+    "moving_average_window_episodes": 10,
+    "first_moving_average": -22068.28450895058,
+    "last_moving_average": -13331.929930058988,
+    "best_episode_reward": -11559.24641437194,
+    "best_episode": 29,
+    "completed_episodes": 0,
+    "max_visited_inspection_points": 1,
+    "source": "journal_results/icc-reward-curves-short-30ep-v20ms-v5/ppo/medium/training_history.npz"
+  }
+}
