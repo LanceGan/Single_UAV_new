@@ -105,13 +105,13 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
         "--navigation_goal_radius_m",
         "10",
         "--a2g_potential_weight",
-        "5",
+        "0",
         "--a2g_upload_margin_weight",
-        "20",
+        "0",
         "--a2g_upload_safety_margin_s",
         "2",
         "--upload_rate_weight",
-        "5",
+        "0",
         "--upload_rate_reference_mb_s",
         "10",
         "--order",
@@ -333,7 +333,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--output_root",
         type=Path,
-        default=ROOT / "journal_results" / "v15-icc-progress-short30-v1",
+        default=ROOT
+        / "journal_results"
+        / "v15-icc-progress-short30-unified-reward-v2",
     )
     parser.add_argument("--preflight_only", action="store_true")
     parser.add_argument("--allow_preflight_failure", action="store_true")

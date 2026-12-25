@@ -922,8 +922,9 @@ if args.preflight_only:
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
     "reward_schema": (
-        "v15 hybrid: original v15 completion/communication rewards with "
-        "ICC positive net progress max(0, progress_m), scaled x0.01"
+        "v15 hybrid unified reward: G2A-only original v15 "
+        "completion/communication rewards with ICC positive net progress "
+        "max(0, progress_m); A2G-specific reward terms disabled; scaled x0.01"
         if world.icc_positive_progress
         else "v7-conditional-completion: v6 dense shaping + feasible-completion bonus vs complete-but-QoS-infeasible penalty; x0.01"
     ),

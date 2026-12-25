@@ -10,7 +10,9 @@ The four formal V15 learning algorithms are restored without MapGuide
 demonstrations, guided episodes, behavior cloning, or pretraining:
 
 - DRM-HO: 12D `paper_lookahead` state with lookahead queries disabled as in
-  the formal E5 result, A2G-aware reward terms retained.
+  the formal E5 result.  Its A2G-aware state is retained, but all A2G-specific
+  reward and penalty terms are disabled so its effective reward matches the
+  three baselines.
 - EEGA-TD3: 7D A2G-blind state and G2A-only shared rewards.
 - SA-D3QN: 7D A2G-blind state, 33 discrete actions, G2A-only shared rewards.
 - CAPUD-PPO: 7D A2G-blind residual-heading PPO, CAPUD-specific reward branches
@@ -46,9 +48,11 @@ progress = max(0.0, float(dis_forward))  # dis_forward is in metres
 ```
 
 The term remains inside V15's existing `REWARD_SCALE = 0.01`, so a full-speed
-10 m step contributes `+0.1`. All time, delay, G2A outage, upload, boundary,
-arrival, completion, feasibility, timeout, and DRM-specific A2G reward terms
-remain unchanged. No second progress term is added.
+10 m step contributes `+0.1`. All algorithms use the same effective reward:
+time, delay, G2A outage, upload waiting, boundary, arrival, completion,
+feasibility, and timeout terms. DRM-HO's A2G potential, upload-margin,
+upload-rate, and A2G-aware upload-leg reward/penalty branches are all
+disabled. No second progress term is added.
 
 ## Exploration
 
@@ -66,10 +70,10 @@ remain unchanged. No second progress term is added.
 ```bash
 python3 run_v15_icc_reward_curves.py \
   --algorithm all --level medium --episodes 30 --seed 1 \
-  --output_root journal_results/v15-icc-progress-short30-v1
+  --output_root journal_results/v15-icc-progress-short30-unified-reward-v2
 
 python3 plot_v15_icc_reward_curves.py \
-  --output_root journal_results/v15-icc-progress-short30-v1 \
+  --output_root journal_results/v15-icc-progress-short30-unified-reward-v2 \
   --level medium
 ```
 
@@ -81,10 +85,10 @@ processes. Unit and regression coverage is in
 
 The isolated 30-episode Medium check wrote:
 
-- `journal_results/v15-icc-progress-short30-v1/drm_ho`
-- `journal_results/v15-icc-progress-short30-v1/eega_td3`
-- `journal_results/v15-icc-progress-short30-v1/sa_d3qn`
-- `journal_results/v15-icc-progress-short30-v1/capud_ppo`
+- `journal_results/v15-icc-progress-short30-unified-reward-v2/drm_ho`
+- `journal_results/v15-icc-progress-short30-unified-reward-v2/eega_td3`
+- `journal_results/v15-icc-progress-short30-unified-reward-v2/sa_d3qn`
+- `journal_results/v15-icc-progress-short30-unified-reward-v2/capud_ppo`
 - reward figures and manifests under `figures/`
 
 All four runs recorded `episode_guided=False` for every episode. The short

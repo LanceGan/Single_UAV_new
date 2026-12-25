@@ -66,6 +66,16 @@ def test_hybrid_commands_disable_guides_and_select_exploration():
         ]
         == "policy_std"
     )
+    for option in (
+        "--a2g_potential_weight",
+        "--a2g_upload_margin_weight",
+        "--upload_rate_weight",
+    ):
+        values = {
+            command[command.index(option) + 1]
+            for command in commands.values()
+        }
+        assert values == {"0"}
 
 
 def test_icc_final_action_noise_uses_normalized_speed_and_heading_scale():
@@ -109,8 +119,10 @@ world = World(
     users_name="results/datas/Users_8.txt",
     BS_loc=PROTOCOL.gbs_world,
     traverse_sequence=order,
-    variant="baseline",
-    a2g_blind=True,
+    variant="paper_lookahead",
+    map_neighborhood_steps=5,
+    lookahead_enabled=False,
+    a2g_blind=False,
     qos_enforcement="continue",
     bandwidth_mhz=PROTOCOL.bandwidth_mhz,
     protocol_mode="final",
@@ -129,6 +141,7 @@ print(json.dumps({
     "progress_term": world.reward_summary()["progress"],
     "delta_t": world.delta_T,
     "dist_max": world.dist_max,
+    "a2g_reward_aware": world.reward_a2g_aware,
 }))
 """
     env = os.environ.copy()
@@ -147,3 +160,4 @@ print(json.dumps({
     assert report["progress_term"] == pytest.approx(0.1)
     assert report["delta_t"] == pytest.approx(0.5)
     assert report["dist_max"] == pytest.approx(0.1)
+    assert report["a2g_reward_aware"] is False

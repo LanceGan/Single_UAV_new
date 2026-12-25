@@ -199,7 +199,12 @@ class World(object):
         self.a2g_blind = bool(a2g_blind)
         # Baselines whose published input does not include an A2G uplink map
         # receive no A2G-rate-shaped positive reward.
-        self.reward_a2g_aware = not self.a2g_blind
+        # The isolated ICC-progress branch unifies rewards across all four
+        # learners.  DRM-HO keeps its A2G-aware state, but its A2G-specific
+        # reward and upload-leg bonus are disabled in that protocol.
+        self.reward_a2g_aware = bool(
+            not self.a2g_blind and not self.icc_positive_progress
+        )
         if (
             self.a2g_blind
             and self.map_neighborhood

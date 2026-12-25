@@ -17,7 +17,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_OUTPUT_ROOT = (
-    ROOT / "journal_results" / "v15-icc-progress-short30-v1"
+    ROOT
+    / "journal_results"
+    / "v15-icc-progress-short30-unified-reward-v2"
 )
 WINDOW = 10
 ALGORITHMS = ("drm_ho", "eega_td3", "sa_d3qn", "capud_ppo")
