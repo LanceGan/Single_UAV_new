@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "drm_ho_result_source": "Lookahead-On current v15 eval_best",
+  "baseline_orders": "v14 official inspection orders",
+  "eega_replay": "v15 eval_best actors replayed on v14 orders without retraining",
+  "records": [
+    {
+      "kind": "trajectory",
+      "method_id": "drm_ho",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_drm_ho_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "drm_ho",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_drm_ho_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "mco_astar_eeap_pso",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_mco_astar_eeap_pso_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "mco_astar_eeap_pso",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_mco_astar_eeap_pso_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "eega_td3",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_eega_td3_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "eega_td3",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_eega_td3_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "capud_g2a_tsp_ppo",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_capud_g2a_tsp_ppo_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "capud_g2a_tsp_ppo",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_capud_g2a_tsp_ppo_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "sa_d3qn",
+      "background": "g2a",
+      "background_label": "G2A coverage probability",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_sa_d3qn_g2a",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "kind": "trajectory",
+      "method_id": "sa_d3qn",
+      "background": "a2g",
+      "background_label": "A2G mean SNR (dB)",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-official-v15-e2e-v14-baseline-orders-v1/figures/trajectories/e5_trajectory_sa_d3qn_a2g",
+      "available_levels": [
+        "low",
+        "medium",
+        "high"
+      ]
+    }
+  ]
+}
