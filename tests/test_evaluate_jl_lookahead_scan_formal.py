@@ -1,9 +1,11 @@
 import copy
 import json
+import math
 from pathlib import Path
 
 from evaluate_jl_lookahead_scan_formal import (
     _candidate_episodes,
+    e2e_high_reference_report,
     formal_eval_config,
 )
 from simulation_protocol import PROTOCOL
@@ -52,3 +54,17 @@ def test_formal_eval_config_changes_only_evaluation_protocol_fields():
         "lookahead_samples",
     ):
         assert patched[key] == before[key]
+
+
+def test_j8_l5_reference_reuses_current_mixed_high_e2e():
+    report = e2e_high_reference_report()
+    assert report["source_kind"] == "current_v15_e2e_reference"
+    assert report["lookahead_mode"] == "Lookahead-Off"
+    assert report["mission_complete"] is True
+    assert report["qos_feasible"] is True
+    assert math.isclose(report["task_time_s"], 624.4)
+    assert math.isclose(report["transmission_delay_s"], 369.9)
+    assert math.isclose(
+        report["max_contiguous_outage_s"],
+        3.9303422721874504,
+    )

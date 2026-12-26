@@ -34,7 +34,13 @@ ROOT = Path(__file__).resolve().parent
 DEFAULT_RUN_ROOT = (
     ROOT
     / "journal_results"
-    / "jl-lookahead-scan-v15-high-halfstep-formal-eval-100ep-v1"
+    / "jl-lookahead-scan-v15-high-halfstep-100ep-v1"
+)
+E2E_REFERENCE_SUMMARY = (
+    ROOT
+    / "journal_results"
+    / "e5-official-v15-e2e-v14-baseline-orders-v1"
+    / "summary.json"
 )
 LEVEL = "high"
 EVAL_INTERVAL = 25
@@ -54,6 +60,55 @@ def formal_eval_config(training_config: dict) -> dict:
 
 def _candidate_episodes() -> tuple[int, ...]:
     return tuple(range(EVAL_INTERVAL, EPISODES + 1, EVAL_INTERVAL))
+
+
+def e2e_high_reference_report() -> dict:
+    payload = json.loads(
+        E2E_REFERENCE_SUMMARY.read_text(encoding="utf-8")
+    )
+    selection = payload.get("drm_ho_selection") or {}
+    if selection.get(LEVEL) != "Lookahead-Off":
+        raise ValueError(
+            "current E2E High reference is expected to be Lookahead-Off"
+        )
+    record = next(
+        item
+        for item in payload["records"]
+        if item.get("method_id") == "drm_ho"
+        and item.get("level") == LEVEL
+    )
+    return {
+        "episode": None,
+        "source_kind": "current_v15_e2e_reference",
+        "lookahead_mode": "Lookahead-Off",
+        "success": bool(record["success"]),
+        "mission_complete": bool(record["mission_complete"]),
+        "qos_feasible": bool(record["qos_feasible"]),
+        "constraint_satisfied": bool(record["qos_feasible"]),
+        "outage_budget_exceeded": not bool(record["qos_feasible"]),
+        "termination_reason": record.get("termination_reason"),
+        "visited_inspection_points": int(
+            record["visited_inspection_points"]
+        ),
+        "expected_inspection_points": 8,
+        "uploaded_mb": float(record["uploaded_mb"]),
+        "expected_upload_mb": float(record["expected_upload_mb"]),
+        "task_time_s": float(record["task_time_s"]),
+        "transmission_delay_s": float(record["transmission_delay_s"]),
+        "outage_time_s": float(record["max_contiguous_outage_s"]),
+        "max_contiguous_outage_s": float(
+            record["max_contiguous_outage_s"]
+        ),
+        "outage_limit_s": 5.0,
+        "mean_upload_rate_mb_s": float(
+            record["mean_upload_rate_mb_s"]
+        ),
+        "mean_uplink_rate_all_samples_mb_s": float(
+            record["mean_uplink_rate_all_samples_mb_s"]
+        ),
+        "source": record["source"],
+        "source_summary": str(E2E_REFERENCE_SUMMARY.resolve()),
+    }
 
 
 def _actor_path(run_dir: Path, episode: int) -> Path:
@@ -98,7 +153,13 @@ def _public_report(report: dict, episode: int) -> dict:
     }
 
 
-def evaluate_profile(run_root: Path, profile, episodes: tuple[int, ...]) -> dict:
+def evaluate_profile(
+    run_root: Path,
+    profile,
+    episodes: tuple[int, ...],
+    *,
+    eval_best_only: bool = False,
+) -> dict:
     run_dir = (
         run_root
         / profile.profile_id
@@ -112,6 +173,30 @@ def evaluate_profile(run_root: Path, profile, episodes: tuple[int, ...]) -> dict
     training_config = json.loads(
         training_config_path.read_text(encoding="utf-8")
     )
+    if eval_best_only and profile.profile_id == "J8_L5":
+        reference = e2e_high_reference_report()
+        formal_root = run_dir / "formal_eval_eval_best_only"
+        formal_root.mkdir(parents=True, exist_ok=True)
+        (formal_root / "metrics.json").write_text(
+            json.dumps(reference, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        return {
+            "profile_id": profile.profile_id,
+            "run_dir": str(run_dir.resolve()),
+            "training_protocol_version": training_config.get(
+                "protocol_version"
+            ),
+            "evaluation_protocol_version": PROTOCOL.version,
+            "evaluation_delta_t_s": PROTOCOL.delta_t_s,
+            "evaluation_horizon_steps": PROTOCOL.horizon_steps,
+            "source_eval_best_episode": None,
+            "source_kind": "current_v15_e2e_reference",
+            "lookahead_mode": "Lookahead-Off",
+            "selected_episode": None,
+            "selected_metrics": reference,
+            "candidates": [],
+        }
     formal_config = formal_eval_config(training_config)
     candidate_reports = []
     selected_report = None
@@ -125,28 +210,54 @@ def evaluate_profile(run_root: Path, profile, episodes: tuple[int, ...]) -> dict
             encoding="utf-8",
         )
         context = load_run_context(eval_dir)
-        for episode in episodes:
-            checkpoint = _actor_path(run_dir, episode)
+        if eval_best_only:
+            internal_history = json.loads(
+                (run_dir / "eval_history.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            internal_best = internal_history.get("eval_best") or {}
+            checkpoint = (
+                run_dir
+                / "models"
+                / "td3_bc_td3_actoreval_best.pth"
+            )
             if not checkpoint.is_file():
                 raise FileNotFoundError(checkpoint)
+            episode = int(internal_best.get("episode", -1))
             report, trace = evaluate_checkpoint(context, checkpoint)
             public = _public_report(report, episode)
+            public["source_eval_best_episode"] = episode
             candidate_reports.append(public)
-            key = selection_key(report)
-            if (
-                selected_report is None
-                or key < selection_key(selected_report)
-            ):
-                selected_report = public
-                selected_trace = trace
-                selected_episode = episode
-                selected_checkpoint = checkpoint
+            selected_report = public
+            selected_trace = trace
+            selected_episode = episode
+            selected_checkpoint = checkpoint
+        else:
+            for episode in episodes:
+                checkpoint = _actor_path(run_dir, episode)
+                if not checkpoint.is_file():
+                    raise FileNotFoundError(checkpoint)
+                report, trace = evaluate_checkpoint(context, checkpoint)
+                public = _public_report(report, episode)
+                candidate_reports.append(public)
+                key = selection_key(report)
+                if (
+                    selected_report is None
+                    or key < selection_key(selected_report)
+                ):
+                    selected_report = public
+                    selected_trace = trace
+                    selected_episode = episode
+                    selected_checkpoint = checkpoint
     assert selected_report is not None
     assert selected_trace is not None
     assert selected_episode is not None
     assert selected_checkpoint is not None
 
-    formal_root = run_dir / "formal_eval"
+    formal_root = run_dir / (
+        "formal_eval_eval_best_only" if eval_best_only else "formal_eval"
+    )
     candidate_root = formal_root / "candidates"
     formal_root.mkdir(parents=True, exist_ok=True)
     for public in candidate_reports:
@@ -156,10 +267,24 @@ def evaluate_profile(run_root: Path, profile, episodes: tuple[int, ...]) -> dict
             json.dumps(public, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
-    np.savez_compressed(
-        formal_root / "eval_best_trajectory.npz",
-        **selected_trace,
-    )
+    np.savez_compressed(formal_root / "eval_best_trajectory.npz", **selected_trace)
+    if eval_best_only:
+        return {
+            "profile_id": profile.profile_id,
+            "run_dir": str(run_dir.resolve()),
+            "training_protocol_version": training_config.get(
+                "protocol_version"
+            ),
+            "evaluation_protocol_version": PROTOCOL.version,
+            "evaluation_delta_t_s": PROTOCOL.delta_t_s,
+            "evaluation_horizon_steps": PROTOCOL.horizon_steps,
+            "source_eval_best_episode": selected_episode,
+            "source_kind": "original_halfstep_eval_best_reevaluated_v15_formal",
+            "lookahead_mode": "Lookahead-On",
+            "selected_episode": selected_episode,
+            "selected_metrics": selected_report,
+            "candidates": candidate_reports,
+        }
     internal_history_path = run_dir / "eval_history.json"
     internal_history_backup = (
         formal_root / "eval_history_halfstep_internal.json"
@@ -236,6 +361,11 @@ def main() -> None:
         nargs="+",
         default=None,
     )
+    parser.add_argument(
+        "--eval-best-only",
+        action="store_true",
+        help="evaluate only the original saved eval_best actor of each run",
+    )
     args = parser.parse_args()
     run_root = args.run_root.resolve()
     profiles = list(training_profiles_for_level(LEVEL))
@@ -253,21 +383,39 @@ def main() -> None:
     results = []
     for profile in profiles:
         print(f"Evaluating {profile.profile_id} at episodes {episodes}", flush=True)
-        results.append(evaluate_profile(run_root, profile, episodes))
+        results.append(
+            evaluate_profile(
+                run_root,
+                profile,
+                episodes,
+                eval_best_only=args.eval_best_only,
+            )
+        )
     summary = {
         "schema_version": 1,
         "run_root": str(run_root),
         "level": LEVEL,
+        "evaluation_mode": (
+            "original_eval_best_only"
+            if args.eval_best_only
+            else "candidate_episode_sweep"
+        ),
         "training_protocol_version": (
             results[0]["training_protocol_version"]
             if results and "training_protocol_version" in results[0]
             else "paper-final-v15-formal-halfstep-0p5s-2000step-v1"
         ),
         "evaluation_protocol": PROTOCOL.as_dict(),
-        "candidate_episodes": list(episodes),
+        "candidate_episodes": (
+            [] if args.eval_best_only else list(episodes)
+        ),
         "results": results,
     }
-    summary_path = run_root / "formal_evaluation_summary.json"
+    summary_path = run_root / (
+        "formal_eval_best_only_summary.json"
+        if args.eval_best_only
+        else "formal_evaluation_summary.json"
+    )
     summary_path.write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
