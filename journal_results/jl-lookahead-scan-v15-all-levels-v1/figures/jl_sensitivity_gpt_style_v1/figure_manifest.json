@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "style_reference": "Single-panel reference-style line charts with three data levels, colored value labels, horizontal dashed grid, red QoS violation X, and grey Infeasible X.",
+  "figures": {
+    "J": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_gpt_style_v1/figures/jl_sensitivity_J_final_style.pdf",
+    "L": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_gpt_style_v1/figures/jl_sensitivity_L_final_style.pdf"
+  },
+  "source_data": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_gpt_style_v1/source_data/jl_sensitivity_gpt_style_points.csv",
+  "records": 42
+}
