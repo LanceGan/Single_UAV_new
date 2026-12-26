@@ -4,6 +4,9 @@ import numpy as np
 import pytest
 
 from jl_lookahead_scan_profiles import EXPECTED_PAYLOADS_BY_LEVEL
+from simulation_protocol_v17_config import (
+    PROTOCOL_VERSION as V17_PROTOCOL_VERSION,
+)
 from simulation_protocol_v15 import PROTOCOL_V15
 import run_jl_lookahead_scan as runner
 
@@ -104,6 +107,51 @@ def test_high_formal_manifest_records_v15_profile(tmp_path):
     assert manifest["scan"]["new_training_points"] == 14
     assert manifest["base_profile"]["map_neighborhood_steps"] == 5
     assert "V15 formal" in manifest["training_contract"]["configuration"]
+
+
+def test_halfstep_changes_only_v15_slot_and_horizon(tmp_path):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        level="high",
+        protocol_style="v15-formal-halfstep",
+        device="cpu",
+    )
+    assert len(jobs) == 14
+    for job in jobs:
+        command = list(job.command)
+        assert command[command.index("--episodes") + 1] == "100"
+        assert command[command.index("--total_steps") + 1] == "2000"
+        assert command[command.index("--acceptance_radius_m") + 1] == "10"
+        assert command[command.index("--arrival_mode") + 1] == "endpoint"
+        assert (
+            command[command.index("--exploration_strategy") + 1]
+            == "scheduled_adaptive"
+        )
+        assert (
+            command[command.index("--a2g_potential_weight") + 1]
+            == "5"
+        )
+        assert (
+            command[command.index("--a2g_upload_margin_weight") + 1]
+            == "20"
+        )
+        assert command[command.index("--upload_rate_weight") + 1] == "5"
+    manifest = runner.build_manifest(jobs, device="cpu")
+    assert manifest["protocol_style"] == "v15-formal-halfstep"
+    assert manifest["protocol_version"] == V17_PROTOCOL_VERSION
+    assert manifest["training_protocol"]["delta_t_s"] == 0.5
+    assert manifest["training_protocol"]["horizon_steps"] == 2000
+    assert manifest["training_protocol"]["mission_horizon_s"] == 1000.0
+    assert manifest["training_protocol"]["acceptance_radius_m"] == 10.0
+    assert manifest["training_protocol"]["arrival_mode"] == "endpoint"
+    assert (
+        manifest["training_protocol"]["payload_high_mb"]
+        == PROTOCOL_V15.as_dict()["payload_high_mb"]
+    )
+    assert "0.5 s slots" in manifest["training_contract"]["configuration"]
+    assert "all other settings remain V15 formal" in (
+        manifest["training_contract"]["configuration"]
+    )
 
 
 def test_formal_style_is_restricted_to_high(tmp_path):

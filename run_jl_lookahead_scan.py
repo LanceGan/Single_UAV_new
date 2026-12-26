@@ -47,6 +47,8 @@ from final_launch_profiles_v15 import (
     DRM_HO_V15_PROFILE,
     profile_metadata,
 )
+from simulation_protocol import load_protocol
+from simulation_protocol_v17_config import OVERRIDES as V17_OVERRIDES
 from simulation_protocol_v15 import PROTOCOL_V15
 from training_config import build_output_paths
 
@@ -62,7 +64,18 @@ REQUIRED_COMPLETION_FILES = (
     "eval_history.json",
     "training_history.npz",
 )
-PROTOCOL_STYLES = ("icc", "v15-formal")
+PROTOCOL_STYLES = ("icc", "v15-formal", "v15-formal-halfstep")
+PROTOCOL_V17 = load_protocol(overrides=V17_OVERRIDES)
+
+
+def _protocol_for_style(protocol_style: str):
+    if protocol_style == "v15-formal-halfstep":
+        return PROTOCOL_V17
+    if protocol_style == "v15-formal":
+        return PROTOCOL_V15
+    if protocol_style == "icc":
+        return PROTOCOL_ICC
+    raise ValueError(f"unknown protocol style: {protocol_style!r}")
 
 
 @dataclass(frozen=True)
@@ -117,7 +130,7 @@ def build_command(
     device: str,
 ) -> list[str]:
     """Build the selected DRM-HO protocol command while varying only J/L."""
-    if protocol_style == "v15-formal":
+    if protocol_style in ("v15-formal", "v15-formal-halfstep"):
         formal_profile = LookaheadAblationProfile(
             experiment_id=profile.profile_id,
             slug=f"j{profile.lookahead_directions}_l{profile.lookahead_samples}",
@@ -130,7 +143,7 @@ def build_command(
             training_episodes=int(episodes),
             training_required=True,
         )
-        return list(
+        command = list(
             build_v15_command(
                 profile=formal_profile,
                 level=level,
@@ -141,6 +154,13 @@ def build_command(
                 device=device,
             )
         )
+        if protocol_style == "v15-formal-halfstep":
+            command = _replace_option(
+                command,
+                "--total_steps",
+                str(PROTOCOL_V17.horizon_steps),
+            )
+        return command
     if protocol_style != "icc":
         raise ValueError(f"unknown protocol style: {protocol_style!r}")
     canonical_args = SimpleNamespace(
@@ -188,7 +208,10 @@ def build_jobs(
         raise ValueError(f"unsupported data level: {level!r}")
     if protocol_style not in PROTOCOL_STYLES:
         raise ValueError(f"unsupported protocol style: {protocol_style!r}")
-    if protocol_style == "v15-formal" and level != "high":
+    if (
+        protocol_style.startswith("v15-formal")
+        and level != "high"
+    ):
         raise ValueError("v15-formal scan is restricted to High data level")
     if episodes is not None and int(episodes) <= 0:
         raise ValueError("episodes must be positive")
@@ -224,7 +247,7 @@ def build_jobs(
         experiment_output = output_root / profile.profile_id
         launch_output = (
             experiment_output
-            if protocol_style == "v15-formal"
+            if protocol_style.startswith("v15-formal")
             else experiment_output / "drm_ho_lookahead_on"
         )
         paths = build_output_paths(
@@ -271,7 +294,7 @@ def build_jobs(
 
 
 def _map_hashes(protocol_style: str = "icc") -> dict[str, str]:
-    protocol = PROTOCOL_V15 if protocol_style == "v15-formal" else PROTOCOL_ICC
+    protocol = _protocol_for_style(protocol_style)
     map_directory = Path(protocol.map_directory)
     return {
         name: _sha256(map_directory / name)
@@ -282,7 +305,7 @@ def _map_hashes(protocol_style: str = "icc") -> dict[str, str]:
 def build_manifest(jobs: list[Job], *, device: str) -> dict:
     level = jobs[0].level if jobs else DATA_LEVEL
     protocol_style = jobs[0].protocol_style if jobs else "icc"
-    protocol = PROTOCOL_V15 if protocol_style == "v15-formal" else PROTOCOL_ICC
+    protocol = _protocol_for_style(protocol_style)
     profiles = profiles_for_level(level)
     training_profiles = training_profiles_for_level(level)
     source_files = (
@@ -299,6 +322,7 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
         "simulation_protocol_v15.py",
         "simulation_protocol_v15_config.py",
         "simulation_protocol_v16_config.py",
+        "simulation_protocol_v17_config.py",
     )
     return {
         "schema": SCHEMA_VERSION,
@@ -332,6 +356,11 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
                 "map_neighborhood_steps",
             ],
             "configuration": (
+                "DRM-HO V15 formal configuration with 0.5 s slots and "
+                "2000-step horizon; acceptance, reward, exploration, and "
+                "all other settings remain V15 formal"
+                if protocol_style == "v15-formal-halfstep"
+                else
                 "DRM-HO V15 formal configuration: 0.1 s slots, "
                 "10000-step horizon, 10 m endpoint acceptance, formal V15 "
                 "reward and scheduled adaptive exploration"
@@ -357,6 +386,10 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
                 else
                 "All 14 High scan points share the same 100-episode "
                 + (
+                    "V15 formal half-step configuration "
+                    "(0.5 s / 2000 steps) and form an equal-budget scan."
+                    if protocol_style == "v15-formal-halfstep"
+                    else
                     "V15 formal configuration and form an equal-budget scan."
                     if protocol_style == "v15-formal"
                     else
@@ -379,7 +412,7 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
         },
         "base_profile": (
             profile_metadata(DRM_HO_V15_PROFILE)
-            if protocol_style == "v15-formal"
+            if protocol_style.startswith("v15-formal")
             else None
         ),
         "map_hashes": _map_hashes(protocol_style),
@@ -395,20 +428,21 @@ def _read_json(path: Path):
 
 
 def expected_config_fields(job: Job) -> dict:
-    if job.protocol_style == "v15-formal":
+    if job.protocol_style.startswith("v15-formal"):
+        protocol = _protocol_for_style(job.protocol_style)
         return {
             "algorithm": "td3_bc",
             "variant": "paper_lookahead",
             "protocol_mode": "final",
-            "protocol_version": PROTOCOL_V15.version,
+            "protocol_version": protocol.version,
             "data_level": job.level,
             "episodes": job.episodes,
             "eval_interval": job.eval_interval,
             "seed": SEED,
-            "total_steps": PROTOCOL_V15.horizon_steps,
-            "delta_t_s": PROTOCOL_V15.delta_t_s,
-            "acceptance_radius_m": PROTOCOL_V15.acceptance_radius_m,
-            "arrival_mode": PROTOCOL_V15.arrival_mode,
+            "total_steps": protocol.horizon_steps,
+            "delta_t_s": protocol.delta_t_s,
+            "acceptance_radius_m": protocol.acceptance_radius_m,
+            "arrival_mode": protocol.arrival_mode,
             "payloads_mb": list(EXPECTED_PAYLOADS_BY_LEVEL[job.level]),
             "order": list(FROZEN_ORDERS_BY_LEVEL[job.level]),
             "state_dim": 12,
@@ -435,7 +469,7 @@ def expected_config_fields(job: Job) -> dict:
             "qos_constraint": "max_contiguous_outage",
             "qos_enforcement": "continue",
             "preflight_success": True,
-            "map_hashes": _map_hashes("v15-formal"),
+            "map_hashes": _map_hashes(job.protocol_style),
         }
     return {
         "algorithm": "td3_bc",
@@ -550,9 +584,11 @@ def _execute(job: Job) -> dict:
     job.run_dir.mkdir(parents=True, exist_ok=True)
     log_path = job.run_dir / "stdout.log"
     env = os.environ.copy()
-    simulation_version = (
-        "v15" if job.protocol_style == "v15-formal" else "v16"
-    )
+    simulation_version = {
+        "icc": "v16",
+        "v15-formal": "v15",
+        "v15-formal-halfstep": "v17",
+    }[job.protocol_style]
     env.update(
         {
             "SIMULATION_PROTOCOL_VERSION": simulation_version,
@@ -639,7 +675,13 @@ def main() -> None:
     if args.parallel <= 0:
         raise ValueError("parallel must be positive")
     if args.output_root is None:
-        if args.protocol_style == "v15-formal":
+        if args.protocol_style == "v15-formal-halfstep":
+            output_root = (
+                ROOT
+                / "journal_results"
+                / "jl-lookahead-scan-v15-high-halfstep-100ep-v1"
+            )
+        elif args.protocol_style == "v15-formal":
             output_root = (
                 ROOT
                 / "journal_results"

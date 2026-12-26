@@ -2,7 +2,7 @@
 
 This branch (`codex/jl-lookahead-scan-v15-high`) runs a 100-episode short
 sensitivity scan on the **High** data profile using the frozen V15 formal
-DRM-HO configuration.
+DRM-HO configuration with a faster slot discretization.
 
 ## Matrix
 
@@ -14,9 +14,14 @@ DRM-HO configuration.
 
 ## Configuration
 
-All 14 points use the formal V15 profile:
+All 14 points use the formal V15 profile. Only the slot duration and maximum
+step count are changed:
 
-- `delta_t=0.1 s`, maximum `10000` steps per episode;
+- `delta_t=0.5 s`, maximum `2000` steps per episode (physical horizon remains
+  `1000 s`);
+
+Everything else remains V15 formal:
+
 - `vmax=20 m/s`, acceptance radius `10 m`, endpoint arrival;
 - formal V15 reward (`a2g_potential_weight=5`,
   `a2g_upload_margin_weight=20`, `upload_rate_weight=5`);
@@ -33,12 +38,12 @@ Only `lookahead_directions`, `lookahead_samples`, and the legacy
 ```bash
 python3 run_jl_lookahead_scan.py \
   --level high \
-  --protocol-style v15-formal \
-  --output-root journal_results/jl-lookahead-scan-v15-high-100ep-v1 \
+  --protocol-style v15-formal-halfstep \
+  --output-root journal_results/jl-lookahead-scan-v15-high-halfstep-100ep-v1 \
   --parallel 8 \
   --device cpu
 ```
 
-The runner records the V15 protocol, base profile, source hashes, map hashes,
-all 14 commands, per-job completion status, and refuses to overwrite
-incomplete or configuration-mismatched runs.
+The runner records the V17 half-step protocol, V15 base profile, source hashes,
+map hashes, all 14 commands, per-job completion status, and refuses to
+overwrite incomplete or configuration-mismatched runs.
