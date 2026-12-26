@@ -17,7 +17,7 @@
   "exploration_stagnation_max_boost": 2.0,
   "data_level": "low",
   "episodes": 3000,
-  "output_root": "F:\\Projects\\Single_UAV_new\\journal_results\\lookahead-ablation-v15-win2-3000ep-v1\\E1",
+  "output_root": "F:\\Codes\\Python\\SingleUAV\\journal_results\\e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1\\win1\\drm_ho",
   "ga_iterations": 500,
   "algorithm": "td3_bc",
   "outage_max_s": 5.0,
@@ -91,11 +91,7 @@
   ],
   "variant": "paper_lookahead",
   "map_neighborhood_steps": 5,
-  "lookahead_enabled": false,
-  "disable_lookahead": true,
-  "lookahead_directions": null,
-  "lookahead_samples": null,
-  "device": "cpu",
+  "device": "cuda",
   "protocol_mode": "final",
   "state_dim": 12,
   "payloads_mb": [
@@ -122,7 +118,7 @@
   },
   "preflight_success": true,
   "preflight_allowed_failure": false,
-  "state_schema": "v7-paper-dual-map-lookahead-disabled: uav xy, target-minus-uav xy, pending payload, current contiguous outage usage, A2G SNR, G2A outage probability; the four trailing lookahead direction placeholders are always zero and no lookahead map queries are issued",
+  "state_schema": "v7-paper-dual-map-lookahead: uav xy, target-minus-uav xy, pending payload, current contiguous outage usage, A2G SNR, G2A outage probability; paper_lookahead adds safest-G2A direction xy and best-A2G direction xy selected over eight directions and five samples per direction",
   "qos_constraint": "max_contiguous_outage",
   "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
   "reward_schema": "v7-conditional-completion: v6 dense shaping + feasible-completion bonus vs complete-but-QoS-infeasible penalty; x0.01",
@@ -291,9 +287,31 @@
     "priga_generations": 500,
     "priga_parent_ratio": 0.2,
     "priga_mutation_probability": 0.05,
-    "map_directory": "F:\\Projects\\Single_UAV_new\\results\\radio_maps_v6_b2_dense"
+    "map_directory": "F:\\Codes\\Python\\SingleUAV\\results\\radio_maps_v6_b2_dense"
   },
   "delta_t_s": 0.1,
   "dist_max": 0.02,
-  "bandwidth_mhz": 2.0
+  "bandwidth_mhz": 2.0,
+  "e1_source_order": [
+    1,
+    8,
+    6,
+    5,
+    3,
+    2,
+    7,
+    4
+  ],
+  "e1_fixed_priga_order": [
+    1,
+    8,
+    6,
+    5,
+    3,
+    2,
+    7,
+    4
+  ],
+  "e1_retraining": false,
+  "e1_lookahead_variant": "on"
 }

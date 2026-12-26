@@ -28,6 +28,7 @@
     "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
   },
   "retraining_performed": false,
-  "policy_replay_performed": false,
+  "assembly_replayed_policy": false,
+  "source_is_eval_best_deterministic_evaluation": true,
   "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
 }

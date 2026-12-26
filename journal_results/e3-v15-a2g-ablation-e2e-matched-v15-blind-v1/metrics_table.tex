@@ -3,19 +3,19 @@
 \small
 \setlength{\tabcolsep}{3.0pt}
 \renewcommand{\arraystretch}{1.15}
-\caption{A2G-observability ablation. The visible arm is the exact DRM-HO trajectory and metrics reported in the end-to-end experiment; the blind arm is the v15 A2G-blind 100-episode result.}
+\caption{A2G-observability ablation. The visible arm is the exact DRM-HO trajectory and metrics reported in the end-to-end experiment (Lookahead-On for Low and Medium, Lookahead-Off for High); the blind arm is the v15 A2G-blind 100-episode result.}
 \label{tab:e3-a2g}
 \begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}|c|c|r|r|r|r|r|c|}
 \hline
 Prof. & A2G & \(T\) & \(\tau\) & \(J\) & \(T_{\mathrm{out}}\) & \(\overline{R}_{\mathrm{up}}\) (MB/s) & C/Q \\
 \hline
 \multirow{2}{*}{\(\mathbf I^{\mathrm{low}}\)} &
-A2G-visible & 514.7 & 108.9 & 623.6 & 3.2 & 2.767 & \(\checkmark/\checkmark\) \\
+A2G-visible & 542.3 & 108.6 & 650.9 & 2.4 & 2.774 & \(\checkmark/\checkmark\) \\
 \cline{2-8}
 & A2G-blind & 535.2 & 111.0 & 646.2 & 3.9 & 2.712 & \(\checkmark/\checkmark\) \\
 \hline
 \multirow{2}{*}{\(\mathbf I^{\mathrm{medium}}\)} &
-A2G-visible & 577.4 & 261.0 & 838.4 & 4.3 & 2.686 & \(\checkmark/\checkmark\) \\
+A2G-visible & 653.6 & 257.8 & 911.4 & 4.2 & 2.719 & \(\checkmark/\checkmark\) \\
 \cline{2-8}
 & A2G-blind & 621.5 & 264.5 & 886.0 & 3.5 & 2.652 & \(\checkmark/\checkmark\) \\
 \hline

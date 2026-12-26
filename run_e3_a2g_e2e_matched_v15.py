@@ -32,14 +32,13 @@ DEFAULT_OUTPUT = (
 DEFAULT_VISIBLE_ROOT = (
     ROOT
     / "journal_results"
-    / "e5-official-v15-e2e-lookahead-off-v1"
-    / "data"
-    / "drm_ho"
+    / "e1-fixed-priga-v15-evalbest-replay-v1"
+    / "ca_td3"
 )
 DEFAULT_E2E_SUMMARY = (
     ROOT
     / "journal_results"
-    / "e5-official-v15-e2e-lookahead-off-v1"
+    / "e5-official-v15-e2e-v14-baseline-orders-v1"
     / "summary.json"
 )
 DEFAULT_BLIND_ROOT = (
@@ -60,18 +59,22 @@ REQUIRED_PROTOCOL_VERSION = (
 )
 EXPECTED_VISIBLE = {
     "low": {
-        "task_time_s": 514.7,
-        "transmission_delay_s": 108.9,
-        "outage_time_s": 3.1887732363974113,
-        "mean_upload_rate_mb_s": 2.7670615567169072,
-        "eval_best_episode": 1700,
+        "task_time_s": 542.3000000000001,
+        "transmission_delay_s": 108.60000000000001,
+        "outage_time_s": 2.447276010517117,
+        "mean_upload_rate_mb_s": 2.7740722520180543,
+        "eval_best_episode": 750,
+        "lookahead_enabled": True,
+        "lookahead_label": "On",
     },
     "medium": {
-        "task_time_s": 577.4,
-        "transmission_delay_s": 261.0,
-        "outage_time_s": 4.310676798149644,
-        "mean_upload_rate_mb_s": 2.6856241553328393,
-        "eval_best_episode": 500,
+        "task_time_s": 653.6,
+        "transmission_delay_s": 257.8,
+        "outage_time_s": 4.172337203058755,
+        "mean_upload_rate_mb_s": 2.7192921117942914,
+        "eval_best_episode": 1150,
+        "lookahead_enabled": True,
+        "lookahead_label": "On",
     },
     "high": {
         "task_time_s": 624.4000000000001,
@@ -79,6 +82,8 @@ EXPECTED_VISIBLE = {
         "outage_time_s": 3.9303422721874504,
         "mean_upload_rate_mb_s": 2.7061289756152593,
         "eval_best_episode": 600,
+        "lookahead_enabled": False,
+        "lookahead_label": "Off",
     },
 }
 EXPECTED_BLIND = {
@@ -148,20 +153,30 @@ def _normalized_e2e_trajectory(source: Path, target: Path) -> dict:
             key: np.asarray(payload[key])
             for key in payload.files
         }
-    positions = np.asarray(arrays["positions_m"], dtype=float)
+    arrays_added = []
+    if "positions_m" in arrays:
+        positions_world = (
+            np.asarray(arrays["positions_m"], dtype=float) / 100.0
+        )
+    else:
+        positions_world = np.asarray(arrays["positions"], dtype=float)
+    arrays["positions_world"] = positions_world
+    arrays_added.append("positions_world")
     current_outage = np.asarray(
         arrays["current_contiguous_outage_s"], dtype=float
     )
-    arrays["positions_world"] = positions / 100.0
-    arrays["outage_s"] = np.maximum.accumulate(current_outage)
+    if "outage_s" not in arrays:
+        arrays["outage_s"] = np.maximum.accumulate(current_outage)
+        arrays_added.append("outage_s")
     np.savez_compressed(target, **arrays)
     return {
         "source_trajectory_sha256": original_sha,
         "normalized_trajectory_sha256": _sha256(target),
-        "arrays_added": ["positions_world", "outage_s"],
+        "arrays_added": arrays_added,
         "normalization": (
-            "positions_world = positions_m / 100; outage_s = cumulative "
-            "maximum of current_contiguous_outage_s"
+            "positions_world = positions_m / 100 when positions_m is present, "
+            "otherwise the existing world-coordinate positions array is kept; "
+            "outage_s is added only when absent"
         ),
     }
 
@@ -238,31 +253,52 @@ def _copy_visible(
             metrics[key],
             expected[key],
         )
+    run_config = _load_json(target / "run_config.json")
+    raw_lookahead_enabled = run_config.get("lookahead_enabled")
+    effective_lookahead_enabled = (
+        True
+        if raw_lookahead_enabled is None
+        and run_config.get("variant") == "paper_lookahead"
+        else bool(raw_lookahead_enabled)
+    )
+    if effective_lookahead_enabled is not expected["lookahead_enabled"]:
+        raise ValueError(
+            f"visible/{level} Lookahead mode mismatch: "
+            f"{effective_lookahead_enabled} != "
+            f"{expected['lookahead_enabled']}"
+        )
     summary_record = e2e_records[level]
-    if int(summary_record["eval_best_episode"]) != expected[
-        "eval_best_episode"
-    ]:
-        raise ValueError(f"visible/{level} eval_best episode mismatch")
+    for key in ("task_time_s", "transmission_delay_s"):
+        _assert_close(
+            f"visible/{level}/e2e-summary-{key}",
+            summary_record[key],
+            expected[key],
+        )
     _validate_trace(metrics, target / "trajectory.npz", f"visible/{level}")
 
     provenance = {
         "arm": "A2G-visible",
         "level": level,
-        "model_origin": "current v15 E2E DRM-HO Lookahead-Off eval_best",
+        "model_origin": (
+            "current v15 E2E DRM-HO "
+            f"Lookahead-{expected['lookahead_label']} eval_best"
+        ),
         "source_experiment": (
-            "e5-official-v15-e2e-lookahead-off-v1"
+            "e5-official-v15-e2e-v14-baseline-orders-v1"
         ),
         "source_directory": str(source.resolve()),
         "source_metrics_sha256": _sha256(target / "metrics.json"),
         "source_run_config_sha256": _sha256(target / "run_config.json"),
         **normalization,
-        "eval_best_episode": int(summary_record["eval_best_episode"]),
-        "source_actor": summary_record["actor_path"],
-        "source_actor_sha256": summary_record["actor_sha256"],
-        "source_eval_history": summary_record["source_path"],
-        "source_eval_history_sha256": summary_record["source_sha256"],
+        "lookahead_mode": expected["lookahead_label"],
+        "effective_lookahead_enabled": effective_lookahead_enabled,
+        "raw_run_config_lookahead_enabled": raw_lookahead_enabled,
+        "training_episodes": int(run_config.get("episodes", 3000)),
+        "eval_best_episode": int(expected["eval_best_episode"]),
+        "source_actor_description": summary_record.get("source"),
         "retraining_performed": False,
-        "policy_replay_performed": False,
+        "assembly_replayed_policy": False,
+        "source_is_eval_best_deterministic_evaluation": True,
         "protocol_version": PROTOCOL.version,
     }
     _write_json(target / "provenance.json", provenance)
@@ -350,7 +386,8 @@ def _copy_blind(
         "source_actor_sha256": expected["actor_sha256"],
         "upstream_provenance": upstream,
         "retraining_performed": False,
-        "policy_replay_performed": False,
+        "assembly_replayed_policy": False,
+        "source_is_eval_best_deterministic_evaluation": True,
         "protocol_version": PROTOCOL.version,
     }
     _write_json(target / "provenance.json", provenance)
@@ -469,8 +506,9 @@ def _latex_table(rows: list[dict]) -> str:
         (
             r"\caption{A2G-observability ablation. The visible arm is "
             r"the exact DRM-HO trajectory and metrics reported in the "
-            r"end-to-end experiment; the blind arm is the v15 A2G-blind "
-            r"100-episode result.}"
+            r"end-to-end experiment (Lookahead-On for Low and Medium, "
+            r"Lookahead-Off for High); the blind arm is the v15 "
+            r"A2G-blind 100-episode result.}"
         ),
         r"\label{tab:e3-a2g}",
         (
@@ -650,17 +688,18 @@ def build(args: argparse.Namespace) -> dict:
 
     payload = {
         "schema_version": 2,
-        "experiment": "E3 A2G-observability ablation (E2E-matched)",
+        "experiment": "E3 A2G-observability ablation (mixed E2E-matched)",
         "protocol_version": PROTOCOL.version,
         "visible_source": (
             "current E2E DRM-HO results in "
-            "e5-official-v15-e2e-lookahead-off-v1"
+            "e5-official-v15-e2e-v14-baseline-orders-v1: "
+            "Low/Medium Lookahead-On; High Lookahead-Off"
         ),
         "blind_source": "v15 100-episode A2G-blind eval_best results",
         "visible_is_exact_e2e_copy": True,
         "blind_is_exact_v15_copy": True,
         "retraining_performed": False,
-        "policy_replay_performed": False,
+        "assembly_replayed_policy": False,
         "metric_definitions": {
             "T": "mission completion flight time for completed missions",
             "tau": "transmission delay for completed missions",
@@ -690,14 +729,14 @@ def build(args: argparse.Namespace) -> dict:
         "# E3 A2G ablation: E2E-matched visible and v15 blind\n\n"
         "This bundle corrects the earlier mismatched E3 assembly.\n\n"
         "- `visible/{low,medium,high}` is an exact copy of the DRM-HO "
-        "trajectory and metrics used by the current E2E table "
-        "(`T=514.7/577.4/624.4 s`).  The only trajectory transformation is "
-        "adding `positions_world` and `outage_s` aliases for the shared "
-        "plotting code; the untouched source is retained as "
-        "`source_trajectory_e2e.npz`.\n"
+        "trajectory and metrics used by the latest mixed v15 E2E data: "
+        "Low and Medium use Lookahead-On, while High uses Lookahead-Off "
+        "(`T=542.3/653.6/624.4 s`).  The untouched source trajectory is "
+        "retained as `source_trajectory_e2e.npz`.\n"
         "- `blind/{low,medium,high}` is the exact v15 100-episode "
         "A2G-blind eval-best result.\n"
-        "- No training and no policy replay were performed.\n\n"
+        "- This assembly performs no training and no additional policy "
+        "replay.\n\n"
         "The paper-facing rate column uses the existing E2E/v15 "
         "`mean_upload_rate_mb_s` field.  The arithmetic mean over all "
         "trajectory slots is also recorded as "

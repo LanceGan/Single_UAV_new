@@ -135,7 +135,8 @@ def main() -> None:
                 "protocol_version": PROTOCOL.version,
                 "background": "A2G mean SNR (dB)",
                 "visible_source": (
-                    "exact current E2E DRM-HO Lookahead-Off eval-best data"
+                    "latest mixed E2E DRM-HO eval-best data: "
+                    "Low/Medium Lookahead-On; High Lookahead-Off"
                 ),
                 "blind_source": (
                     "v15 100-episode A2G-blind eval-best result"

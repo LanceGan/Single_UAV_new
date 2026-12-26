@@ -2,7 +2,7 @@
   "schema_version": 2,
   "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1",
   "background": "A2G mean SNR (dB)",
-  "visible_source": "exact current E2E DRM-HO Lookahead-Off eval-best data",
+  "visible_source": "latest mixed E2E DRM-HO eval-best data: Low/Medium Lookahead-On; High Lookahead-Off",
   "blind_source": "v15 100-episode A2G-blind eval-best result",
   "legend_labels": {
     "visible": "A2G-aware",

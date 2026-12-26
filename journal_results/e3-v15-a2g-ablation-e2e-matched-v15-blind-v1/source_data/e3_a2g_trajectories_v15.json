@@ -18,10 +18,10 @@
       "visited_inspection_points": 8,
       "expected_inspection_points": 8,
       "uploaded_mb": 300.0,
-      "task_time_s": 514.7,
-      "transmission_delay_s": 108.9,
-      "max_contiguous_outage_s": 3.1887732363974113,
-      "mean_uplink_rate_mb_s": 2.7670615567169072,
+      "task_time_s": 542.3000000000001,
+      "transmission_delay_s": 108.60000000000001,
+      "max_contiguous_outage_s": 2.447276010517117,
+      "mean_uplink_rate_mb_s": 2.7740722520180543,
       "trajectory_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e3-v15-a2g-ablation-e2e-matched-v15-blind-v1/visible/low/trajectory.npz"
     },
     {
@@ -46,10 +46,10 @@
       "visited_inspection_points": 8,
       "expected_inspection_points": 8,
       "uploaded_mb": 700.0,
-      "task_time_s": 577.4,
-      "transmission_delay_s": 261.0,
-      "max_contiguous_outage_s": 4.310676798149644,
-      "mean_uplink_rate_mb_s": 2.6856241553328393,
+      "task_time_s": 653.6,
+      "transmission_delay_s": 257.8,
+      "max_contiguous_outage_s": 4.172337203058755,
+      "mean_uplink_rate_mb_s": 2.7192921117942914,
       "trajectory_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e3-v15-a2g-ablation-e2e-matched-v15-blind-v1/visible/medium/trajectory.npz"
     },
     {

@@ -23,8 +23,8 @@ def test_e3_visible_records_exactly_match_current_e2e_table():
         for row in payload["records"]
     }
     expected = {
-        "low": (514.7, 108.9, 623.6, 3.2, 2.767),
-        "medium": (577.4, 261.0, 838.4, 4.3, 2.686),
+        "low": (542.3, 108.6, 650.9, 2.4, 2.774),
+        "medium": (653.6, 257.8, 911.4, 4.2, 2.719),
         "high": (624.4, 369.9, 994.3, 3.9, 2.706),
     }
     for level, values in expected.items():
@@ -37,7 +37,15 @@ def test_e3_visible_records_exactly_match_current_e2e_table():
         assert round(row["max_contiguous_outage_s"], 1) == values[3]
         assert round(row["table_rate_mb_s"], 3) == values[4]
         assert row["source_experiment"] == (
-            "e5-official-v15-e2e-lookahead-off-v1"
+            "e5-official-v15-e2e-v14-baseline-orders-v1"
+        )
+        provenance = _json(
+            DATA / "visible" / level / "provenance.json"
+        )
+        expected_mode = "Off" if level == "high" else "On"
+        assert provenance["lookahead_mode"] == expected_mode
+        assert provenance["effective_lookahead_enabled"] is (
+            expected_mode == "On"
         )
 
 
@@ -81,7 +89,7 @@ def test_e3_visible_source_trajectory_is_preserved_byte_for_byte():
         assert provenance["source_trajectory_sha256"] == (
             __import__("hashlib").sha256(source.read_bytes()).hexdigest()
         )
-        assert provenance["policy_replay_performed"] is False
+        assert provenance["assembly_replayed_policy"] is False
 
 
 def test_e3_blind_uses_v15_actor_hashes():
@@ -95,7 +103,7 @@ def test_e3_blind_uses_v15_actor_hashes():
             DATA / "blind" / level / "provenance.json"
         )
         assert provenance["source_actor_sha256"] == expected_hash
-        assert provenance["policy_replay_performed"] is False
+        assert provenance["assembly_replayed_policy"] is False
 
 
 def test_e3_figures_exist():

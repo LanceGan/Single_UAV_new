@@ -295,5 +295,27 @@
   },
   "delta_t_s": 0.1,
   "dist_max": 0.02,
-  "bandwidth_mhz": 2.0
+  "bandwidth_mhz": 2.0,
+  "e1_source_order": [
+    1,
+    8,
+    6,
+    5,
+    4,
+    7,
+    2,
+    3
+  ],
+  "e1_fixed_priga_order": [
+    1,
+    8,
+    6,
+    5,
+    4,
+    7,
+    2,
+    3
+  ],
+  "e1_retraining": false,
+  "e1_lookahead_variant": "off"
 }
