@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from astar_planner import SpatialGraph
-from mco_astar import MCOAStarPlanner
+from mco_astar import MCOAStarPlanner, _resample_polyline_from_position
 
 
 def _graph_and_points():
@@ -131,3 +131,16 @@ def test_mco_astar_rejects_intermediate_outage_over_budget():
 
     assert result.success
     assert result.node_path != tuple(range(5))
+
+
+def test_mco_polyline_sampler_uses_arc_length_across_grid_corners():
+    side = 0.1  # 10 m in World units
+    samples = _resample_polyline_from_position(
+        (0.0, 0.0),
+        ((0.0, 0.0), (side, 0.0), (side, side)),
+        spacing=0.02,
+    )
+    assert np.linalg.norm(samples[1] - samples[0]) == pytest.approx(0.02)
+    assert np.linalg.norm(samples[5] - samples[4]) == pytest.approx(0.02)
+    assert np.linalg.norm(samples[6] - samples[5]) == pytest.approx(0.02)
+    assert np.linalg.norm(samples[-1] - np.asarray([side, side])) < 1e-12

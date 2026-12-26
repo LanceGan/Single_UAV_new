@@ -309,6 +309,63 @@ class MCOAStarPlanner:
             "all feasible states were exhausted",
         )
 
+
+def _resample_polyline_from_position(
+    position: Sequence[float],
+    route: Sequence[Sequence[float]],
+    spacing: float,
+) -> list[np.ndarray]:
+    """Sample a route by arc length while preserving corners.
+
+    The source MCO-A* evaluator flies a continuous timed polyline at a fixed
+    cruise speed. Sampling each lattice vertex as a mandatory 0.1 s endpoint
+    instead forces short residual steps (for example 1.421 m/s at the end of a
+    14.142 m diagonal edge). Sampling along the continuous polyline avoids
+    that discretization artifact.
+    """
+    spacing = float(spacing)
+    if spacing <= 0.0:
+        raise ValueError("sample spacing must be positive")
+    start = np.asarray(position, dtype=float).reshape(2)
+    vertices: list[np.ndarray] = [start]
+    for point in route:
+        candidate = np.asarray(point, dtype=float).reshape(2)
+        if np.linalg.norm(candidate - vertices[-1]) > 1e-12:
+            vertices.append(candidate)
+    if len(vertices) == 1:
+        return vertices
+
+    lengths = [
+        float(np.linalg.norm(stop - begin))
+        for begin, stop in zip(vertices[:-1], vertices[1:])
+    ]
+    cumulative = np.concatenate(([0.0], np.cumsum(lengths)))
+    total = float(cumulative[-1])
+
+    def point_at(distance: float) -> np.ndarray:
+        index = int(np.searchsorted(cumulative, distance, side="right") - 1)
+        index = min(max(index, 0), len(lengths) - 1)
+        fraction = (
+            (distance - float(cumulative[index])) / lengths[index]
+            if lengths[index] > 0.0
+            else 0.0
+        )
+        return vertices[index] + fraction * (
+            vertices[index + 1] - vertices[index]
+        )
+
+    samples = [vertices[0]]
+    distance = spacing
+    while distance < total - 1e-12:
+        sample = point_at(distance)
+        if np.linalg.norm(sample - samples[-1]) > 1e-12:
+            samples.append(sample)
+        distance += spacing
+    if np.linalg.norm(vertices[-1] - samples[-1]) > 1e-12:
+        samples.append(vertices[-1])
+    return samples
+
+
 class MCOAStarGuide:
     """Deterministic fixed-order guide using adapted MCO-A* trajectories."""
 
@@ -377,6 +434,7 @@ class MCOAStarGuide:
         self.profile = str(profile)
         self.freeze_path = bool(freeze_path)
         self.route: list[np.ndarray] = []
+        self.follow_points: list[np.ndarray] = []
         self.index = 0
         self.key = None
         self.search_count = 0
@@ -410,6 +468,14 @@ class MCOAStarGuide:
                 float(getattr(self.graph, "transition_spacing", 0.0)) * 100.0
                 if self.final_protocol
                 else 25.0
+            ),
+            "execution_follower": (
+                "constant-cruise arc-length polyline"
+                if self.final_protocol
+                else "legacy-grid-action"
+            ),
+            "cruise_speed_mps": (
+                self.planner.speed_m_s if self.final_protocol else None
             ),
             "neighbourhood": (
                 "eight-neighbour" if self.final_protocol else "four-neighbour"
@@ -519,6 +585,15 @@ class MCOAStarGuide:
         if not result.success:
             raise RuntimeError(f"MCO-A* route planning failed: {result.message}")
         self.route = [self.graph.positions[node].copy() for node in result.node_path]
+        self.follow_points = (
+            _resample_polyline_from_position(
+                position,
+                self.route,
+                self.world.dist_max,
+            )
+            if self.final_protocol
+            else []
+        )
         self.index = 0
         self.key = (
             self.world.Traverse_order,
@@ -561,6 +636,29 @@ class MCOAStarGuide:
         if self.key != expected_key or off_route:
             self._plan(position)
 
+        if self.final_protocol:
+            while (
+                self.index < len(self.follow_points)
+                and np.linalg.norm(self.follow_points[self.index] - position)
+                <= 1e-8
+            ):
+                self.index += 1
+            if self.index >= len(self.follow_points):
+                return np.zeros(2)
+            target = self.follow_points[self.index]
+            delta = target - position
+            distance = float(np.linalg.norm(delta))
+            if distance <= 1e-12:
+                self.index += 1
+                return np.zeros(2)
+            move_distance = min(distance, world.dist_max)
+            if distance <= world.dist_max + 1e-12:
+                self.index += 1
+            speed = move_distance * 100.0 / world.delta_T
+            return np.asarray(
+                [speed, math.atan2(delta[1], delta[0])], dtype=float
+            )
+
         while (
             self.index < len(self.route)
             and np.linalg.norm(self.route[self.index] - position) <= 1e-8
@@ -572,14 +670,6 @@ class MCOAStarGuide:
         target = self.route[self.index]
         delta = target - position
         distance = float(np.linalg.norm(delta))
-        if self.final_protocol:
-            move_distance = min(distance, world.dist_max)
-            if distance <= world.dist_max + 1e-12:
-                self.index += 1
-            speed = move_distance * 100.0 / world.delta_T
-            return np.asarray(
-                [speed, math.atan2(delta[1], delta[0])], dtype=float
-            )
         if distance > world.dist_max + 1e-8:
             raise RuntimeError(
                 f"MCO-A* route edge is {distance:.6f}, above World limit {world.dist_max:.6f}"

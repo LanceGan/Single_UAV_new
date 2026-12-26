@@ -20,7 +20,9 @@ upload rule as every learning baseline: if the UAV reaches the next
 inspection point while the previous point's payload is still pending, the
 mission terminates as an incomplete-upload failure. MCO-A* remains a
 point-to-point path planner for consecutive targets and does not add
-upload-aware hovering or waiting behaviour.
+upload-aware hovering or waiting behaviour. Its planned grid route is
+executed as a continuous arc-length polyline at the configured 20 m/s cruise
+speed; grid vertices are not treated as mandatory 0.1 s stop points.
 
 The planner uses the source paper's **10 m eight-neighbour lattice**. Edge
 outage uses `paper_average`: the endpoint outage probabilities are averaged,

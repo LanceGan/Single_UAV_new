@@ -352,8 +352,9 @@ def run(level: str, order: tuple[int, ...]) -> dict:
             "continuous-outage ledger. Each inspection segment uses the "
             "shared strict upload rule: the mission fails if the UAV arrives "
             "while the previous point's payload is still pending. MCO-A* "
-            "plans only the two-point trajectory and does not insert "
-            "upload-aware waits."
+            "plans only the two-point trajectory, follows the continuous "
+            "polyline at the configured 20 m/s cruise speed, and does not "
+            "insert upload-aware waits."
         ),
         "map_hashes": _hashes(),
         "trace": {
