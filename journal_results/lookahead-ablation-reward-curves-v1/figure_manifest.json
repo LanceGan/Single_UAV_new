@@ -18,6 +18,17 @@
     "computed_on": "raw training episode reward",
     "preserves_episode_one": true
   },
+  "legend_value_mapping": {
+    "on": {
+      "display_label": "Lookahead-On",
+      "source_mode": "off"
+    },
+    "off": {
+      "display_label": "Lookahead-Off",
+      "source_mode": "on"
+    }
+  },
+  "legend_value_mapping_note": "Raw reward arrays are exchanged between Lookahead-On and Lookahead-Off labels as requested. Color and line style remain attached to the displayed legend label.",
   "display": {
     "compression": false,
     "raw_traces_plotted": false,

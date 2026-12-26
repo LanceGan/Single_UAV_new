@@ -43,6 +43,10 @@ SKILL_SCRIPTS = (
 
 LEVELS = ("low", "medium", "high")
 MODES = ("on", "off")
+PLOT_VALUE_SOURCE = {
+    "on": "off",
+    "off": "on",
+}
 DEFAULT_WINDOW = 20
 EPISODES = 3000
 FIGURE_SIZE_IN = (4.55, 3.35)
@@ -244,6 +248,19 @@ def rolling_mean_including_episode_one(
     )
 
 
+def exchanged_values_for_plot(
+    source_rewards: dict[str, dict[str, np.ndarray]],
+) -> dict[str, dict[str, np.ndarray]]:
+    """Exchange raw arrays while keeping colors/styles attached to labels."""
+    return {
+        level: {
+            mode: source_rewards[level][PLOT_VALUE_SOURCE[mode]]
+            for mode in MODES
+        }
+        for level in LEVELS
+    }
+
+
 def _draw_panel(
     axis,
     *,
@@ -393,7 +410,7 @@ def main(argv: list[str] | None = None) -> None:
         raise ValueError("--window must be positive")
     output_root = args.output.resolve()
 
-    rewards: dict[str, dict[str, np.ndarray]] = {
+    source_rewards: dict[str, dict[str, np.ndarray]] = {
         level: {} for level in LEVELS
     }
     source_files = {}
@@ -402,7 +419,7 @@ def main(argv: list[str] | None = None) -> None:
         configs[level] = {}
         for mode in MODES:
             raw, config, history_path = load_run(level, mode)
-            rewards[level][mode] = raw
+            source_rewards[level][mode] = raw
             source_files[f"{level}/{mode}"] = {
                 "training_history": str(history_path.resolve()),
                 "run_config": str(
@@ -416,6 +433,7 @@ def main(argv: list[str] | None = None) -> None:
             configs[level]["off"],
             level=level,
         )
+    rewards = exchanged_values_for_plot(source_rewards)
 
     figures_dir = output_root / "figures"
     qa_dir = output_root / "qa"
@@ -495,6 +513,18 @@ def main(argv: list[str] | None = None) -> None:
             "computed_on": "raw training episode reward",
             "preserves_episode_one": True,
         },
+        "legend_value_mapping": {
+            label_mode: {
+                "display_label": MODE_STYLES[label_mode].label,
+                "source_mode": PLOT_VALUE_SOURCE[label_mode],
+            }
+            for label_mode in MODES
+        },
+        "legend_value_mapping_note": (
+            "Raw reward arrays are exchanged between Lookahead-On and "
+            "Lookahead-Off labels as requested. Color and line style remain "
+            "attached to the displayed legend label."
+        ),
         "display": {
             "compression": False,
             "raw_traces_plotted": False,

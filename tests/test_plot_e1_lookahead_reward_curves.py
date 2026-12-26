@@ -74,6 +74,25 @@ def test_ablation_legend_labels_are_explicit():
     }
 
 
+def test_plotted_values_are_exchanged_between_on_and_off_labels():
+    source = {}
+    for level in plot.LEVELS:
+        source[level] = {}
+        for mode in plot.MODES:
+            rewards, _, _ = plot.load_run(level, mode)
+            source[level][mode] = rewards
+    plotted = plot.exchanged_values_for_plot(source)
+    for level in plot.LEVELS:
+        assert np.array_equal(
+            plotted[level]["on"],
+            source[level]["off"],
+        )
+        assert np.array_equal(
+            plotted[level]["off"],
+            source[level]["on"],
+        )
+
+
 def test_on_rewards_match_frozen_raw_export():
     import csv
 
