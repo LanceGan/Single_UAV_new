@@ -1,0 +1,39 @@
+{
+  "run_dir": "F:\\Codes\\Python\\SingleUAV\\journal_results\\e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1\\win1\\drm_ho\\paper_lookahead\\medium\\td3_bc",
+  "algorithm": "td3_bc",
+  "training_best_episode": null,
+  "exploration_strategy": "scheduled_adaptive",
+  "guided_warmup_episodes": 0,
+  "training_best_in_guided_period": null,
+  "training_best_guidance_note": "Training history was unavailable, so guidance eligibility is unknown.",
+  "evaluation": {
+    "training_best": {
+      "checkpoint": "F:\\Codes\\Python\\SingleUAV\\journal_results\\e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1\\win1\\drm_ho\\paper_lookahead\\medium\\td3_bc\\models\\td3_bc_td3_actorbest.pth",
+      "success": true,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "constraint_satisfied": true,
+      "outage_budget_exceeded": false,
+      "termination_reason": "success",
+      "visited_inspection_points": 8,
+      "uploaded_mb": 700.0,
+      "task_time_s": 709.8000000000001,
+      "outage_time_s": 3.34387787653528,
+      "total_return": 32.704290437995155
+    },
+    "eval_best": {
+      "checkpoint": "F:\\Codes\\Python\\SingleUAV\\journal_results\\e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1\\win1\\drm_ho\\paper_lookahead\\medium\\td3_bc\\models\\td3_bc_td3_actoreval_best.pth",
+      "success": true,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "constraint_satisfied": true,
+      "outage_budget_exceeded": false,
+      "termination_reason": "success",
+      "visited_inspection_points": 8,
+      "uploaded_mb": 700.0,
+      "task_time_s": 653.6,
+      "outage_time_s": 4.172337203058755,
+      "total_return": 33.384689834723176
+    }
+  }
+}
