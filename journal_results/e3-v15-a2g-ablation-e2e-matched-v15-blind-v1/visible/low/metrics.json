@@ -1,0 +1,38 @@
+{
+  "method_id": "drm_ho",
+  "method": "DRM-HO",
+  "display_label": "DRM-HO",
+  "level": "low",
+  "eval_best_episode": 1700,
+  "mission_complete": true,
+  "qos_feasible": true,
+  "success": true,
+  "visited_inspection_points": 8,
+  "uploaded_mb": 300.0,
+  "task_time_s": 514.7,
+  "transmission_delay_s": 108.9,
+  "outage_time_s": 3.1887732363974113,
+  "mean_upload_rate_mb_s": 2.7670615567169072,
+  "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/low/eval_history.json",
+  "source_sha256": "60d6e2a89feb6c3ec65124ce2e1b6876a8027f31dd68cc2ec33e18d358253c85",
+  "actor_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/low/actor_eval_best.pth",
+  "actor_sha256": "def01d3398e27f8e211bfeef1e33539fcc9d38196f1c14d1cc8a33222b17d054",
+  "deterministic_eval_best_replay": true,
+  "replay_differences": {
+    "task_time_s": 0.0,
+    "transmission_delay_s": 0.0,
+    "outage_time_s": -1.3688905151632014e-06,
+    "uploaded_mb": 0.0,
+    "mean_upload_rate_mb_s": -5.163425313980952e-07
+  },
+  "source_eval_best": {
+    "task_time_s": 514.7,
+    "transmission_delay_s": 108.9,
+    "outage_time_s": 3.1887746052879264,
+    "uploaded_mb": 300.0,
+    "mean_upload_rate_mb_s": 2.7670620730594386,
+    "visited_inspection_points": 8,
+    "mission_complete": true,
+    "qos_feasible": true
+  }
+}

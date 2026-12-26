@@ -1,0 +1,33 @@
+{
+  "arm": "A2G-blind",
+  "level": "medium",
+  "model_origin": "v15 100-episode A2G-blind ablation eval_best",
+  "source_experiment": "e3-v15-a2g-blind-ablation-v1",
+  "source_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e3-v15-a2g-blind-ablation-v1/blind/medium",
+  "source_metrics_sha256": "ca3fd95839538e3913111aeda0a1c8efeb10874ccd65a17f9af0e4b818a6c5e8",
+  "source_trajectory_sha256": "845a538f8d6699275af368c7db4dab578213b35cae3bd2c06bfdb7a7d25b663e",
+  "eval_best_episode": 75,
+  "source_actor_sha256": "b9e4935e5758083fe4d9623f84fa6bf8169336eb8e514c009fd3fd535ae52425",
+  "upstream_provenance": {
+    "method": "A2G-Blind",
+    "level": "medium",
+    "source_run_dir": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-a2g-blind-ablation-short-100ep-v1/drm_ho_v15_a2g_blind/paper_lookahead/medium/td3_bc",
+    "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-a2g-blind-ablation-short-100ep-v1/drm_ho_v15_a2g_blind/paper_lookahead/medium/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+    "episodes": 100,
+    "eval_best_episode": 75,
+    "fixed_order": [
+      1,
+      8,
+      6,
+      5,
+      4,
+      7,
+      2,
+      3
+    ],
+    "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
+  },
+  "retraining_performed": false,
+  "policy_replay_performed": false,
+  "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
+}

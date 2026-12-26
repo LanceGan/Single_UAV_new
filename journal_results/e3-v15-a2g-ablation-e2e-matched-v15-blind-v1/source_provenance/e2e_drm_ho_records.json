@@ -1,0 +1,62 @@
+{
+  "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/summary.json",
+  "records": [
+    {
+      "method_id": "drm_ho",
+      "method": "DRM-HO",
+      "display_label": "DRM-HO",
+      "level": "low",
+      "eval_best_episode": 1700,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "visited_inspection_points": 8,
+      "uploaded_mb": 300.0,
+      "task_time_s": 514.7,
+      "transmission_delay_s": 108.9,
+      "outage_time_s": 3.1887732363974113,
+      "mean_upload_rate_mb_s": 2.7670615567169072,
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/low/eval_history.json",
+      "source_sha256": "60d6e2a89feb6c3ec65124ce2e1b6876a8027f31dd68cc2ec33e18d358253c85",
+      "actor_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/low/actor_eval_best.pth",
+      "actor_sha256": "def01d3398e27f8e211bfeef1e33539fcc9d38196f1c14d1cc8a33222b17d054"
+    },
+    {
+      "method_id": "drm_ho",
+      "method": "DRM-HO",
+      "display_label": "DRM-HO",
+      "level": "medium",
+      "eval_best_episode": 500,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "visited_inspection_points": 8,
+      "uploaded_mb": 700.0,
+      "task_time_s": 577.4,
+      "transmission_delay_s": 261.0,
+      "outage_time_s": 4.310676798149644,
+      "mean_upload_rate_mb_s": 2.6856241553328393,
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/medium/eval_history.json",
+      "source_sha256": "2307ce48ce41be148bef0a6db9b2cdb0f4f4e1af3511dbcd7faec44031357d33",
+      "actor_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/medium/actor_eval_best.pth",
+      "actor_sha256": "6b4b3fb45836c01284b53b1ba88238bf1db1526391988d8f4fda93da39c04d16"
+    },
+    {
+      "method_id": "drm_ho",
+      "method": "DRM-HO",
+      "display_label": "DRM-HO",
+      "level": "high",
+      "eval_best_episode": 600,
+      "mission_complete": true,
+      "qos_feasible": true,
+      "visited_inspection_points": 8,
+      "uploaded_mb": 1000.0,
+      "task_time_s": 624.4000000000001,
+      "transmission_delay_s": 369.90000000000003,
+      "outage_time_s": 3.9303422721874504,
+      "mean_upload_rate_mb_s": 2.7061289756152593,
+      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/high/eval_history.json",
+      "source_sha256": "ff9d7657ab76028baad1571de19224ed3446d1a000ac123c6fa3b58f7bb0c706",
+      "actor_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/high/actor_eval_best.pth",
+      "actor_sha256": "2eaa115dc838e24da1fd8e4ac6a381aa514d7dee8a56bcca7c53927a9550ad35"
+    }
+  ]
+}

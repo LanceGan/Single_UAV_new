@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1",
+  "background": "A2G mean SNR (dB)",
+  "visible_source": "exact current E2E DRM-HO Lookahead-Off eval-best data",
+  "blind_source": "v15 100-episode A2G-blind eval-best result",
+  "legend_labels": {
+    "visible": "A2G-aware",
+    "blind": "A2G-blind"
+  },
+  "figures": [
+    {
+      "level": "low",
+      "panel": "a",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e3-v15-a2g-ablation-e2e-matched-v15-blind-v1/figures/e3_a2g_trajectories_v15_panel_a"
+    },
+    {
+      "level": "medium",
+      "panel": "b",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e3-v15-a2g-ablation-e2e-matched-v15-blind-v1/figures/e3_a2g_trajectories_v15_panel_b"
+    },
+    {
+      "level": "high",
+      "panel": "c",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e3-v15-a2g-ablation-e2e-matched-v15-blind-v1/figures/e3_a2g_trajectories_v15_panel_c"
+    }
+  ]
+}

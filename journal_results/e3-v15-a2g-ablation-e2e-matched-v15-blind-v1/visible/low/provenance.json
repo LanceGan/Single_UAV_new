@@ -1,0 +1,24 @@
+{
+  "arm": "A2G-visible",
+  "level": "low",
+  "model_origin": "current v15 E2E DRM-HO Lookahead-Off eval_best",
+  "source_experiment": "e5-official-v15-e2e-lookahead-off-v1",
+  "source_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/data/drm_ho/low",
+  "source_metrics_sha256": "87eb75c16f9e942f2401b1c0cb26f835a2dd5a402ea8dc44141d688a2595baf8",
+  "source_run_config_sha256": "5c4aca98be071049ea7e035d445e6d4b45e812f4dd803a66ed8c8eff997f17ac",
+  "source_trajectory_sha256": "89e7a30440fdbbebb901bfdb5b446f6a3a01c3e3da15ecd6048e0bd2a0425b67",
+  "normalized_trajectory_sha256": "306eac4364dc6874b9f22a90b1bb34cc8dd9c652869558343c78eb5390688a5f",
+  "arrays_added": [
+    "positions_world",
+    "outage_s"
+  ],
+  "normalization": "positions_world = positions_m / 100; outage_s = cumulative maximum of current_contiguous_outage_s",
+  "eval_best_episode": 1700,
+  "source_actor": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/low/actor_eval_best.pth",
+  "source_actor_sha256": "def01d3398e27f8e211bfeef1e33539fcc9d38196f1c14d1cc8a33222b17d054",
+  "source_eval_history": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/low/eval_history.json",
+  "source_eval_history_sha256": "60d6e2a89feb6c3ec65124ce2e1b6876a8027f31dd68cc2ec33e18d358253c85",
+  "retraining_performed": false,
+  "policy_replay_performed": false,
+  "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
+}

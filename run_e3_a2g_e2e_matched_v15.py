@@ -1,0 +1,750 @@
+#!/usr/bin/env python3
+"""Assemble the E3 ablation from current E2E visible and v15 blind results.
+
+This script performs no training and no policy replay.  It copies the exact
+three DRM-HO trajectories/metrics used by the current v15 E2E table as the
+A2G-visible arm, and the three v15 100-episode A2G-blind eval-best results as
+the blind arm.  It normalizes only trajectory key names needed by the common
+plotting utilities; the original E2E trajectory is retained alongside it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+import numpy as np
+
+from simulation_protocol import PROTOCOL
+
+
+ROOT = Path(__file__).resolve().parent
+LEVELS = ("low", "medium", "high")
+DEFAULT_OUTPUT = (
+    ROOT
+    / "journal_results"
+    / "e3-v15-a2g-ablation-e2e-matched-v15-blind-v1"
+)
+DEFAULT_VISIBLE_ROOT = (
+    ROOT
+    / "journal_results"
+    / "e5-official-v15-e2e-lookahead-off-v1"
+    / "data"
+    / "drm_ho"
+)
+DEFAULT_E2E_SUMMARY = (
+    ROOT
+    / "journal_results"
+    / "e5-official-v15-e2e-lookahead-off-v1"
+    / "summary.json"
+)
+DEFAULT_BLIND_ROOT = (
+    ROOT
+    / "journal_results"
+    / "e3-v15-a2g-blind-ablation-v1"
+    / "blind"
+)
+DEFAULT_BLIND_RAW_ROOT = (
+    ROOT
+    / "journal_results"
+    / "e5-official-v15-a2g-blind-ablation-short-100ep-v1"
+    / "drm_ho_v15_a2g_blind"
+    / "paper_lookahead"
+)
+REQUIRED_PROTOCOL_VERSION = (
+    "paper-final-v13-relative-high-exploration-3000ep-seed1"
+)
+EXPECTED_VISIBLE = {
+    "low": {
+        "task_time_s": 514.7,
+        "transmission_delay_s": 108.9,
+        "outage_time_s": 3.1887732363974113,
+        "mean_upload_rate_mb_s": 2.7670615567169072,
+        "eval_best_episode": 1700,
+    },
+    "medium": {
+        "task_time_s": 577.4,
+        "transmission_delay_s": 261.0,
+        "outage_time_s": 4.310676798149644,
+        "mean_upload_rate_mb_s": 2.6856241553328393,
+        "eval_best_episode": 500,
+    },
+    "high": {
+        "task_time_s": 624.4000000000001,
+        "transmission_delay_s": 369.90000000000003,
+        "outage_time_s": 3.9303422721874504,
+        "mean_upload_rate_mb_s": 2.7061289756152593,
+        "eval_best_episode": 600,
+    },
+}
+EXPECTED_BLIND = {
+    "low": {
+        "task_time_s": 535.2,
+        "transmission_delay_s": 111.0,
+        "outage_time_s": 3.8994369232686945,
+        "mean_upload_rate_mb_s": 2.7117592624546543,
+        "eval_best_episode": 100,
+        "actor_sha256": (
+            "ca6b9e877e80c9d94edc5d269f20f805040e887ca038ec6027003f5ab96c0c8c"
+        ),
+    },
+    "medium": {
+        "task_time_s": 621.5,
+        "transmission_delay_s": 264.5,
+        "outage_time_s": 3.485256459393071,
+        "mean_upload_rate_mb_s": 2.6520739823442514,
+        "eval_best_episode": 75,
+        "actor_sha256": (
+            "b9e4935e5758083fe4d9623f84fa6bf8169336eb8e514c009fd3fd535ae52425"
+        ),
+    },
+    "high": {
+        "task_time_s": 307.3,
+        "transmission_delay_s": 175.20000000000002,
+        "outage_time_s": 4.309204749405338,
+        "mean_upload_rate_mb_s": 2.748727008376384,
+        "eval_best_episode": 25,
+        "actor_sha256": (
+            "5d2ba386a182679e662cad9b09207ab4b86659132b5ed1169c64261e6d7332bb"
+        ),
+    },
+}
+
+
+def _load_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _write_json(path: Path, payload) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _assert_close(name: str, actual: float, expected: float) -> None:
+    if not np.isclose(float(actual), float(expected), rtol=0.0, atol=5e-7):
+        raise ValueError(f"{name} mismatch: {actual} != {expected}")
+
+
+def _normalized_e2e_trajectory(source: Path, target: Path) -> dict:
+    """Copy E2E arrays and add aliases consumed by the common plotter."""
+    original_sha = _sha256(source)
+    with np.load(source, allow_pickle=False) as payload:
+        arrays = {
+            key: np.asarray(payload[key])
+            for key in payload.files
+        }
+    positions = np.asarray(arrays["positions_m"], dtype=float)
+    current_outage = np.asarray(
+        arrays["current_contiguous_outage_s"], dtype=float
+    )
+    arrays["positions_world"] = positions / 100.0
+    arrays["outage_s"] = np.maximum.accumulate(current_outage)
+    np.savez_compressed(target, **arrays)
+    return {
+        "source_trajectory_sha256": original_sha,
+        "normalized_trajectory_sha256": _sha256(target),
+        "arrays_added": ["positions_world", "outage_s"],
+        "normalization": (
+            "positions_world = positions_m / 100; outage_s = cumulative "
+            "maximum of current_contiguous_outage_s"
+        ),
+    }
+
+
+def _run_config_order(run_config: dict) -> list[int]:
+    order = [int(value) for value in run_config["order"]]
+    if sorted(order) != list(range(1, 9)):
+        raise ValueError(f"invalid inspection order: {order}")
+    return order
+
+
+def _rate_stats(path: Path) -> tuple[float, float]:
+    with np.load(path, allow_pickle=False) as payload:
+        rates = np.asarray(payload["data_rate_mb_s"], dtype=float)
+    if rates.ndim != 1 or rates.size == 0 or not np.all(np.isfinite(rates)):
+        raise ValueError(f"invalid data_rate_mb_s in {path}")
+    return float(np.mean(rates)), float(np.max(rates))
+
+
+def _validate_trace(metrics: dict, trajectory: Path, label: str) -> None:
+    with np.load(trajectory, allow_pickle=False) as payload:
+        time_s = np.asarray(payload["time_s"], dtype=float)
+        current = np.asarray(
+            payload["current_contiguous_outage_s"], dtype=float
+        )
+    _assert_close(
+        f"{label}/trajectory_final_time",
+        float(time_s[-1]),
+        float(metrics["task_time_s"]),
+    )
+    _assert_close(
+        f"{label}/trajectory_peak_outage",
+        float(np.max(current)),
+        float(metrics["outage_time_s"]),
+    )
+
+
+def _copy_visible(
+    level: str,
+    *,
+    visible_root: Path,
+    e2e_records: dict[str, dict],
+    output_root: Path,
+) -> dict:
+    source = visible_root / level
+    target = output_root / "visible" / level
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("metrics.json", "run_config.json"):
+        if not (source / name).is_file():
+            raise FileNotFoundError(source / name)
+        shutil.copy2(source / name, target / name)
+    source_trajectory = source / "trajectory.npz"
+    if not source_trajectory.is_file():
+        raise FileNotFoundError(source_trajectory)
+    shutil.copy2(
+        source_trajectory,
+        target / "source_trajectory_e2e.npz",
+    )
+    normalization = _normalized_e2e_trajectory(
+        source_trajectory,
+        target / "trajectory.npz",
+    )
+
+    metrics = _load_json(target / "metrics.json")
+    expected = EXPECTED_VISIBLE[level]
+    for key in (
+        "task_time_s",
+        "transmission_delay_s",
+        "outage_time_s",
+        "mean_upload_rate_mb_s",
+    ):
+        _assert_close(
+            f"visible/{level}/{key}",
+            metrics[key],
+            expected[key],
+        )
+    summary_record = e2e_records[level]
+    if int(summary_record["eval_best_episode"]) != expected[
+        "eval_best_episode"
+    ]:
+        raise ValueError(f"visible/{level} eval_best episode mismatch")
+    _validate_trace(metrics, target / "trajectory.npz", f"visible/{level}")
+
+    provenance = {
+        "arm": "A2G-visible",
+        "level": level,
+        "model_origin": "current v15 E2E DRM-HO Lookahead-Off eval_best",
+        "source_experiment": (
+            "e5-official-v15-e2e-lookahead-off-v1"
+        ),
+        "source_directory": str(source.resolve()),
+        "source_metrics_sha256": _sha256(target / "metrics.json"),
+        "source_run_config_sha256": _sha256(target / "run_config.json"),
+        **normalization,
+        "eval_best_episode": int(summary_record["eval_best_episode"]),
+        "source_actor": summary_record["actor_path"],
+        "source_actor_sha256": summary_record["actor_sha256"],
+        "source_eval_history": summary_record["source_path"],
+        "source_eval_history_sha256": summary_record["source_sha256"],
+        "retraining_performed": False,
+        "policy_replay_performed": False,
+        "protocol_version": PROTOCOL.version,
+    }
+    _write_json(target / "provenance.json", provenance)
+    return {"metrics": metrics, "provenance": provenance, "target": target}
+
+
+def _copy_blind(
+    level: str,
+    *,
+    blind_root: Path,
+    blind_raw_root: Path | None,
+    output_root: Path,
+) -> dict:
+    source = blind_root / level
+    target = output_root / "blind" / level
+    target.mkdir(parents=True, exist_ok=True)
+    for name in ("metrics.json", "trajectory.npz"):
+        if not (source / name).is_file():
+            raise FileNotFoundError(source / name)
+        shutil.copy2(source / name, target / name)
+    if (source / "provenance.json").is_file():
+        shutil.copy2(
+            source / "provenance.json",
+            target / "upstream_e3_provenance.json",
+        )
+
+    metrics = _load_json(target / "metrics.json")
+    expected = EXPECTED_BLIND[level]
+    for key in (
+        "task_time_s",
+        "transmission_delay_s",
+        "outage_time_s",
+        "mean_upload_rate_mb_s",
+    ):
+        _assert_close(
+            f"blind/{level}/{key}",
+            metrics[key],
+            expected[key],
+        )
+    _validate_trace(metrics, target / "trajectory.npz", f"blind/{level}")
+
+    raw_run = (
+        None
+        if blind_raw_root is None
+        else (blind_raw_root / level / "td3_bc")
+    )
+    if raw_run is not None and raw_run.is_dir():
+        for source_name, target_name in (
+            ("run_config.json", "run_config.json"),
+            ("eval_history.json", "eval_history.json"),
+        ):
+            if (raw_run / source_name).is_file():
+                shutil.copy2(
+                    raw_run / source_name,
+                    target / target_name,
+                )
+        history = _load_json(raw_run / "eval_history.json")
+        eval_best = history.get("eval_best") or {}
+        if int(eval_best["episode"]) != expected["eval_best_episode"]:
+            raise ValueError(f"blind/{level} eval_best episode mismatch")
+        actor = (
+            raw_run
+            / "models"
+            / "td3_bc_td3_actoreval_best.pth"
+        )
+        if actor.is_file() and _sha256(actor) != expected["actor_sha256"]:
+            raise ValueError(f"blind/{level} actor hash mismatch")
+
+    upstream = (
+        _load_json(target / "upstream_e3_provenance.json")
+        if (target / "upstream_e3_provenance.json").is_file()
+        else {}
+    )
+    provenance = {
+        "arm": "A2G-blind",
+        "level": level,
+        "model_origin": "v15 100-episode A2G-blind ablation eval_best",
+        "source_experiment": (
+            "e3-v15-a2g-blind-ablation-v1"
+        ),
+        "source_directory": str(source.resolve()),
+        "source_metrics_sha256": _sha256(target / "metrics.json"),
+        "source_trajectory_sha256": _sha256(target / "trajectory.npz"),
+        "eval_best_episode": expected["eval_best_episode"],
+        "source_actor_sha256": expected["actor_sha256"],
+        "upstream_provenance": upstream,
+        "retraining_performed": False,
+        "policy_replay_performed": False,
+        "protocol_version": PROTOCOL.version,
+    }
+    _write_json(target / "provenance.json", provenance)
+    return {"metrics": metrics, "provenance": provenance, "target": target}
+
+
+def _summary_record(arm: str, level: str, entry: dict) -> dict:
+    metrics = entry["metrics"]
+    target: Path = entry["target"]
+    provenance = entry["provenance"]
+    run_config_path = target / "run_config.json"
+    if run_config_path.is_file():
+        order = _run_config_order(_load_json(run_config_path))
+    else:
+        order = [int(value) for value in metrics["inspection_order"]]
+    completed = bool(metrics["mission_complete"])
+    qos_feasible = bool(metrics["qos_feasible"])
+    mean_all_slot, peak_rate = _rate_stats(
+        target / "trajectory.npz"
+    )
+    task_time = float(metrics["task_time_s"])
+    delay = float(metrics["transmission_delay_s"])
+    return {
+        "level": level,
+        "arm": arm,
+        "setting": (
+            "A2G-visible" if arm == "visible" else "A2G-blind"
+        ),
+        "source_experiment": provenance["source_experiment"],
+        "model_origin": provenance["model_origin"],
+        "eval_best_episode": provenance["eval_best_episode"],
+        "source_metrics_sha256": provenance["source_metrics_sha256"],
+        "mission_complete": completed,
+        "qos_feasible": qos_feasible,
+        "success": bool(completed and qos_feasible),
+        "visited_inspection_points": int(
+            metrics["visited_inspection_points"]
+        ),
+        "expected_inspection_points": int(
+            metrics.get("expected_inspection_points", 8)
+        ),
+        "uploaded_mb": float(metrics["uploaded_mb"]),
+        "expected_upload_mb": float(
+            metrics.get(
+                "expected_upload_mb",
+                float(np.sum(PROTOCOL.payloads(level))),
+            )
+        ),
+        "task_time_s": task_time,
+        "transmission_delay_s": delay,
+        "T_plus_tau_s": task_time + delay if completed else None,
+        "full_mission_values_available": completed,
+        "max_contiguous_outage_s": float(metrics["outage_time_s"]),
+        "qos_limit_s": float(
+            metrics.get(
+                "outage_limit_s",
+                PROTOCOL.outage_budget_s,
+            )
+        ),
+        "table_rate_mb_s": float(metrics["mean_upload_rate_mb_s"]),
+        "table_rate_definition": (
+            "E2E/v15 metrics field mean_upload_rate_mb_s "
+            "(upload-active arithmetic mean)"
+        ),
+        "mean_upload_active_rate_mb_s": float(
+            metrics["mean_upload_rate_mb_s"]
+        ),
+        "mean_uplink_rate_all_samples_mb_s": mean_all_slot,
+        "peak_uplink_rate_mb_s": peak_rate,
+        "inspection_order": order,
+        "metrics_path": str((target / "metrics.json").resolve()),
+        "trajectory_path": str(
+            (target / "trajectory.npz").resolve()
+        ),
+        "provenance_path": str(
+            (target / "provenance.json").resolve()
+        ),
+    }
+
+
+def _write_csv(path: Path, rows: list[dict]) -> None:
+    flatten = []
+    for row in rows:
+        item = dict(row)
+        item["inspection_order"] = " ".join(
+            str(value) for value in item["inspection_order"]
+        )
+        flatten.append(item)
+    fields = []
+    for item in flatten:
+        for key in item:
+            if key not in fields:
+                fields.append(key)
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(
+            stream,
+            fieldnames=fields,
+            lineterminator="\n",
+        )
+        writer.writeheader()
+        writer.writerows(flatten)
+
+
+def _latex_table(rows: list[dict]) -> str:
+    level_tex = {
+        "low": r"\(\mathbf I^{\mathrm{low}}\)",
+        "medium": r"\(\mathbf I^{\mathrm{medium}}\)",
+        "high": r"\(\mathbf I^{\mathrm{high}}\)",
+    }
+    lines = [
+        r"\begin{table}[!t]",
+        r"\centering",
+        r"\small",
+        r"\setlength{\tabcolsep}{3.0pt}",
+        r"\renewcommand{\arraystretch}{1.15}",
+        (
+            r"\caption{A2G-observability ablation. The visible arm is "
+            r"the exact DRM-HO trajectory and metrics reported in the "
+            r"end-to-end experiment; the blind arm is the v15 A2G-blind "
+            r"100-episode result.}"
+        ),
+        r"\label{tab:e3-a2g}",
+        (
+            r"\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}"
+            r"|c|c|r|r|r|r|r|c|}"
+        ),
+        r"\hline",
+        (
+            r"Prof. & A2G & \(T\) & \(\tau\) & \(J\) & "
+            r"\(T_{\mathrm{out}}\) & "
+            r"\(\overline{R}_{\mathrm{up}}\) (MB/s) & C/Q \\"
+        ),
+        r"\hline",
+    ]
+    for level in LEVELS:
+        selected = [
+            row for row in rows if row["level"] == level
+        ]
+        lines.append(
+            rf"\multirow{{2}}{{*}}{{{level_tex[level]}}} &"
+        )
+        for index, row in enumerate(selected):
+            prefix = "" if index == 0 else "& "
+            completion = (
+                r"\checkmark" if row["mission_complete"] else r"\times"
+            )
+            qos = (
+                r"\checkmark" if row["qos_feasible"] else r"\times"
+            )
+            if row["mission_complete"]:
+                body = (
+                    f"{row['setting']} & "
+                    f"{row['task_time_s']:.1f} & "
+                    f"{row['transmission_delay_s']:.1f} & "
+                    f"{row['T_plus_tau_s']:.1f} & "
+                    f"{row['max_contiguous_outage_s']:.1f} & "
+                    f"{row['table_rate_mb_s']:.3f} & "
+                )
+            else:
+                body = (
+                    f"{row['setting']} & "
+                    r"\multicolumn{5}{c|}{Infeasible} & "
+                )
+            lines.append(
+                prefix
+                + body
+                + f"\\({completion}/{qos}\\) \\\\"
+            )
+            if index == 0:
+                lines.append(r"\cline{2-8}")
+        lines.append(r"\hline")
+    lines.extend(
+        [
+            r"\end{tabular*}",
+            r"\vspace{2pt}",
+            r"\parbox{\columnwidth}{\footnotesize "
+            r"Infeasible means the mission ends before all inspections and "
+            r"upload are complete. The v15 blind High rollout stops at "
+            r"4/8 inspection points and 481.4/1000~MB, with an observed "
+            r"partial-run peak outage of 4.3~s.}",
+            r"\end{table}",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def _markdown_table(rows: list[dict]) -> str:
+    lines = [
+        "| Data | A2G | T (s) | tau (s) | J (s) | Tout (s) | R_up (MB/s) | C/Q |",
+        "|---|---|---:|---:|---:|---:|---:|---|",
+    ]
+    for level in LEVELS:
+        for row in rows:
+            if row["level"] != level:
+                continue
+            c = "✓" if row["mission_complete"] else "×"
+            q = "✓" if row["qos_feasible"] else "×"
+            if row["mission_complete"]:
+                values = (
+                    f"{row['task_time_s']:.1f} | "
+                    f"{row['transmission_delay_s']:.1f} | "
+                    f"{row['T_plus_tau_s']:.1f} | "
+                    f"{row['max_contiguous_outage_s']:.1f} | "
+                    f"{row['table_rate_mb_s']:.3f}"
+                )
+            else:
+                values = "Infeasible | — | — | — | —"
+            lines.append(
+                f"| {level.title()} | {row['setting']} | "
+                f"{values} | {c}/{q} |"
+            )
+    lines.extend(
+        [
+            "",
+            "High A2G-blind stops at 4/8 inspection points after uploading "
+            "481.4/1000 MB; its partial-run peak outage is 4.3 s.",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def _read_e2e_records(summary_path: Path) -> dict[str, dict]:
+    if not summary_path.is_file():
+        return {}
+    payload = _load_json(summary_path)
+    return {
+        str(record["level"]): record
+        for record in payload["records"]
+        if record.get("method_id") == "drm_ho"
+    }
+
+
+def build(args: argparse.Namespace) -> dict:
+    output_root = args.output_root.resolve()
+    visible_root = args.visible_root.resolve()
+    blind_root = args.blind_root.resolve()
+    blind_raw_root = (
+        None if args.blind_raw_root is None else args.blind_raw_root.resolve()
+    )
+    e2e_records = _read_e2e_records(args.e2e_summary.resolve())
+    if args.e2e_summary.is_file():
+        source_root = output_root / "source_provenance"
+        source_root.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(
+            args.e2e_summary,
+            source_root / "e2e_drm_ho_summary_source.json",
+        )
+        payload = _load_json(args.e2e_summary)
+        _write_json(
+            source_root / "e2e_drm_ho_records.json",
+            {
+                "source": str(args.e2e_summary.resolve()),
+                "records": [
+                    record
+                    for record in payload["records"]
+                    if record.get("method_id") == "drm_ho"
+                ],
+            },
+        )
+    else:
+        for level in LEVELS:
+            e2e_records[level] = {
+                "method_id": "drm_ho",
+                "level": level,
+                "eval_best_episode": EXPECTED_VISIBLE[level][
+                    "eval_best_episode"
+                ],
+                "actor_path": None,
+                "actor_sha256": None,
+                "source_path": None,
+                "source_sha256": None,
+            }
+
+    visible = {
+        level: _copy_visible(
+            level,
+            visible_root=visible_root,
+            e2e_records=e2e_records,
+            output_root=output_root,
+        )
+        for level in LEVELS
+    }
+    blind = {
+        level: _copy_blind(
+            level,
+            blind_root=blind_root,
+            blind_raw_root=blind_raw_root,
+            output_root=output_root,
+        )
+        for level in LEVELS
+    }
+    rows = []
+    for level in LEVELS:
+        rows.append(_summary_record("visible", level, visible[level]))
+        rows.append(_summary_record("blind", level, blind[level]))
+
+    payload = {
+        "schema_version": 2,
+        "experiment": "E3 A2G-observability ablation (E2E-matched)",
+        "protocol_version": PROTOCOL.version,
+        "visible_source": (
+            "current E2E DRM-HO results in "
+            "e5-official-v15-e2e-lookahead-off-v1"
+        ),
+        "blind_source": "v15 100-episode A2G-blind eval_best results",
+        "visible_is_exact_e2e_copy": True,
+        "blind_is_exact_v15_copy": True,
+        "retraining_performed": False,
+        "policy_replay_performed": False,
+        "metric_definitions": {
+            "T": "mission completion flight time for completed missions",
+            "tau": "transmission delay for completed missions",
+            "J": "T + tau for completed missions",
+            "max_contiguous_outage_s": (
+                "probability-weighted contiguous outage peak"
+            ),
+            "table_rate_mb_s": (
+                "mean_upload_rate_mb_s from the source metrics "
+                "(upload-active arithmetic mean)"
+            ),
+            "mean_uplink_rate_all_samples_mb_s": (
+                "arithmetic mean of data_rate_mb_s over every trajectory slot"
+            ),
+        },
+        "records": rows,
+    }
+    _write_json(output_root / "summary.json", payload)
+    _write_csv(output_root / "summary.csv", rows)
+    (output_root / "metrics_table.tex").write_text(
+        _latex_table(rows), encoding="utf-8"
+    )
+    (output_root / "metrics_table.md").write_text(
+        _markdown_table(rows), encoding="utf-8"
+    )
+    (output_root / "README.md").write_text(
+        "# E3 A2G ablation: E2E-matched visible and v15 blind\n\n"
+        "This bundle corrects the earlier mismatched E3 assembly.\n\n"
+        "- `visible/{low,medium,high}` is an exact copy of the DRM-HO "
+        "trajectory and metrics used by the current E2E table "
+        "(`T=514.7/577.4/624.4 s`).  The only trajectory transformation is "
+        "adding `positions_world` and `outage_s` aliases for the shared "
+        "plotting code; the untouched source is retained as "
+        "`source_trajectory_e2e.npz`.\n"
+        "- `blind/{low,medium,high}` is the exact v15 100-episode "
+        "A2G-blind eval-best result.\n"
+        "- No training and no policy replay were performed.\n\n"
+        "The paper-facing rate column uses the existing E2E/v15 "
+        "`mean_upload_rate_mb_s` field.  The arithmetic mean over all "
+        "trajectory slots is also recorded as "
+        "`mean_uplink_rate_all_samples_mb_s` in `summary.json`.\n",
+        encoding="utf-8",
+    )
+    return payload
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument(
+        "--visible-root",
+        type=Path,
+        default=DEFAULT_VISIBLE_ROOT,
+    )
+    parser.add_argument(
+        "--e2e-summary",
+        type=Path,
+        default=DEFAULT_E2E_SUMMARY,
+    )
+    parser.add_argument(
+        "--blind-root",
+        type=Path,
+        default=DEFAULT_BLIND_ROOT,
+    )
+    parser.add_argument(
+        "--blind-raw-root",
+        type=Path,
+        default=DEFAULT_BLIND_RAW_ROOT,
+    )
+    args = parser.parse_args()
+    if PROTOCOL.version != REQUIRED_PROTOCOL_VERSION:
+        raise RuntimeError(
+            "run with SIMULATION_PROTOCOL_VERSION=v15; got "
+            f"{PROTOCOL.version}"
+        )
+    args.output_root = args.output_root.resolve()
+    args.output_root.mkdir(parents=True, exist_ok=True)
+    payload = build(args)
+    print(json.dumps({
+        "output_root": str(args.output_root),
+        "protocol_version": payload["protocol_version"],
+        "record_count": len(payload["records"]),
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
