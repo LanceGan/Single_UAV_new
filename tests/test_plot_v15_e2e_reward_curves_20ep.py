@@ -61,4 +61,16 @@ def test_axes_keep_episode_one_visible_and_avoid_top_padding():
     assert reward_plot.X_LIMITS[0] < 0
     assert reward_plot.X_TICKS[0] == 0
     assert reward_plot.X_TICKS[-1] == 3000
-    assert reward_plot.Y_LIMITS == (-1000.0, 50.0)
+    assert reward_plot.Y_LIMITS == (-950.0, 50.0)
+    assert reward_plot.Y_TICKS.tolist() == [
+        -900.0,
+        -800.0,
+        -700.0,
+        -600.0,
+        -500.0,
+        -400.0,
+        -300.0,
+        -200.0,
+        -100.0,
+        0.0,
+    ]

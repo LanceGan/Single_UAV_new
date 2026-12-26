@@ -1,17 +1,17 @@
 {
-  "pdf": "journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_curves.pdf",
+  "pdf": "journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.pdf",
   "auditable": true,
   "verdict": "PASS",
   "page_count": 1,
-  "visible_text_box_count": 53,
-  "text_trace_count": 53,
-  "stroke_path_count": 113,
-  "filled_region_count": 97,
+  "visible_text_box_count": 20,
+  "text_trace_count": 20,
+  "stroke_path_count": 39,
+  "filled_region_count": 33,
   "image_region_count": 0,
   "summary": {
     "fail": 0,
     "warn": 0,
-    "contained_fill_overlays": 4,
+    "contained_fill_overlays": 2,
     "contained_image_overlays": 0
   },
   "thresholds": {

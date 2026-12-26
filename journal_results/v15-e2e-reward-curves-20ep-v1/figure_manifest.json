@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "dataset": "V15 end-to-end training reward curves",
+  "source_raw_wide_csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/raw_export/all_algorithms_raw_rewards_wide.csv",
+  "source_raw_wide_sha256": "b2331cf36dd7f089e8c9c92d0c309b52fe98125ebafac8bdcccf6647829ab73e",
+  "episodes": {
+    "count": 3000,
+    "first": 1,
+    "last": 3000
+  },
+  "moving_average": {
+    "window_episodes": 20,
+    "min_periods": 1,
+    "computed_on": "uncompressed raw episode reward",
+    "preserves_episode_one": true
+  },
+  "display_compression": {
+    "threshold": -400.0,
+    "scale": 70.0,
+    "formula": "r<-400: -400 - 70*ln(1+(-400-r)/70); otherwise r",
+    "raw_traces_plotted": false,
+    "curves_plotted": "20-episode moving average only"
+  },
+  "legend_mapping": {
+    "drm_ho": "DRM-HO",
+    "eega_td3": "Algorithm in [33]",
+    "capud_ppo": "Algorithm in [34]",
+    "sa_d3qn": "Algorithm in [35]"
+  },
+  "plot_style": {
+    "figure_size_in": [
+      4.55,
+      3.25
+    ],
+    "legend_position": "inside lower right",
+    "background_grid": false,
+    "x_axis_episode_one_visible": true,
+    "x_limits": [
+      -60.0,
+      3060.0
+    ],
+    "y_limits": [
+      -950.0,
+      50.0
+    ],
+    "y_ticks": [
+      -900.0,
+      -800.0,
+      -700.0,
+      -600.0,
+      -500.0,
+      -400.0,
+      -300.0,
+      -200.0,
+      -100.0,
+      0.0
+    ]
+  },
+  "source_files": {
+    "raw_wide_csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/raw_export/all_algorithms_raw_rewards_wide.csv",
+    "compressed_wide_csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/all_algorithms_compressed_rewards_wide.csv",
+    "smoothed_wide_csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/all_algorithms_compressed_ma20_wide.csv",
+    "source_npz": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/v15_e2e_reward_curves_source.npz"
+  },
+  "figures": {
+    "low": {
+      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.pdf",
+      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.svg",
+      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.png",
+      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.tiff"
+    },
+    "medium": {
+      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.pdf",
+      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.svg",
+      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.png",
+      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.tiff"
+    },
+    "high": {
+      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.pdf",
+      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.svg",
+      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.png",
+      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.tiff"
+    }
+  }
+}

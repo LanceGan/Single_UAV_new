@@ -41,9 +41,9 @@ COMPRESSION_THRESHOLD = -400.0
 COMPRESSION_SCALE = 70.0
 FIGURE_SIZE_IN = (4.55, 3.25)
 X_LIMITS = (-60.0, 3060.0)
-Y_LIMITS = (-1000.0, 50.0)
+Y_LIMITS = (-950.0, 50.0)
 X_TICKS = np.arange(0.0, 3001.0, 500.0)
-Y_TICKS = np.arange(-1000.0, 1.0, 200.0)
+Y_TICKS = np.arange(-900.0, 1.0, 100.0)
 
 
 @dataclass(frozen=True)
@@ -255,18 +255,6 @@ def plot_level(
         bottom=0.18,
         top=0.97,
     )
-
-    for algorithm in ALGORITHMS:
-        raw = rewards[f"{level}_{algorithm.key}_episode_reward"]
-        axis.plot(
-            episodes,
-            compress_rewards(raw),
-            color=algorithm.color,
-            alpha=0.065,
-            linewidth=0.45,
-            rasterized=True,
-            zorder=1,
-        )
 
     legend_handles = {}
     for algorithm in ALGORITHMS:
@@ -500,7 +488,8 @@ def main(argv: list[str] | None = None) -> None:
                 "r<-400: -400 - 70*ln(1+(-400-r)/70); "
                 "otherwise r"
             ),
-            "raw_traces_also_compressed": True,
+            "raw_traces_plotted": False,
+            "curves_plotted": "20-episode moving average only",
         },
         "legend_mapping": {
             algorithm.key: algorithm.paper_label
@@ -513,6 +502,7 @@ def main(argv: list[str] | None = None) -> None:
             "x_axis_episode_one_visible": True,
             "x_limits": list(X_LIMITS),
             "y_limits": list(Y_LIMITS),
+            "y_ticks": Y_TICKS.tolist(),
         },
         "source_files": source_files,
         "figures": figures,

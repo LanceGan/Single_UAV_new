@@ -45,7 +45,7 @@ LEVELS = ("low", "medium", "high")
 MODES = ("on", "off")
 DEFAULT_WINDOW = 20
 EPISODES = 3000
-FIGURE_SIZE_IN = (10.2, 3.35)
+FIGURE_SIZE_IN = (4.55, 3.35)
 X_LIMITS = (-60.0, 3060.0)
 X_TICKS = np.arange(0.0, 3001.0, 500.0)
 
@@ -250,7 +250,6 @@ def _draw_panel(
     level: str,
     rewards: dict[str, dict[str, np.ndarray]],
     window: int,
-    show_legend: bool,
 ) -> None:
     spec = PANEL_SPECS[level]
     episodes = np.arange(1, EPISODES + 1, dtype=float)
@@ -272,6 +271,8 @@ def _draw_panel(
     axis.set_ylim(*spec["ylim"])
     axis.set_xticks(X_TICKS)
     axis.set_yticks(spec["yticks"])
+    axis.set_xlabel("Training episode", labelpad=4)
+    axis.set_ylabel("Episode reward", labelpad=5)
     axis.grid(False)
     axis.tick_params(
         direction="in",
@@ -296,24 +297,23 @@ def _draw_panel(
         color="#202020",
         zorder=20,
     )
-    if show_legend:
-        legend = axis.legend(
-            loc="lower right",
-            bbox_to_anchor=(0.985, 0.02),
-            ncol=1,
-            frameon=True,
-            facecolor="white",
-            framealpha=0.96,
-            edgecolor="#BDBDBD",
-            fancybox=False,
-            borderpad=0.28,
-            handlelength=1.8,
-            handletextpad=0.36,
-            labelspacing=0.25,
-            borderaxespad=0.0,
-        )
-        legend.get_frame().set_linewidth(0.55)
-        legend.set_zorder(30)
+    legend = axis.legend(
+        loc="lower right",
+        bbox_to_anchor=(0.985, 0.02),
+        ncol=1,
+        frameon=True,
+        facecolor="white",
+        framealpha=0.96,
+        edgecolor="#BDBDBD",
+        fancybox=False,
+        borderpad=0.28,
+        handlelength=1.8,
+        handletextpad=0.36,
+        labelspacing=0.25,
+        borderaxespad=0.0,
+    )
+    legend.get_frame().set_linewidth(0.55)
+    legend.set_zorder(30)
 
 
 def write_source_data(
@@ -417,66 +417,60 @@ def main(argv: list[str] | None = None) -> None:
     figures_dir.mkdir(parents=True, exist_ok=True)
     qa_dir.mkdir(parents=True, exist_ok=True)
 
-    figure, axes = plt.subplots(
-        1,
-        3,
-        figsize=FIGURE_SIZE_IN,
-    )
-    figure.subplots_adjust(
-        left=0.075,
-        right=0.992,
-        bottom=0.20,
-        top=0.87,
-        wspace=0.20,
-    )
-    for index, (axis, level) in enumerate(zip(axes, LEVELS)):
+    sys.path.insert(0, str(SKILL_SCRIPTS))
+    from audit_panel_alignment import require_matplotlib_panel_alignment
+
+    figures = {}
+    for level in LEVELS:
+        figure, axis = plt.subplots(1, 1, figsize=FIGURE_SIZE_IN)
+        figure.subplots_adjust(
+            left=0.18,
+            right=0.97,
+            bottom=0.19,
+            top=0.86,
+        )
         _draw_panel(
             axis,
             level=level,
             rewards=rewards,
             window=args.window,
-            show_legend=index == 0,
         )
-    figure.supxlabel("Training episode", x=0.53, y=0.035)
-    figure.supylabel("Episode reward", x=0.018, y=0.55)
-
-    stem = figures_dir / "e1_lookahead_reward_curves"
-    sys.path.insert(0, str(SKILL_SCRIPTS))
-    from audit_panel_alignment import require_matplotlib_panel_alignment
-
-    figure.canvas.draw()
-    require_matplotlib_panel_alignment(
-        figure,
-        axes=list(axes),
-        panel_ids=["a", "b", "c"],
-        json_out=qa_dir / f"{stem.name}.alignment.json",
-        overlay_svg=qa_dir / f"{stem.name}.alignment.svg",
-        require_panel_labels=False,
-        tolerance_pt=1.5,
-        gutter_tolerance_pt=1.5,
-        strict=True,
-    )
-    figure.savefig(
-        stem.with_suffix(".pdf"),
-        dpi=1200,
-        bbox_inches=None,
-    )
-    figure.savefig(
-        stem.with_suffix(".svg"),
-        bbox_inches=None,
-    )
-    figure.savefig(
-        stem.with_suffix(".png"),
-        dpi=300,
-        bbox_inches=None,
-    )
-    figure.savefig(
-        stem.with_suffix(".tiff"),
-        dpi=600,
-        bbox_inches=None,
-        pil_kwargs={"compression": "tiff_lzw"},
-    )
-    plt.close(figure)
+        stem = figures_dir / f"e1_lookahead_reward_{level}"
+        figure.canvas.draw()
+        require_matplotlib_panel_alignment(
+            figure,
+            axes=[axis],
+            panel_ids=[PANEL_SPECS[level]["panel"]],
+            json_out=qa_dir / f"{stem.name}.alignment.json",
+            overlay_svg=qa_dir / f"{stem.name}.alignment.svg",
+            require_panel_labels=False,
+            strict=True,
+        )
+        figure.savefig(
+            stem.with_suffix(".pdf"),
+            dpi=1200,
+            bbox_inches=None,
+        )
+        figure.savefig(
+            stem.with_suffix(".svg"),
+            bbox_inches=None,
+        )
+        figure.savefig(
+            stem.with_suffix(".png"),
+            dpi=300,
+            bbox_inches=None,
+        )
+        figure.savefig(
+            stem.with_suffix(".tiff"),
+            dpi=600,
+            bbox_inches=None,
+            pil_kwargs={"compression": "tiff_lzw"},
+        )
+        plt.close(figure)
+        figures[level] = {
+            suffix: str(stem.with_suffix(suffix).resolve())
+            for suffix in (".pdf", ".svg", ".png", ".tiff")
+        }
 
     source_data = write_source_data(
         rewards=rewards,
@@ -501,7 +495,8 @@ def main(argv: list[str] | None = None) -> None:
             "raw_traces_plotted": False,
             "curves_plotted": "20-episode moving average only",
             "background_grid": False,
-            "legend_inside_panel": "a",
+            "subplot_layout": "three separate files",
+            "legend_inside_each_figure": True,
             "y_limits": {
                 level: list(PANEL_SPECS[level]["ylim"])
                 for level in LEVELS
@@ -523,10 +518,7 @@ def main(argv: list[str] | None = None) -> None:
         },
         "source_files": source_files,
         "derived_source_data": source_data,
-        "figures": {
-            suffix: str(stem.with_suffix(suffix).resolve())
-            for suffix in (".pdf", ".svg", ".png", ".tiff")
-        },
+        "figures": figures,
     }
     (output_root / "figure_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
