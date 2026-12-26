@@ -1,0 +1,152 @@
+import json
+
+import numpy as np
+import pytest
+
+from jl_lookahead_scan_profiles import EXPECTED_PAYLOADS_BY_LEVEL
+from simulation_protocol_v15 import PROTOCOL_V15
+import run_jl_lookahead_scan as runner
+
+
+def test_high_formal_scan_has_14_equal_budget_points(tmp_path):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        level="high",
+        protocol_style="v15-formal",
+        device="cpu",
+    )
+    assert len(jobs) == 14
+    assert all(job.level == "high" for job in jobs)
+    assert all(job.protocol_style == "v15-formal" for job in jobs)
+    assert all(job.episodes == 100 for job in jobs)
+    assert "J8_L5" in {job.profile_id for job in jobs}
+    for job in jobs:
+        assert job.run_dir == (
+            tmp_path.resolve()
+            / job.profile_id
+            / "paper_lookahead"
+            / "high"
+            / "td3_bc"
+        )
+        assert (
+            job.command[job.command.index("--output_root") + 1]
+            == str(tmp_path.resolve() / job.profile_id)
+        )
+
+
+def test_high_formal_commands_use_v15_protocol(tmp_path):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        level="high",
+        protocol_style="v15-formal",
+        device="cpu",
+    )
+    normalized = {}
+    for job in jobs:
+        command = list(job.command)
+        assert command[command.index("--data_level") + 1] == "high"
+        assert command[command.index("--episodes") + 1] == "100"
+        assert command[command.index("--total_steps") + 1] == "10000"
+        assert command[command.index("--acceptance_radius_m") + 1] == "10"
+        assert command[command.index("--arrival_mode") + 1] == "endpoint"
+        assert (
+            command[command.index("--exploration_strategy") + 1]
+            == "scheduled_adaptive"
+        )
+        assert (
+            command[command.index("--a2g_potential_weight") + 1]
+            == "5"
+        )
+        assert (
+            command[command.index("--a2g_upload_margin_weight") + 1]
+            == "20"
+        )
+        assert command[command.index("--upload_rate_weight") + 1] == "5"
+        assert (
+            command[command.index("--lookahead_directions") + 1]
+            == str(job.lookahead_directions)
+        )
+        assert (
+            command[command.index("--lookahead_samples") + 1]
+            == str(job.lookahead_samples)
+        )
+        for flag in (
+            "--lookahead_directions",
+            "--lookahead_samples",
+            "--map_neighborhood_steps",
+            "--output_root",
+        ):
+            while flag in command:
+                index = command.index(flag)
+                del command[index : index + 2]
+        normalized[job.profile_id] = command
+    baseline = normalized["J4_L5"]
+    assert all(value == baseline for value in normalized.values())
+
+
+def test_high_formal_manifest_records_v15_profile(tmp_path):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        level="high",
+        protocol_style="v15-formal",
+        device="cpu",
+    )
+    manifest = runner.build_manifest(jobs, device="cpu")
+    assert manifest["protocol_style"] == "v15-formal"
+    assert manifest["protocol_version"] == PROTOCOL_V15.version
+    assert manifest["training_protocol"]["delta_t_s"] == 0.1
+    assert manifest["training_protocol"]["horizon_steps"] == 10000
+    assert manifest["training_protocol"]["acceptance_radius_m"] == 10.0
+    assert manifest["training_protocol"]["arrival_mode"] == "endpoint"
+    assert manifest["payloads_mb"] == list(
+        EXPECTED_PAYLOADS_BY_LEVEL["high"]
+    )
+    assert manifest["scan"]["new_training_points"] == 14
+    assert manifest["base_profile"]["map_neighborhood_steps"] == 5
+    assert "V15 formal" in manifest["training_contract"]["configuration"]
+
+
+def test_formal_style_is_restricted_to_high(tmp_path):
+    with pytest.raises(ValueError, match="restricted to High"):
+        runner.build_jobs(
+            output_root=tmp_path,
+            level="medium",
+            protocol_style="v15-formal",
+        )
+
+
+def test_formal_config_matcher_accepts_expected_high_fields(tmp_path):
+    job = runner.build_jobs(
+        output_root=tmp_path,
+        level="high",
+        protocol_style="v15-formal",
+        profile_ids=("J6_L5",),
+    )[0]
+    job.run_dir.mkdir(parents=True)
+    config = runner.expected_config_fields(job)
+    (job.run_dir / "run_config.json").write_text(
+        json.dumps(config),
+        encoding="utf-8",
+    )
+    (job.run_dir / "eval_history.json").write_text(
+        json.dumps(
+            {
+                "eval_best": {"episode": 100},
+                "history": [{"episode": 100}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    np.savez(
+        job.run_dir / "training_history.npz",
+        episode_rewards=np.zeros(100),
+    )
+    checkpoint = (
+        job.run_dir / "models" / "td3_bc_td3_actoreval_best.pth"
+    )
+    checkpoint.parent.mkdir(parents=True)
+    checkpoint.write_bytes(b"test")
+    assert runner.inspect_existing_job(job) == {
+        "status": "complete",
+        "missing": [],
+    }

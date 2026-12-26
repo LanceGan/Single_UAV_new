@@ -41,6 +41,13 @@ from run_v15_icc_reward_curves import (
     DRM_LOOKAHEAD_ON,
     build_commands,
 )
+from lookahead_ablation_profiles import LookaheadAblationProfile
+from run_lookahead_ablation import build_command as build_v15_command
+from final_launch_profiles_v15 import (
+    DRM_HO_V15_PROFILE,
+    profile_metadata,
+)
+from simulation_protocol_v15 import PROTOCOL_V15
 from training_config import build_output_paths
 
 
@@ -55,6 +62,7 @@ REQUIRED_COMPLETION_FILES = (
     "eval_history.json",
     "training_history.npz",
 )
+PROTOCOL_STYLES = ("icc", "v15-formal")
 
 
 @dataclass(frozen=True)
@@ -64,6 +72,7 @@ class Job:
     sweep: str
     label: str
     role: str
+    protocol_style: str
     lookahead_directions: int
     lookahead_samples: int
     map_neighborhood_steps: int
@@ -100,13 +109,40 @@ def build_command(
     *,
     profile: JLScanProfile,
     level: str = DATA_LEVEL,
+    protocol_style: str = "icc",
     output_root: Path,
     python: str,
     episodes: int,
     eval_interval: int,
     device: str,
 ) -> list[str]:
-    """Reuse the canonical ICC-style DRM-HO command and vary only J/L."""
+    """Build the selected DRM-HO protocol command while varying only J/L."""
+    if protocol_style == "v15-formal":
+        formal_profile = LookaheadAblationProfile(
+            experiment_id=profile.profile_id,
+            slug=f"j{profile.lookahead_directions}_l{profile.lookahead_samples}",
+            label=profile.label,
+            role=profile.role,
+            lookahead_enabled=True,
+            lookahead_directions=profile.lookahead_directions,
+            lookahead_samples=profile.lookahead_samples,
+            data_levels=(level,),
+            training_episodes=int(episodes),
+            training_required=True,
+        )
+        return list(
+            build_v15_command(
+                profile=formal_profile,
+                level=level,
+                output_root=Path(output_root),
+                python=python,
+                episodes=int(episodes),
+                eval_interval=int(eval_interval),
+                device=device,
+            )
+        )
+    if protocol_style != "icc":
+        raise ValueError(f"unknown protocol style: {protocol_style!r}")
     canonical_args = SimpleNamespace(
         level=level,
         episodes=int(episodes),
@@ -140,6 +176,7 @@ def build_jobs(
     *,
     output_root: Path,
     level: str = DATA_LEVEL,
+    protocol_style: str = "icc",
     python: str = sys.executable,
     episodes: int | None = None,
     eval_interval: int = EVAL_INTERVAL,
@@ -149,6 +186,10 @@ def build_jobs(
     output_root = Path(output_root).resolve()
     if level not in DATA_LEVELS:
         raise ValueError(f"unsupported data level: {level!r}")
+    if protocol_style not in PROTOCOL_STYLES:
+        raise ValueError(f"unsupported protocol style: {protocol_style!r}")
+    if protocol_style == "v15-formal" and level != "high":
+        raise ValueError("v15-formal scan is restricted to High data level")
     if episodes is not None and int(episodes) <= 0:
         raise ValueError("episodes must be positive")
     if int(eval_interval) <= 0:
@@ -181,7 +222,11 @@ def build_jobs(
         if job_episodes <= 0:
             raise ValueError("profile has no positive episode budget")
         experiment_output = output_root / profile.profile_id
-        launch_output = experiment_output / "drm_ho_lookahead_on"
+        launch_output = (
+            experiment_output
+            if protocol_style == "v15-formal"
+            else experiment_output / "drm_ho_lookahead_on"
+        )
         paths = build_output_paths(
             launch_output,
             level,
@@ -191,6 +236,7 @@ def build_jobs(
         command = build_command(
             profile=profile,
             level=level,
+            protocol_style=protocol_style,
             output_root=experiment_output,
             python=python,
             episodes=job_episodes,
@@ -204,6 +250,7 @@ def build_jobs(
                 sweep=profile.sweep,
                 label=profile.label,
                 role=profile.role,
+                protocol_style=protocol_style,
                 lookahead_directions=profile.lookahead_directions,
                 lookahead_samples=profile.lookahead_samples,
                 map_neighborhood_steps=profile.lookahead_samples,
@@ -223,8 +270,9 @@ def build_jobs(
     return jobs
 
 
-def _map_hashes() -> dict[str, str]:
-    map_directory = Path(PROTOCOL_ICC.map_directory)
+def _map_hashes(protocol_style: str = "icc") -> dict[str, str]:
+    protocol = PROTOCOL_V15 if protocol_style == "v15-formal" else PROTOCOL_ICC
+    map_directory = Path(protocol.map_directory)
     return {
         name: _sha256(map_directory / name)
         for name in ("RadioMap_G2A.npz", "RadioMap_A2G.npz")
@@ -233,6 +281,8 @@ def _map_hashes() -> dict[str, str]:
 
 def build_manifest(jobs: list[Job], *, device: str) -> dict:
     level = jobs[0].level if jobs else DATA_LEVEL
+    protocol_style = jobs[0].protocol_style if jobs else "icc"
+    protocol = PROTOCOL_V15 if protocol_style == "v15-formal" else PROTOCOL_ICC
     profiles = profiles_for_level(level)
     training_profiles = training_profiles_for_level(level)
     source_files = (
@@ -240,13 +290,20 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
         "Train_SINR.py",
         "evaluate_policy.py",
         "run_v15_icc_reward_curves.py",
+        "run_lookahead_ablation.py",
         "run_jl_lookahead_scan.py",
         "jl_lookahead_scan_profiles.py",
+        "lookahead_ablation_profiles.py",
+        "final_launch_profiles_v15.py",
         "simulation_protocol.py",
+        "simulation_protocol_v15.py",
+        "simulation_protocol_v15_config.py",
         "simulation_protocol_v16_config.py",
     )
     return {
         "schema": SCHEMA_VERSION,
+        "protocol_style": protocol_style,
+        "protocol_version": protocol.version,
         "seed": SEED,
         "data_level": level,
         "inspection_order": list(FROZEN_ORDERS_BY_LEVEL[level]),
@@ -265,7 +322,7 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
             "episodes_per_training_point": 100,
             "eval_interval": jobs[0].eval_interval if jobs else EVAL_INTERVAL,
         },
-        "training_protocol": PROTOCOL_ICC.as_dict(),
+        "training_protocol": protocol.as_dict(),
         "default_reference": DEFAULT_REFERENCE_BY_LEVEL[level],
         "training_contract": {
             "from_scratch": True,
@@ -275,6 +332,11 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
                 "map_neighborhood_steps",
             ],
             "configuration": (
+                "DRM-HO V15 formal configuration: 0.1 s slots, "
+                "10000-step horizon, 10 m endpoint acceptance, formal V15 "
+                "reward and scheduled adaptive exploration"
+                if protocol_style == "v15-formal"
+                else
                 "Current DRM-HO ICC-style canonical command: v16 ICC "
                 "kinematics, 0.5 s slots, 2000-step horizon, 20 m segment "
                 "acceptance, ICC adaptive exploration, positive net progress"
@@ -294,7 +356,12 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
                 if level == "medium"
                 else
                 "All 14 High scan points share the same 100-episode "
-                "ICC-style configuration and form an equal-budget scan."
+                + (
+                    "V15 formal configuration and form an equal-budget scan."
+                    if protocol_style == "v15-formal"
+                    else
+                    "ICC-style configuration and form an equal-budget scan."
+                )
             ),
         },
         "profiles": [profile.as_dict() for profile in profiles],
@@ -310,7 +377,12 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
         "code_files_sha256": {
             name: _sha256(ROOT / name) for name in source_files
         },
-        "map_hashes": _map_hashes(),
+        "base_profile": (
+            profile_metadata(DRM_HO_V15_PROFILE)
+            if protocol_style == "v15-formal"
+            else None
+        ),
+        "map_hashes": _map_hashes(protocol_style),
         "device": device,
     }
 
@@ -323,6 +395,48 @@ def _read_json(path: Path):
 
 
 def expected_config_fields(job: Job) -> dict:
+    if job.protocol_style == "v15-formal":
+        return {
+            "algorithm": "td3_bc",
+            "variant": "paper_lookahead",
+            "protocol_mode": "final",
+            "protocol_version": PROTOCOL_V15.version,
+            "data_level": job.level,
+            "episodes": job.episodes,
+            "eval_interval": job.eval_interval,
+            "seed": SEED,
+            "total_steps": PROTOCOL_V15.horizon_steps,
+            "delta_t_s": PROTOCOL_V15.delta_t_s,
+            "acceptance_radius_m": PROTOCOL_V15.acceptance_radius_m,
+            "arrival_mode": PROTOCOL_V15.arrival_mode,
+            "payloads_mb": list(EXPECTED_PAYLOADS_BY_LEVEL[job.level]),
+            "order": list(FROZEN_ORDERS_BY_LEVEL[job.level]),
+            "state_dim": 12,
+            "lookahead_enabled": True,
+            "lookahead_directions": job.lookahead_directions,
+            "lookahead_samples": job.lookahead_samples,
+            "map_neighborhood_steps": job.map_neighborhood_steps,
+            "exploration_strategy": "scheduled_adaptive",
+            "progress_schema": "signed_endpoint_distance_v1",
+            "a2g_blind": False,
+            "a2g_potential_weight": 5.0,
+            "a2g_upload_margin_weight": 20.0,
+            "upload_rate_weight": 5.0,
+            "upload_delay_weight": 10.0,
+            "outage_risk_weight": 40.0,
+            "contiguous_outage_weight": 200.0,
+            "progress_weight": 4.0,
+            "heading_representation": "target_bearing_residual",
+            "heading_residual_limit_deg": 30.0,
+            "navigation_speed_floor_mps": 10.0,
+            "navigation_goal_radius_m": 10.0,
+            "target_bearing_anchor_weight": 0.0,
+            "reward_profile": "current",
+            "qos_constraint": "max_contiguous_outage",
+            "qos_enforcement": "continue",
+            "preflight_success": True,
+            "map_hashes": _map_hashes("v15-formal"),
+        }
     return {
         "algorithm": "td3_bc",
         "variant": "paper_lookahead",
@@ -350,7 +464,7 @@ def expected_config_fields(job: Job) -> dict:
         "a2g_upload_margin_weight": 0.0,
         "upload_rate_weight": 0.0,
         "preflight_success": True,
-        "map_hashes": _map_hashes(),
+        "map_hashes": _map_hashes("icc"),
     }
 
 
@@ -436,9 +550,12 @@ def _execute(job: Job) -> dict:
     job.run_dir.mkdir(parents=True, exist_ok=True)
     log_path = job.run_dir / "stdout.log"
     env = os.environ.copy()
+    simulation_version = (
+        "v15" if job.protocol_style == "v15-formal" else "v16"
+    )
     env.update(
         {
-            "SIMULATION_PROTOCOL_VERSION": "v16",
+            "SIMULATION_PROTOCOL_VERSION": simulation_version,
             "OMP_NUM_THREADS": "1",
             "MKL_NUM_THREADS": "1",
             "VECLIB_MAXIMUM_THREADS": "1",
@@ -491,6 +608,11 @@ def main() -> None:
         choices=DATA_LEVELS,
         default=DATA_LEVEL,
     )
+    parser.add_argument(
+        "--protocol-style",
+        choices=PROTOCOL_STYLES,
+        default="icc",
+    )
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument(
         "--points",
@@ -516,19 +638,26 @@ def main() -> None:
     args = parser.parse_args()
     if args.parallel <= 0:
         raise ValueError("parallel must be positive")
-    output_root = (
-        DEFAULT_OUTPUT_ROOT
-        if args.output_root is None
-        else args.output_root
-    )
-    if args.output_root is None and args.level != DATA_LEVEL:
-        output_root = output_root.with_name(
-            f"jl-lookahead-scan-icc-style-100ep-{args.level}-v1"
-        )
+    if args.output_root is None:
+        if args.protocol_style == "v15-formal":
+            output_root = (
+                ROOT
+                / "journal_results"
+                / "jl-lookahead-scan-v15-high-100ep-v1"
+            )
+        elif args.level == DATA_LEVEL:
+            output_root = DEFAULT_OUTPUT_ROOT
+        else:
+            output_root = DEFAULT_OUTPUT_ROOT.with_name(
+                f"jl-lookahead-scan-icc-style-100ep-{args.level}-v1"
+            )
+    else:
+        output_root = args.output_root
     output_root = output_root.resolve()
     jobs = build_jobs(
         output_root=output_root,
         level=args.level,
+        protocol_style=args.protocol_style,
         python=args.python,
         episodes=args.episodes,
         eval_interval=args.eval_interval,
