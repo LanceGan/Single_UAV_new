@@ -15,10 +15,12 @@ The final MCO pipeline now has both required layers:
 
 The path is frozen after G2A-only planning. The A2G map is not used for
 order/path decisions; it is used only by the common World evaluation to
-compute the actual upload delay. MCO-A* does not search over payload state, so
-pending uploads do not block progress to the next inspection point. Residual
-uploads are carried as accumulated debt and the final upload/QoS ledger
-determines feasibility.
+compute the actual upload delay. MCO-A* uses the same strict segment-level
+upload rule as every learning baseline: if the UAV reaches the next
+inspection point while the previous point's payload is still pending, the
+mission terminates as an incomplete-upload failure. To respect that rule, the
+guide holds outside the inspection acceptance disk while an upload is still in
+progress.
 
 The planner uses the source paper's **10 m eight-neighbour lattice**. Edge
 outage uses `paper_average`: the endpoint outage probabilities are averaged,

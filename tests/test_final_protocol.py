@@ -470,3 +470,24 @@ def test_final_world_can_carry_pending_upload_to_next_inspection_point():
         + PROTOCOL.payloads("low")[0]
         - world.last_uploaded_data
     )
+
+
+def test_final_world_fails_on_arrival_with_strict_pending_upload():
+    world = _final_world()
+    state, step = world.reset()
+    world.distance = 100.0
+    world.UAVs[0].x, world.UAVs[0].y = map(float, world.target_loc)
+    world.transmit = False
+    world.data_size = 10.0
+    world.current_payload = 10.0
+
+    _, _, done, _, terminal = world.step_inside(
+        np.zeros(2),
+        state,
+        step,
+    )
+
+    assert done
+    assert not terminal
+    assert world.Traverse_order == 0
+    assert world.reward_summary()["incomplete_upload"] < 0.0

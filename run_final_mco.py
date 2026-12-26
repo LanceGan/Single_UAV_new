@@ -177,7 +177,9 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         protocol_mode="final",
         acceptance_radius_override_m=PROTOCOL.acceptance_radius_m,
         arrival_mode=PROTOCOL.arrival_mode,
-        allow_incomplete_inspection_progress=True,
+        # Match every learning baseline: arriving at the next inspection
+        # target with an unfinished upload terminates the mission as failed.
+        allow_incomplete_inspection_progress=False,
     )
     # Preserve the source paper's 10 m eight-neighbour search lattice. Each
     # edge is expanded into 2 m World substeps for continuous-time outage
@@ -208,7 +210,10 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         ),
         profile="final-hard-qos-binary-outage-state",
         freeze_path=True,
-        allow_pending_target_progress=True,
+        # Do not continue toward the next inspection point while data from
+        # the previous point is pending. The frozen route retains the guide's
+        # hover-outside-the-acceptance-disk behaviour until upload completes.
+        allow_pending_target_progress=False,
     )
     positions = [
         np.asarray([world.UAVs[0].x, world.UAVs[0].y], dtype=float)
@@ -340,13 +345,15 @@ def run(level: str, order: tuple[int, ...]) -> dict:
             "continuous in-flight upload; hover outside the inspection "
             "acceptance disk if pending"
         ),
+        "upload_completion_policy": "strict_segment_completion",
         "planning_note": (
             "MCO-A* implements the source paper-average model on a 10 m "
             "eight-neighbour lattice: endpoint outage probabilities are "
             "averaged, the 0.5 s outage state is bucketed, and A* minimizes "
             "physical distance. World replay uses the final 0.1 s "
-            "continuous-outage ledger. Pending uploads are carried as debt "
-            "and do not block the next point."
+            "continuous-outage ledger. Each inspection segment uses the "
+            "shared strict upload rule: the mission fails if the UAV arrives "
+            "while the previous point's payload is still pending."
         ),
         "map_hashes": _hashes(),
         "trace": {
@@ -446,6 +453,8 @@ def main() -> None:
                 "arrival_mode": PROTOCOL.arrival_mode,
                 "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
                 "planning_note": result["planning_note"],
+                "allow_incomplete_inspection_progress": False,
+                "allow_pending_target_progress": False,
                 "planning_a2g": False,
                 "path_frozen_before_evaluation": True,
                 "trajectory_units": {
