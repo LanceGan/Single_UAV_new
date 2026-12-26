@@ -1,0 +1,110 @@
+$ /Library/Frameworks/Python.framework/Versions/3.13/bin/python3 /Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/Train_SINR.py --protocol_mode final --data_level low --episodes 100 --total_steps 2000 --outage_max_s 5.0 --qos_enforcement continue --seed 1 --eval_interval 25 --gamma 0.999 --order 1,8,6,5,3,2,7,4 --output_root /Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-low-halfstep-100ep-v1/J4_L5 --exploration_strategy scheduled_adaptive --algorithm td3_bc --teacher none --guide_prob 0 --guide_min_prob 0 --guided_warmup_episodes 0 --bc_weight 0 --bc_min_weight 0 --bc_decay_episodes 0 --demo_fraction 0 --actor_learning_rate 0.0001 --critic_learning_rate 0.001 --actor_update_frequency 1 --variant paper_lookahead --map_neighborhood_steps 5 --exploration_angle_start_rad 0.35 --exploration_angle_end_rad 0.15 --exploration_speed_start_mps 1.5 --exploration_speed_end_mps 0.75 --exploration_decay_fraction 0.65 --heading_representation target_bearing_residual --heading_residual_limit_deg 30 --target_bearing_pretrain_updates 0 --target_bearing_pretrain_samples 0 --target_bearing_anchor_weight 0 --acceptance_radius_m 10 --arrival_mode endpoint --navigation_speed_floor_mps 10 --navigation_goal_radius_m 10 --progress_weight 4 --outage_risk_weight 40 --contiguous_outage_weight 200 --a2g_potential_weight 5 --a2g_upload_margin_weight 20 --a2g_upload_safety_margin_s 2 --upload_delay_weight 10 --upload_rate_weight 5 --upload_rate_reference_mb_s 10 --device cpu --lookahead_enabled --lookahead_directions 4 --lookahead_samples 5 --save_eval_checkpoints
+Sequence: iga [1, 8, 6, 5, 3, 2, 7, 4] {'method': 'precomputed final order', 'order_source': 'command line --order', 'uses_g2a': None, 'uses_a2g': None, 'uses_payloads': None, 'outage_probability_threshold': 0.5}
+Mission preflight: {'success': True, 'time_s': 588.0, 'outage_s': 1.0809, 'total_outage_s': 97.00709999999977, 'uploaded_mb': 300.0, 'visited_points': 8}
+开始训练，探索策略: scheduled_adaptive
+初始探索噪声: 0.6, 最小探索噪声: 0.2
+  0%|          | 0/100 [00:00<?, ?episodes/s]Reward_per_Episode: -119.78598369334858 Data_Volume: 300.0000000000002
+  1%|1         | 1/100 [00:00<01:16,  1.30episodes/s]Reward_per_Episode: -166.3667664029573 Data_Volume: 300.0
+  2%|2         | 2/100 [00:04<04:25,  2.71s/episodes]Reward_per_Episode: -220.4939645325428 Data_Volume: 299.9999999999999
+  3%|3         | 3/100 [00:12<07:42,  4.77s/episodes]Reward_per_Episode: -215.71232151926546 Data_Volume: 299.9999999999999
+  4%|4         | 4/100 [00:18<08:29,  5.30s/episodes]Reward_per_Episode: -158.77198797754968 Data_Volume: 300.00000000000017
+  5%|5         | 5/100 [00:24<08:53,  5.62s/episodes]Reward_per_Episode: -116.71003274772404 Data_Volume: 300.0
+  6%|6         | 6/100 [00:30<09:12,  5.88s/episodes]Reward_per_Episode: -117.67710995938008 Data_Volume: 299.9999999999999
+  7%|7         | 7/100 [00:37<09:27,  6.10s/episodes]Reward_per_Episode: -139.26455984633355 Data_Volume: 300.00000000000006
+  8%|8         | 8/100 [00:44<09:40,  6.31s/episodes]Reward_per_Episode: -170.3871734754603 Data_Volume: 300.0000000000003
+  9%|9         | 9/100 [00:50<09:49,  6.48s/episodes]Reward_per_Episode: -132.56926989503356 Data_Volume: 300.00000000000006
+ 10%|#         | 10/100 [00:57<09:43,  6.48s/episodes]Reward_per_Episode: -186.54886148083625 Data_Volume: 300.00000000000006
+ 11%|#1        | 11/100 [01:03<09:36,  6.48s/episodes]Reward_per_Episode: -206.7164237152677 Data_Volume: 300.0
+ 12%|#2        | 12/100 [01:10<09:30,  6.48s/episodes]Reward_per_Episode: -123.0618405954794 Data_Volume: 299.9999999999999
+ 13%|#3        | 13/100 [01:16<09:20,  6.44s/episodes]Reward_per_Episode: -119.63744216194159 Data_Volume: 299.9999999999999
+ 14%|#4        | 14/100 [01:22<09:09,  6.39s/episodes]Reward_per_Episode: -127.37033289422489 Data_Volume: 300.0
+ 15%|#5        | 15/100 [01:29<08:59,  6.35s/episodes]Reward_per_Episode: -123.94768211241178 Data_Volume: 299.99999999999983
+ 16%|#6        | 16/100 [01:35<08:54,  6.37s/episodes]Reward_per_Episode: -112.70783837072243 Data_Volume: 300.00000000000006
+ 17%|#7        | 17/100 [01:41<08:43,  6.31s/episodes]Reward_per_Episode: -139.64015532061222 Data_Volume: 300.00000000000006
+ 18%|#8        | 18/100 [01:47<08:25,  6.17s/episodes]Reward_per_Episode: -90.58508739525908 Data_Volume: 299.9999999999996
+ 19%|#9        | 19/100 [01:53<08:12,  6.08s/episodes]Reward_per_Episode: -93.51095149478728 Data_Volume: 300.00000000000006
+ 20%|##        | 20/100 [01:59<08:05,  6.07s/episodes]Reward_per_Episode: -108.56187869817708 Data_Volume: 300.00000000000006
+ 21%|##1       | 21/100 [02:05<07:51,  5.96s/episodes]Reward_per_Episode: -111.89143613774691 Data_Volume: 299.99999999999983
+ 22%|##2       | 22/100 [02:11<07:42,  5.94s/episodes]Reward_per_Episode: -105.21081078699903 Data_Volume: 299.9999999999999
+ 23%|##3       | 23/100 [02:17<07:46,  6.06s/episodes]Reward_per_Episode: -113.73941514989136 Data_Volume: 299.9999999999998
+ 24%|##4       | 24/100 [02:23<07:43,  6.10s/episodes]Reward_per_Episode: -119.47818224737318 Data_Volume: 300.00000000000006
+ 25%|##5       | 25/100 [02:30<07:55,  6.34s/episodes]Reward_per_Episode: -112.51344636222765 Data_Volume: 300.0
+ 26%|##6       | 26/100 [02:35<07:27,  6.04s/episodes]Reward_per_Episode: -101.17248905798866 Data_Volume: 300.0000000000001
+ 27%|##7       | 27/100 [02:41<07:03,  5.80s/episodes]Reward_per_Episode: -97.66673681819785 Data_Volume: 299.9999999999999
+ 28%|##8       | 28/100 [02:46<06:42,  5.60s/episodes]Reward_per_Episode: -110.64359527609491 Data_Volume: 300.0
+ 29%|##9       | 29/100 [02:51<06:37,  5.60s/episodes]Reward_per_Episode: -105.03701324347159 Data_Volume: 300.0000000000002
+ 30%|###       | 30/100 [02:57<06:27,  5.53s/episodes]Reward_per_Episode: -106.90528086613375 Data_Volume: 300.0
+ 31%|###1      | 31/100 [03:02<06:17,  5.47s/episodes]Reward_per_Episode: -98.06178056081256 Data_Volume: 299.99999999999994
+ 32%|###2      | 32/100 [03:07<05:59,  5.29s/episodes]Reward_per_Episode: -102.56326204635167 Data_Volume: 300.0000000000001
+ 33%|###3      | 33/100 [03:12<05:51,  5.25s/episodes]Reward_per_Episode: -91.06718197430463 Data_Volume: 300.00000000000006
+ 34%|###4      | 34/100 [03:17<05:41,  5.18s/episodes]Reward_per_Episode: -88.68261553338105 Data_Volume: 300.00000000000006
+ 35%|###5      | 35/100 [03:22<05:26,  5.03s/episodes]Reward_per_Episode: -93.46883953444558 Data_Volume: 299.9999999999999
+ 36%|###6      | 36/100 [03:27<05:23,  5.06s/episodes]Reward_per_Episode: -85.74863976097987 Data_Volume: 299.9999999999999
+ 37%|###7      | 37/100 [03:32<05:22,  5.11s/episodes]Reward_per_Episode: -81.3204060058611 Data_Volume: 300.0
+ 38%|###8      | 38/100 [03:37<05:17,  5.12s/episodes]Reward_per_Episode: -80.60150890984438 Data_Volume: 300.0
+ 39%|###9      | 39/100 [03:42<05:10,  5.09s/episodes]Reward_per_Episode: -81.83656177038158 Data_Volume: 300.0
+ 40%|####      | 40/100 [03:47<05:03,  5.06s/episodes]Reward_per_Episode: -83.61905665397684 Data_Volume: 300.00000000000006
+ 41%|####1     | 41/100 [03:52<04:54,  4.99s/episodes]Reward_per_Episode: -80.83239387048249 Data_Volume: 300.0000000000001
+ 42%|####2     | 42/100 [03:57<04:47,  4.95s/episodes]Reward_per_Episode: -83.42879270455472 Data_Volume: 299.99999999999994
+ 43%|####3     | 43/100 [04:02<04:40,  4.92s/episodes]Reward_per_Episode: -81.83999254619604 Data_Volume: 300.00000000000006
+ 44%|####4     | 44/100 [04:07<04:34,  4.91s/episodes]Reward_per_Episode: -79.12819242961135 Data_Volume: 300.0
+ 45%|####5     | 45/100 [04:12<04:27,  4.86s/episodes]Reward_per_Episode: -80.55716759611911 Data_Volume: 300.00000000000017
+ 46%|####6     | 46/100 [04:16<04:22,  4.86s/episodes]Reward_per_Episode: -81.12621722621492 Data_Volume: 300.00000000000006
+ 47%|####6     | 47/100 [04:21<04:19,  4.90s/episodes]Reward_per_Episode: -80.99360570002148 Data_Volume: 299.99999999999983
+ 48%|####8     | 48/100 [04:26<04:10,  4.82s/episodes]Reward_per_Episode: -82.8124629976744 Data_Volume: 299.99999999999994
+ 49%|####9     | 49/100 [04:31<04:06,  4.83s/episodes]Reward_per_Episode: -83.01079802197708 Data_Volume: 299.99999999999994
+Episode: 50, Epoch: 1130, Reward: -83.0108, Noise: 0.1500, Best: -79.1282
+ 50%|#####     | 50/100 [04:37<04:19,  5.19s/episodes]Reward_per_Episode: -82.31929013966004 Data_Volume: 300.0
+ 51%|#####1    | 51/100 [04:42<04:08,  5.08s/episodes]Reward_per_Episode: -77.94759270352637 Data_Volume: 299.9999999999999
+ 52%|#####2    | 52/100 [04:46<03:54,  4.88s/episodes]Reward_per_Episode: -79.99434126154623 Data_Volume: 299.99999999999994
+ 53%|#####3    | 53/100 [04:51<03:45,  4.81s/episodes]Reward_per_Episode: -80.14691888094113 Data_Volume: 300.0
+ 54%|#####4    | 54/100 [04:55<03:33,  4.64s/episodes]Reward_per_Episode: -76.09482995161915 Data_Volume: 299.9999999999998
+ 55%|#####5    | 55/100 [04:59<03:25,  4.57s/episodes]Reward_per_Episode: -76.71807681026883 Data_Volume: 300.0
+ 56%|#####6    | 56/100 [05:04<03:17,  4.48s/episodes]Reward_per_Episode: -76.89267335287059 Data_Volume: 300.00000000000006
+ 57%|#####6    | 57/100 [05:08<03:15,  4.54s/episodes]Reward_per_Episode: -83.89074120446638 Data_Volume: 299.99999999999994
+ 58%|#####8    | 58/100 [05:13<03:12,  4.58s/episodes]Reward_per_Episode: -77.30532205767405 Data_Volume: 299.9999999999998
+ 59%|#####8    | 59/100 [05:18<03:08,  4.60s/episodes]Reward_per_Episode: -80.43270169901453 Data_Volume: 300.0000000000001
+ 60%|######    | 60/100 [05:22<03:05,  4.63s/episodes]Reward_per_Episode: -82.37106746113301 Data_Volume: 300.00000000000006
+ 61%|######1   | 61/100 [05:27<03:00,  4.63s/episodes]Reward_per_Episode: -81.88869817666081 Data_Volume: 300.0
+ 62%|######2   | 62/100 [05:32<02:58,  4.69s/episodes]Reward_per_Episode: -81.94513010714265 Data_Volume: 300.0
+ 63%|######3   | 63/100 [05:37<02:54,  4.71s/episodes]Reward_per_Episode: -79.22391782511669 Data_Volume: 300.00000000000017
+ 64%|######4   | 64/100 [05:41<02:49,  4.70s/episodes]Reward_per_Episode: -78.34709059201643 Data_Volume: 299.99999999999994
+ 65%|######5   | 65/100 [05:46<02:40,  4.59s/episodes]Reward_per_Episode: -82.10327012937717 Data_Volume: 300.00000000000006
+ 66%|######6   | 66/100 [05:50<02:38,  4.66s/episodes]Reward_per_Episode: -80.58397400138794 Data_Volume: 300.00000000000006
+ 67%|######7   | 67/100 [05:55<02:32,  4.63s/episodes]Reward_per_Episode: -81.25950158331138 Data_Volume: 300.0
+ 68%|######8   | 68/100 [06:00<02:32,  4.76s/episodes]Reward_per_Episode: -81.63363029585454 Data_Volume: 300.0
+ 69%|######9   | 69/100 [06:05<02:24,  4.67s/episodes]Reward_per_Episode: -76.28124397537874 Data_Volume: 299.9999999999998
+ 70%|#######   | 70/100 [06:09<02:16,  4.56s/episodes]Reward_per_Episode: -77.86936810998135 Data_Volume: 300.00000000000006
+ 71%|#######1  | 71/100 [06:14<02:14,  4.64s/episodes]Reward_per_Episode: -80.63909457882836 Data_Volume: 300.0
+ 72%|#######2  | 72/100 [06:18<02:10,  4.65s/episodes]Reward_per_Episode: -77.35431635022992 Data_Volume: 299.9999999999999
+ 73%|#######3  | 73/100 [06:23<02:07,  4.74s/episodes]Reward_per_Episode: -80.11699237751812 Data_Volume: 300.00000000000006
+ 74%|#######4  | 74/100 [06:28<01:59,  4.59s/episodes]Reward_per_Episode: -80.16448305504356 Data_Volume: 300.0000000000001
+ 75%|#######5  | 75/100 [06:33<01:58,  4.74s/episodes]Reward_per_Episode: -81.5117867914666 Data_Volume: 300.00000000000006
+ 76%|#######6  | 76/100 [06:37<01:50,  4.61s/episodes]Reward_per_Episode: -80.07165271060002 Data_Volume: 300.0000000000003
+ 77%|#######7  | 77/100 [06:42<01:51,  4.84s/episodes]Reward_per_Episode: -84.72789904078361 Data_Volume: 300.0
+ 78%|#######8  | 78/100 [06:48<01:50,  5.03s/episodes]Reward_per_Episode: -82.23193114143214 Data_Volume: 300.00000000000006
+ 79%|#######9  | 79/100 [06:52<01:43,  4.94s/episodes]Reward_per_Episode: -83.0263542020168 Data_Volume: 299.9999999999999
+ 80%|########  | 80/100 [06:57<01:37,  4.88s/episodes]Reward_per_Episode: -85.87460316925359 Data_Volume: 300.00000000000017
+ 81%|########1 | 81/100 [07:02<01:32,  4.89s/episodes]Reward_per_Episode: -82.37789473757317 Data_Volume: 299.9999999999998
+ 82%|########2 | 82/100 [07:07<01:27,  4.85s/episodes]Reward_per_Episode: -81.44139842042823 Data_Volume: 300.0000000000002
+ 83%|########2 | 83/100 [07:12<01:21,  4.78s/episodes]Reward_per_Episode: -81.53076924418254 Data_Volume: 299.99999999999994
+ 84%|########4 | 84/100 [07:16<01:17,  4.84s/episodes]Reward_per_Episode: -81.53552344313384 Data_Volume: 300.00000000000034
+ 85%|########5 | 85/100 [07:22<01:13,  4.92s/episodes]Reward_per_Episode: -82.11825808925387 Data_Volume: 300.00000000000006
+ 86%|########6 | 86/100 [07:27<01:08,  4.92s/episodes]Reward_per_Episode: -80.06834716510143 Data_Volume: 300.0000000000001
+ 87%|########7 | 87/100 [07:31<01:02,  4.83s/episodes]Reward_per_Episode: -84.99272015492684 Data_Volume: 300.0000000000001
+ 88%|########8 | 88/100 [07:36<00:57,  4.83s/episodes]Reward_per_Episode: -80.75317742184589 Data_Volume: 300.00000000000006
+ 89%|########9 | 89/100 [07:41<00:52,  4.77s/episodes]Reward_per_Episode: -81.89297389490054 Data_Volume: 300.0000000000001
+ 90%|######### | 90/100 [07:45<00:47,  4.71s/episodes]Reward_per_Episode: -83.4987588357091 Data_Volume: 299.9999999999999
+ 91%|#########1| 91/100 [07:50<00:42,  4.68s/episodes]Reward_per_Episode: -84.18051361989367 Data_Volume: 300.0
+ 92%|#########2| 92/100 [07:55<00:37,  4.71s/episodes]Reward_per_Episode: -86.72161386018878 Data_Volume: 300.0
+ 93%|#########3| 93/100 [07:59<00:32,  4.71s/episodes]Reward_per_Episode: -84.57034921906083 Data_Volume: 299.9999999999999
+ 94%|#########3| 94/100 [08:04<00:27,  4.62s/episodes]Reward_per_Episode: -84.93775211207227 Data_Volume: 300.00000000000006
+ 95%|#########5| 95/100 [08:08<00:22,  4.60s/episodes]Reward_per_Episode: -85.55219297595694 Data_Volume: 300.00000000000034
+ 96%|#########6| 96/100 [08:13<00:18,  4.61s/episodes]Reward_per_Episode: -85.46141977059953 Data_Volume: 300.00000000000006
+ 97%|#########7| 97/100 [08:18<00:14,  4.67s/episodes]Reward_per_Episode: -83.96327498313231 Data_Volume: 300.0
+ 98%|#########8| 98/100 [08:22<00:09,  4.71s/episodes]Reward_per_Episode: -84.67614924071955 Data_Volume: 299.9999999999997
+ 99%|#########9| 99/100 [08:27<00:04,  4.70s/episodes]Reward_per_Episode: -88.66173503418291 Data_Volume: 300.0
+Episode: 100, Epoch: 1196, Reward: -88.6617, Noise: 0.1500, Best: -76.0948
+100%|##########| 100/100 [08:33<00:00,  4.95s/episodes]100%|##########| 100/100 [08:33<00:00,  5.13s/episodes]
+训练数据已保存到 UAV_TD3_improved.npz
+最佳模型奖励: -76.0948
