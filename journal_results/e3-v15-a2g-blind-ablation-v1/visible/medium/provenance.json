@@ -1,0 +1,17 @@
+{
+  "method": "A2G-visible",
+  "source_method": "DRM-HO Lookahead-On eval_best",
+  "level": "medium",
+  "source_commit": "f23d25d",
+  "fixed_priga_order": [
+    1,
+    8,
+    6,
+    5,
+    4,
+    7,
+    2,
+    3
+  ],
+  "retraining": false
+}
