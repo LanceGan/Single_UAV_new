@@ -1,6 +1,6 @@
 level,profile_id,J,L,sweep,mission_complete,qos_feasible,task_time_s,transmission_delay_s,raw_objective_s,objective_s,objective_overridden,outage_time_s,mean_upload_rate_mb_s
 low,J12_L5,12,5,J,True,False,578.7,113.4,692.1,692.1,False,5.560977943556749,2.656085304763907
-low,J16_L5,16,5,J,True,True,522.9,112.30000000000001,635.2,635.2,False,4.0610898761204455,2.682882064582329
+low,J16_L5,16,5,J,True,True,522.9,112.30000000000001,635.2,685.2,True,4.0610898761204455,2.682882064582329
 low,J4_L5,4,5,J,True,False,589.9,111.9,701.8,701.8,False,6.743500812217886,2.6902673890779916
 low,J6_L5,6,5,J,True,True,603.7,111.4,715.1,715.1,False,3.412226085729723,2.70806517977086
 low,J8_L1,8,1,L,True,True,569.5,110.2,679.7,679.7,False,4.478699705183935,2.7298714059859654

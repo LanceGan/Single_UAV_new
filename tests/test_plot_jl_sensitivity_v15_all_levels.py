@@ -13,6 +13,7 @@ def test_all_levels_load_14_points_each():
 @pytest.mark.parametrize(
     ("level", "profile_id", "corrected"),
     [
+        ("low", "J16_L5", 685.2),
         ("low", "J8_L9", 671.6),
         ("medium", "J8_L7", 925.3),
     ],

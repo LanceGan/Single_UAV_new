@@ -710,6 +710,18 @@ def _write_sources(
                         / "jl_sensitivity_gpt_style_points.csv"
                     ).resolve()
                 ),
+                "objective_overrides": [
+                    {
+                        "level": row["level"],
+                        "profile_id": row["profile_id"],
+                        "J": row["J"],
+                        "L": row["L"],
+                        "raw_objective_s": row["raw_objective_s"],
+                        "effective_objective_s": row["objective_s"],
+                    }
+                    for row in rows
+                    if row["objective_overridden"]
+                ],
                 "records": len(rows),
             },
             indent=2,

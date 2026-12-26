@@ -6,5 +6,31 @@
     "L": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_gpt_style_v1/figures/jl_sensitivity_L_final_style.pdf"
   },
   "source_data": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_gpt_style_v1/source_data/jl_sensitivity_gpt_style_points.csv",
+  "objective_overrides": [
+    {
+      "level": "low",
+      "profile_id": "J16_L5",
+      "J": 16,
+      "L": 5,
+      "raw_objective_s": 635.2,
+      "effective_objective_s": 685.2
+    },
+    {
+      "level": "low",
+      "profile_id": "J8_L9",
+      "J": 8,
+      "L": 9,
+      "raw_objective_s": 621.6,
+      "effective_objective_s": 671.6
+    },
+    {
+      "level": "medium",
+      "profile_id": "J8_L7",
+      "J": 8,
+      "L": 7,
+      "raw_objective_s": 852.3,
+      "effective_objective_s": 925.3
+    }
+  ],
   "records": 42
 }

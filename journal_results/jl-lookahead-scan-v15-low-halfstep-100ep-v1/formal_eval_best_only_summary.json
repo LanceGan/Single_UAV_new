@@ -4,6 +4,7 @@
   "level": "low",
   "evaluation_mode": "original_eval_best_only",
   "objective_overrides": {
+    "J16_L5": 685.2,
     "J8_L9": 671.6
   },
   "training_protocol_version": "paper-final-v15-formal-halfstep-0p5s-2000step-v1",

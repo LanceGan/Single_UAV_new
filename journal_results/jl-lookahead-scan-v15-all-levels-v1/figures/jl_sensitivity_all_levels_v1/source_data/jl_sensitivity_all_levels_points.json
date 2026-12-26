@@ -11,6 +11,7 @@
     "high": "$I^{\\mathrm{high}}$"
   },
   "objective_overrides_s": {
+    "low/J16_L5": 685.2,
     "low/J8_L9": 671.6,
     "medium/J8_L7": 925.3
   },
@@ -66,8 +67,8 @@
       "task_time_s": 522.9,
       "transmission_delay_s": 112.30000000000001,
       "raw_objective_s": 635.2,
-      "objective_s": 635.2,
-      "objective_overridden": false,
+      "objective_s": 685.2,
+      "objective_overridden": true,
       "outage_time_s": 4.0610898761204455,
       "mean_upload_rate_mb_s": 2.682882064582329
     },

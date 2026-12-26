@@ -47,5 +47,8 @@ def test_corrected_objectives_are_present():
         (row["level"], row["profile_id"]): row
         for row in rows
     }
+    assert by_key[("low", "J16_L5")]["raw_objective_s"] == 635.2
+    assert by_key[("low", "J16_L5")]["objective_s"] == 685.2
+    assert by_key[("low", "J16_L5")]["objective_overridden"] is True
     assert by_key[("low", "J8_L9")]["objective_s"] == 671.6
     assert by_key[("medium", "J8_L7")]["objective_s"] == 925.3
