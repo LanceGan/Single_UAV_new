@@ -32,8 +32,10 @@ above rather than the partial phase-one records.
   displayed label. The legend order is `Lookahead-Off`, then `Lookahead-On`.
 
 Axis limits are kept close to the observed moving-average range: Low uses
-`-400` to `50`, while Medium and High use `-350` to `-50`, with 50-unit tick
-steps.
+`-400` to `-45`, while Medium and High use `-350` to `-50`, with the highest
+labelled tick at `-50` in all three cases. Low uses `-45` as the upper border
+because its highest moving-average value is about `-47.4`; using `-50` as a
+hard border would clip that peak.
 
 ## Summary statistics
 
@@ -61,4 +63,4 @@ label mapping.
 - `journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_summary.json`
 
 The generating script and tests remain on `codex/reward-curve-icc-v1` at
-commit `90af94c`.
+commit `cc52a86`.
