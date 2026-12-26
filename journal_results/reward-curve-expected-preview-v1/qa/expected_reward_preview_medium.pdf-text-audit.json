@@ -1,0 +1,10 @@
+{
+  "pdf": "journal_results/reward-curve-expected-preview-v1/figures/expected_reward_preview_medium.pdf",
+  "auditable": true,
+  "minimum_required_pt": 5.0,
+  "minimum_found_pt": 5.2,
+  "text_run_count": 6,
+  "below_minimum_count": 0,
+  "below_minimum": [],
+  "warnings": []
+}

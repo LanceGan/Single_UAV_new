@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "data_kind": "illustrative_preview_not_experimental",
+  "warning": "Synthetic preview for visual discussion only; not training measurements and not for manuscript use.",
+  "figures": {
+    "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-expected-preview-v1/figures/expected_reward_preview_low.pdf",
+    "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-expected-preview-v1/figures/expected_reward_preview_medium.pdf",
+    "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-expected-preview-v1/figures/expected_reward_preview_high.pdf"
+  },
+  "source_data": {
+    "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-expected-preview-v1/source_data/expected_reward_preview_low.csv",
+    "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-expected-preview-v1/source_data/expected_reward_preview_medium.csv",
+    "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-expected-preview-v1/source_data/expected_reward_preview_high.csv"
+  }
+}
