@@ -42,7 +42,7 @@ def test_moving_averages_fit_declared_panel_axis_ranges(level):
 
 
 def test_panel_limits_stay_close_to_moving_average_range():
-    assert plot.PANEL_SPECS["low"]["ylim"] == (-400.0, 50.0)
+    assert plot.PANEL_SPECS["low"]["ylim"] == (-400.0, -45.0)
     assert plot.PANEL_SPECS["medium"]["ylim"] == (-350.0, -50.0)
     assert plot.PANEL_SPECS["high"]["ylim"] == (-350.0, -50.0)
     assert plot.PANEL_SPECS["low"]["yticks"] == [
@@ -54,7 +54,6 @@ def test_panel_limits_stay_close_to_moving_average_range():
         -150.0,
         -100.0,
         -50.0,
-        0.0,
     ]
 
 

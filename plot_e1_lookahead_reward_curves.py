@@ -57,8 +57,8 @@ PANEL_SPECS = {
     "low": {
         "panel": "a",
         "label": "Low",
-        "ylim": (-400.0, 50.0),
-        "yticks": np.arange(-400.0, 1.0, 50.0).tolist(),
+        "ylim": (-400.0, -45.0),
+        "yticks": np.arange(-400.0, -49.0, 50.0).tolist(),
     },
     "medium": {
         "panel": "b",
