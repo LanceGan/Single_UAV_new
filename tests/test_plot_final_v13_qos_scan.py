@@ -68,7 +68,7 @@ def test_qos_scan_annotation_labels_use_one_decimal():
     assert math.isclose(float(qos_plot._value_label(4.04)), 4.0)
 
 
-def test_qos_scan_uses_symbol_free_axis_labels_and_power_profile_legend():
+def test_qos_scan_uses_symbol_free_axis_labels_and_reference_legend():
     assert qos_plot._metric_spec("task_time")["ylabel"] == (
         "Mission Completion Time (s)"
     )
@@ -79,13 +79,35 @@ def test_qos_scan_uses_symbol_free_axis_labels_and_power_profile_legend():
         "Peak continuous G2A outage time (s)"
     )
     assert qos_plot.LEVEL_LABELS == {
-        "low": "Iˡᵒʷ",
-        "medium": "Iᵐᵉᵈⁱᵘᵐ",
-        "high": "Iʰⁱᵍʰ",
+        "low": r"$\mathbf{I}^{\mathrm{low}}$",
+        "medium": r"$\mathbf{I}^{\mathrm{medium}}$",
+        "high": r"$\mathbf{I}^{\mathrm{high}}$",
     }
+    assert qos_plot._metric_spec("task_time")["ylim"] == (480.0, 740.0)
+    assert qos_plot._metric_spec("transmission_delay")["ylim"] == (
+        80.0,
+        420.0,
+    )
+    assert qos_plot._metric_spec("outage_peak")["ylim"] == (0.0, 10.5)
 
 
-def test_qos_scan_has_no_reference_dashed_lines_or_long_infeasible_label():
+def test_qos_scan_matches_reference_style_and_preserves_palette():
+    assert qos_plot.LEVEL_COLORS == {
+        "low": "#202020",
+        "medium": "#C2185B",
+        "high": "#1565C0",
+    }
+    assert qos_plot.INFEASIBLE_COLOR == "#111111"
+    assert (
+        qos_plot.STYLE_WIDTH_IN,
+        qos_plot.STYLE_HEIGHT_IN,
+    ) == (7.6, 5.6)
+    assert qos_plot.STYLE_LINE_WIDTH == 1.85
+    assert qos_plot.STYLE_MARKER_SIZE == 6.4
+    assert qos_plot.STYLE_VALUE_FONT_SIZE == 11.0
+
+
+def test_qos_scan_has_no_vertical_reference_or_external_legend():
     source = Path(qos_plot.__file__).read_text(encoding="utf-8")
     assert "axvline(" not in source
     assert "figure.legend(" not in source
@@ -93,3 +115,6 @@ def test_qos_scan_has_no_reference_dashed_lines_or_long_infeasible_label():
     assert 'label="QoS violation"' in source
     assert 'label="Infeasible"' not in source
     assert "Infeasible (peak > Q)" not in source
+    assert 'loc=spec["legend_loc"]' in source
+    assert "bbox_to_anchor=spec[\"legend_anchor\"]" in source
+    assert 'linestyle="--"' in source
