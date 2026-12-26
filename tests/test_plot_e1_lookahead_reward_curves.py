@@ -28,13 +28,34 @@ def test_paired_configurations_differ_only_in_lookahead_switch():
 
 
 @pytest.mark.parametrize("level", plot.LEVELS)
-def test_raw_rewards_fit_declared_panel_axis_ranges(level):
+def test_moving_averages_fit_declared_panel_axis_ranges(level):
     spec = plot.PANEL_SPECS[level]
     lower, upper = spec["ylim"]
     for mode in plot.MODES:
         rewards, _, _ = plot.load_run(level, mode)
-        assert rewards.min() >= lower
-        assert rewards.max() <= upper
+        mean = plot.rolling_mean_including_episode_one(
+            rewards,
+            plot.DEFAULT_WINDOW,
+        )
+        assert mean.min() >= lower
+        assert mean.max() <= upper
+
+
+def test_panel_limits_stay_close_to_moving_average_range():
+    assert plot.PANEL_SPECS["low"]["ylim"] == (-400.0, 50.0)
+    assert plot.PANEL_SPECS["medium"]["ylim"] == (-350.0, 50.0)
+    assert plot.PANEL_SPECS["high"]["ylim"] == (-350.0, 50.0)
+    assert plot.PANEL_SPECS["low"]["yticks"] == [
+        -400.0,
+        -350.0,
+        -300.0,
+        -250.0,
+        -200.0,
+        -150.0,
+        -100.0,
+        -50.0,
+        0.0,
+    ]
 
 
 def test_rolling_average_includes_episode_one():

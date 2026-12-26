@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plot E1 lookahead ablation reward convergence for On and Off modes."""
+"""Plot E1 lookahead ablation 20-episode reward convergence."""
 
 from __future__ import annotations
 
@@ -53,29 +53,20 @@ PANEL_SPECS = {
     "low": {
         "panel": "a",
         "label": "Low",
-        "ylim": (-600.0, 50.0),
-        "yticks": [-600.0, -400.0, -200.0, 0.0],
+        "ylim": (-400.0, 50.0),
+        "yticks": np.arange(-400.0, 1.0, 50.0).tolist(),
     },
     "medium": {
         "panel": "b",
         "label": "Medium",
-        "ylim": (-900.0, 50.0),
-        "yticks": [-900.0, -600.0, -300.0, 0.0],
+        "ylim": (-350.0, 50.0),
+        "yticks": np.arange(-350.0, 1.0, 50.0).tolist(),
     },
     "high": {
         "panel": "c",
         "label": "High",
-        "ylim": (-1400.0, 50.0),
-        "yticks": [
-            -1400.0,
-            -1200.0,
-            -1000.0,
-            -800.0,
-            -600.0,
-            -400.0,
-            -200.0,
-            0.0,
-        ],
+        "ylim": (-350.0, 50.0),
+        "yticks": np.arange(-350.0, 1.0, 50.0).tolist(),
     },
 }
 
@@ -263,18 +254,6 @@ def _draw_panel(
 ) -> None:
     spec = PANEL_SPECS[level]
     episodes = np.arange(1, EPISODES + 1, dtype=float)
-    for mode in MODES:
-        style = MODE_STYLES[mode]
-        raw = rewards[level][mode]
-        axis.plot(
-            episodes,
-            raw,
-            color=style.color,
-            alpha=0.065,
-            linewidth=0.45,
-            rasterized=False,
-            zorder=1,
-        )
     for mode in MODES:
         style = MODE_STYLES[mode]
         raw = rewards[level][mode]
@@ -519,9 +498,14 @@ def main(argv: list[str] | None = None) -> None:
         },
         "display": {
             "compression": False,
-            "raw_traces_rasterized": False,
+            "raw_traces_plotted": False,
+            "curves_plotted": "20-episode moving average only",
             "background_grid": False,
             "legend_inside_panel": "a",
+            "y_limits": {
+                level: list(PANEL_SPECS[level]["ylim"])
+                for level in LEVELS
+            },
         },
         "configuration_validation": {
             "comparable_keys": list(COMPARABLE_CONFIG_KEYS),
