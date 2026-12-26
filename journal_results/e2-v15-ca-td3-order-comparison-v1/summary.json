@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "experiment": "E2 v15 inspection-order comparison with fixed CA-TD3 executor",
   "selection": "Existing v15 DRM-HO CA-TD3 eval_best actor replayed without retraining on each algorithm order; Low/Medium Lookahead-On and High Lookahead-Off, matching the current E2E selection.",
   "average_uplink_rate_definition": "mean_upload_rate_mb_s (upload-active mean), matching E2E tables.",
@@ -197,102 +197,6 @@
       "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e2-v15-ca-td3-order-comparison-v1/orders/eega/high"
     },
     {
-      "order_method_id": "capud",
-      "order_method": "CAPUD G2A-aware TSP",
-      "level": "low",
-      "inspection_order": [
-        1,
-        2,
-        7,
-        3,
-        4,
-        5,
-        6,
-        8
-      ],
-      "fixed_executor": "CA-TD3",
-      "executor_variant": "Lookahead-On",
-      "success": false,
-      "mission_complete": true,
-      "qos_feasible": false,
-      "termination_reason": "qos_violation",
-      "visited_inspection_points": 8,
-      "expected_inspection_points": 8,
-      "uploaded_mb": 300.0,
-      "expected_upload_mb": 300.0,
-      "task_time_s": 489.90000000000003,
-      "transmission_delay_s": 108.0,
-      "objective_s": 597.9000000000001,
-      "max_contiguous_outage_s": 19.575202352226167,
-      "mean_upload_rate_mb_s": 2.791203708775888,
-      "mean_uplink_rate_all_samples_mb_s": 2.593220519109964,
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e2-v15-ca-td3-order-comparison-v1/orders/capud/low"
-    },
-    {
-      "order_method_id": "capud",
-      "order_method": "CAPUD G2A-aware TSP",
-      "level": "medium",
-      "inspection_order": [
-        1,
-        2,
-        7,
-        3,
-        4,
-        5,
-        6,
-        8
-      ],
-      "fixed_executor": "CA-TD3",
-      "executor_variant": "Lookahead-On",
-      "success": false,
-      "mission_complete": false,
-      "qos_feasible": false,
-      "termination_reason": "qos_violation",
-      "visited_inspection_points": 5,
-      "expected_inspection_points": 8,
-      "uploaded_mb": 434.20365776,
-      "expected_upload_mb": 700.0,
-      "task_time_s": 352.1,
-      "transmission_delay_s": 160.8,
-      "objective_s": null,
-      "max_contiguous_outage_s": 24.128740947245735,
-      "mean_upload_rate_mb_s": 2.7033987853304424,
-      "mean_uplink_rate_all_samples_mb_s": 2.6630592742870998,
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e2-v15-ca-td3-order-comparison-v1/orders/capud/medium"
-    },
-    {
-      "order_method_id": "capud",
-      "order_method": "CAPUD G2A-aware TSP",
-      "level": "high",
-      "inspection_order": [
-        1,
-        2,
-        7,
-        3,
-        4,
-        5,
-        6,
-        8
-      ],
-      "fixed_executor": "CA-TD3",
-      "executor_variant": "Lookahead-Off",
-      "success": false,
-      "mission_complete": false,
-      "qos_feasible": false,
-      "termination_reason": "qos_violation",
-      "visited_inspection_points": 4,
-      "expected_inspection_points": 8,
-      "uploaded_mb": 446.8085681,
-      "expected_upload_mb": 1000.0,
-      "task_time_s": 282.7,
-      "transmission_delay_s": 178.5,
-      "objective_s": null,
-      "max_contiguous_outage_s": 29.13163137041079,
-      "mean_upload_rate_mb_s": 2.505223551268576,
-      "mean_uplink_rate_all_samples_mb_s": 2.5472271449794825,
-      "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e2-v15-ca-td3-order-comparison-v1/orders/capud/high"
-    },
-    {
       "order_method_id": "sa_d3qn",
       "order_method": "SA-D3QN distance SA",
       "level": "low",
@@ -484,5 +388,8 @@
       "mean_uplink_rate_all_samples_mb_s": 2.690150205749193,
       "source_path": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e2-v15-ca-td3-order-comparison-v1/orders/eeap_pso/high"
     }
-  ]
+  ],
+  "excluded_order_methods": {
+    "capud": "CAPUD is a trajectory executor, not an inspection-order baseline for E2 under fixed CA-TD3."
+  }
 }
