@@ -1,0 +1,7 @@
+level,mode,eval_best_episode,task_time_s,transmission_delay_s,optimization_objective_s,peak_continuous_outage_s,average_uplink_rate_mb_s,source
+low,on,750,542.3,108.6,650.9,2.447276010517117,2.7740722520180543,drm-ho-lookahead-on-all-levels-v1/summary.json
+medium,on,1150,653.6,257.8,911.4,4.172337203058755,2.7192921117942914,drm-ho-lookahead-on-all-levels-v1/summary.json
+high,on,125,683.8,379.0,1062.8,4.887309248361903,2.6418062810103558,drm-ho-lookahead-on-all-levels-v1/summary.json
+low,off,1700,514.7,108.9,623.6,3.1887746052879264,2.7670620730594386,sync_bundles/v15-phase-one-win2/E1_drm_ho_lookahead_off/low/eval_history.json
+medium,off,500,577.4,261.0,838.4,4.310674322169257,2.685624018404112,sync_bundles/v15-phase-one-win2/E1_drm_ho_lookahead_off/medium/eval_history.json
+high,off,600,624.4,369.9,994.3,3.930342279609792,2.706129129641463,sync_bundles/v15-phase-one-win2/E1_drm_ho_lookahead_off/high/eval_history.json
