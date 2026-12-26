@@ -1390,7 +1390,7 @@ class World(object):
             self.qos_violated = True
             reward += self.add_scaled_term(
                 "qos",
-                -self.INFEASIBLE_PENALTY * self.qos_reward_weight,
+                -self.QOS_VIOLATION_PENALTY * self.qos_reward_weight,
             )
 
         done = False

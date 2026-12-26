@@ -28,6 +28,8 @@ from astar_teacher import AStarTeacher, load_or_plan_teacher_path
 from demonstration import linear_decay
 from reward_curriculum import build_curriculum
 from training_reward import (
+    ICC_STABILIZED_REWARD_PROFILE,
+    apply_world_reward_profile,
     apply_training_reward_shaping,
     reward_config_from_args,
 )
@@ -179,7 +181,12 @@ def create_parser():
                         help="weight on transmission delay tau in the objective")
     parser.add_argument(
         "--reward_profile",
-        choices=("current", "progress4", "strong_progress"),
+        choices=(
+            "current",
+            "progress4",
+            "strong_progress",
+            ICC_STABILIZED_REWARD_PROFILE,
+        ),
         default="current",
         help="diagnostic reward profile; current is the frozen formal profile",
     )
@@ -836,6 +843,10 @@ if args.variant == "paper_lookahead":
         lookahead_samples=lookahead_samples,
     )
 world = World(**world_kwargs)
+sparse_reward_parameters = apply_world_reward_profile(
+    world,
+    args.reward_profile,
+)
 training_reward_config = reward_config_from_args(args)
 world.PROGRESS_WEIGHT = float(training_reward_config.progress_weight)
 world.PROGRESS_SPEED_WEIGHT = float(
@@ -922,9 +933,16 @@ if args.preflight_only:
     "total_steps": int(T),
     "model_selection": "eval_best: deterministic guide-free evaluation, feasible first, then minimum T + tau",
     "reward_schema": (
-        "v15 hybrid unified reward: G2A-only original v15 "
+        (
+            "v15 ICC-stabilized reward: capped continuous-outage risk "
+            "and amplified sparse terminal outcomes; G2A-only shared terms; "
+            "scaled x0.01"
+            if args.reward_profile == ICC_STABILIZED_REWARD_PROFILE
+            else
+            "v15 hybrid unified reward: G2A-only original v15 "
         "completion/communication rewards with ICC positive net progress "
         "max(0, progress_m); A2G-specific reward terms disabled; scaled x0.01"
+        )
         if world.icc_positive_progress
         else "v7-conditional-completion: v6 dense shaping + feasible-completion bonus vs complete-but-QoS-infeasible penalty; x0.01"
     ),
@@ -967,20 +985,16 @@ if args.preflight_only:
         "progress_weight": float(world.PROGRESS_WEIGHT),
         "progress_speed_weight": float(world.PROGRESS_SPEED_WEIGHT),
         "boundary_scale": float(world.BOUNDARY_SCALE),
-        "arrival_reward": float(world.ARRIVAL_REWARD),
-        "completion_reward": float(world.COMPLETION_REWARD),
-        "infeasible_penalty": float(world.INFEASIBLE_PENALTY),
-        "qos_violation_penalty": float(world.QOS_VIOLATION_PENALTY),
-        "feasible_completion_reward": float(
-            world.FEASIBLE_COMPLETION_REWARD
-        ),
-        "infeasible_completion_penalty": float(
-            world.INFEASIBLE_COMPLETION_PENALTY
-        ),
+        **sparse_reward_parameters,
         "reward_scale": float(world.REWARD_SCALE),
         "outage_risk_weight": float(training_reward_config.outage_risk_weight),
         "contiguous_outage_weight": float(
             training_reward_config.contiguous_outage_weight
+        ),
+        "contiguous_outage_penalty_cap": (
+            None
+            if training_reward_config.contiguous_outage_penalty_cap is None
+            else float(training_reward_config.contiguous_outage_penalty_cap)
         ),
         "a2g_potential_weight": float(
             training_reward_config.a2g_potential_weight
@@ -1141,9 +1155,14 @@ if args.target_bearing_pretrain_updates > 0:
     model.actor_target.load_state_dict(model.actor.state_dict())
     model.actor_target.eval()
     model.save("pretrained_navigation", model_path)
+    pretrain_eval_world = _build_world(eval_context)
+    apply_world_reward_profile(
+        pretrain_eval_world,
+        args.reward_profile,
+    )
     pretrain_report, _ = rollout(
         eval_context,
-        _build_world(eval_context),
+        pretrain_eval_world,
         model.select_action,
     )
     pretrain_public = {
@@ -1492,6 +1511,7 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
     log_reward_terms(writer, world.reward_summary(), episode)
     if episode % args.eval_interval == 0 or episode == total_episode:
         eval_world = _build_world(eval_context)
+        apply_world_reward_profile(eval_world, args.reward_profile)
         report, _ = rollout(eval_context, eval_world, model.select_action)
         eval_history.append({"episode": episode, **{k: report[k] for k in (
             "success", "termination_reason", "visited_inspection_points", "uploaded_mb",

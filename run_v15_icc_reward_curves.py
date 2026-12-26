@@ -13,6 +13,7 @@ import sys
 ROOT = Path(__file__).resolve().parent
 ALGORITHMS = ("drm_ho", "eega_td3", "sa_d3qn", "capud_ppo")
 BASELINES = ("eega_td3", "sa_d3qn", "capud_ppo")
+STABILIZED_BASELINES = ("eega_td3", "sa_d3qn")
 DRM_LOOKAHEAD_ON = "drm_ho_lookahead_on"
 SELECTABLE_ALGORITHMS = (*ALGORITHMS, DRM_LOOKAHEAD_ON)
 
@@ -157,6 +158,8 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
         "0",
         "--upload_rate_weight",
         "0",
+        "--reward_profile",
+        "icc_stabilized",
         "--order",
         "4,3,7,2,5,1,6,8",
         *common,
@@ -191,6 +194,8 @@ def build_commands(args, output_root: Path) -> dict[str, list[str]]:
         "0",
         "--upload_rate_weight",
         "0",
+        "--reward_profile",
+        "icc_stabilized",
         "--teacher",
         "none",
         "--guide_prob",
@@ -338,7 +343,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--algorithm",
-        choices=(*SELECTABLE_ALGORITHMS, "baselines", "all"),
+        choices=(
+            *SELECTABLE_ALGORITHMS,
+            "baselines",
+            "stabilized_baselines",
+            "all",
+        ),
         default="all",
     )
     parser.add_argument("--level", choices=("low", "medium", "high"), default="medium")
@@ -368,6 +378,8 @@ def main() -> None:
         selected = list(ALGORITHMS)
     elif args.algorithm == "baselines":
         selected = list(BASELINES)
+    elif args.algorithm == "stabilized_baselines":
+        selected = list(STABILIZED_BASELINES)
     else:
         selected = [args.algorithm]
     env = os.environ.copy()

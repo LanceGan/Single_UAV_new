@@ -7,6 +7,28 @@ from dataclasses import dataclass
 from evaluation_protocol import data_rate_mb_s
 
 
+ICC_STABILIZED_REWARD_PROFILE = "icc_stabilized"
+ICC_STABILIZED_CONTIGUOUS_OUTAGE_PENALTY_CAP = 1.0
+# Raw values are multiplied by World.REWARD_SCALE (0.01).  The resulting
+# per-episode sparse terms are therefore +20 per inspection point, +2000 for
+# a QoS-feasible completion, -2000 for timeout/incomplete/infeasible
+# completion, and an additional -1000 on the first QoS violation.
+ICC_STABILIZED_REWARD_OVERRIDES = {
+    "ARRIVAL_REWARD": 2000.0,
+    "INFEASIBLE_PENALTY": 200000.0,
+    "QOS_VIOLATION_PENALTY": 100000.0,
+    "FEASIBLE_COMPLETION_REWARD": 200000.0,
+    "INFEASIBLE_COMPLETION_PENALTY": 200000.0,
+}
+
+
+def reward_profile_overrides(reward_profile: str) -> dict[str, float]:
+    """Return explicit World reward-constant overrides for a profile."""
+    if reward_profile == ICC_STABILIZED_REWARD_PROFILE:
+        return dict(ICC_STABILIZED_REWARD_OVERRIDES)
+    return {}
+
+
 @dataclass(frozen=True)
 class TrainingRewardConfig:
     progress_weight: float = 4.0
@@ -44,6 +66,24 @@ class TrainingRewardConfig:
 
 
 def reward_config_from_args(args) -> TrainingRewardConfig:
+    reward_profile = str(getattr(args, "reward_profile", "current"))
+    explicit_outage_cap = getattr(
+        args,
+        "contiguous_outage_penalty_cap",
+        None,
+    )
+    if reward_profile == ICC_STABILIZED_REWARD_PROFILE:
+        outage_cap = (
+            ICC_STABILIZED_CONTIGUOUS_OUTAGE_PENALTY_CAP
+            if explicit_outage_cap is None
+            else float(explicit_outage_cap)
+        )
+    else:
+        outage_cap = (
+            None
+            if explicit_outage_cap is None
+            else float(explicit_outage_cap)
+        )
     config = TrainingRewardConfig(
         progress_weight=float(getattr(args, "progress_weight", 4.0)),
         progress_speed_weight=float(
@@ -55,11 +95,7 @@ def reward_config_from_args(args) -> TrainingRewardConfig:
         contiguous_outage_weight=float(
             getattr(args, "contiguous_outage_weight", 0.0)
         ),
-        contiguous_outage_penalty_cap=(
-            None
-            if getattr(args, "contiguous_outage_penalty_cap", None) is None
-            else float(args.contiguous_outage_penalty_cap)
-        ),
+        contiguous_outage_penalty_cap=outage_cap,
         a2g_potential_weight=float(
             getattr(args, "a2g_potential_weight", 0.0)
         ),
@@ -81,6 +117,34 @@ def reward_config_from_args(args) -> TrainingRewardConfig:
     )
     config.validate()
     return config
+
+
+def apply_world_reward_profile(world, reward_profile: str) -> dict:
+    """Apply the sparse outcome terms selected by a reward profile."""
+    for attribute, value in reward_profile_overrides(reward_profile).items():
+        setattr(world, attribute, float(value))
+    required_attributes = (
+        "ARRIVAL_REWARD",
+        "COMPLETION_REWARD",
+        "INFEASIBLE_PENALTY",
+        "QOS_VIOLATION_PENALTY",
+        "FEASIBLE_COMPLETION_REWARD",
+        "INFEASIBLE_COMPLETION_PENALTY",
+    )
+    if not all(hasattr(world, attribute) for attribute in required_attributes):
+        return {}
+    return {
+        "arrival_reward": float(world.ARRIVAL_REWARD),
+        "completion_reward": float(world.COMPLETION_REWARD),
+        "infeasible_penalty": float(world.INFEASIBLE_PENALTY),
+        "qos_violation_penalty": float(world.QOS_VIOLATION_PENALTY),
+        "feasible_completion_reward": float(
+            world.FEASIBLE_COMPLETION_REWARD
+        ),
+        "infeasible_completion_penalty": float(
+            world.INFEASIBLE_COMPLETION_PENALTY
+        ),
+    }
 
 
 def apply_training_reward_shaping(

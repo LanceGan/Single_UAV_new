@@ -79,9 +79,23 @@ def test_hybrid_commands_disable_guides_and_select_exploration():
             for command in commands.values()
         }
         assert values == {"0"}
+    for name in ("eega_td3", "sa_d3qn"):
+        command = commands[name]
+        assert (
+            command[command.index("--reward_profile") + 1]
+            == "icc_stabilized"
+        )
+    for name in ("drm_ho", DRM_LOOKAHEAD_ON, "capud_ppo"):
+        assert "--reward_profile" not in commands[name]
     assert (
         build_parser().parse_args(["--algorithm", "baselines"]).algorithm
         == "baselines"
+    )
+    assert (
+        build_parser()
+        .parse_args(["--algorithm", "stabilized_baselines"])
+        .algorithm
+        == "stabilized_baselines"
     )
     assert (
         "--lookahead_enabled" in commands[DRM_LOOKAHEAD_ON]

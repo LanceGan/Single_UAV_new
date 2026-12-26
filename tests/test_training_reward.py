@@ -2,8 +2,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from World import World
 from training_reward import (
+    ICC_STABILIZED_CONTIGUOUS_OUTAGE_PENALTY_CAP,
+    ICC_STABILIZED_REWARD_PROFILE,
     TrainingRewardConfig,
+    apply_world_reward_profile,
     apply_training_reward_shaping,
     reward_config_from_args,
 )
@@ -48,6 +52,41 @@ def test_reward_config_defaults_are_consistent_across_trainers():
     assert config.a2g_upload_safety_margin_s == 2.0
     assert config.upload_delay_weight == 10.0
     assert config.upload_rate_weight == 5.0
+
+
+def test_icc_stabilized_reward_profile_caps_outage_and_amplifies_outcomes():
+    config = reward_config_from_args(
+        SimpleNamespace(reward_profile=ICC_STABILIZED_REWARD_PROFILE)
+    )
+    assert config.contiguous_outage_penalty_cap == (
+        ICC_STABILIZED_CONTIGUOUS_OUTAGE_PENALTY_CAP
+    )
+
+    world = SimpleNamespace(
+        ARRIVAL_REWARD=50.0,
+        COMPLETION_REWARD=200.0,
+        INFEASIBLE_PENALTY=1000.0,
+        QOS_VIOLATION_PENALTY=1000.0,
+        FEASIBLE_COMPLETION_REWARD=2000.0,
+        INFEASIBLE_COMPLETION_PENALTY=2000.0,
+    )
+    parameters = apply_world_reward_profile(
+        world,
+        ICC_STABILIZED_REWARD_PROFILE,
+    )
+
+    scale = World.REWARD_SCALE
+    assert parameters["arrival_reward"] * scale == pytest.approx(20.0)
+    assert -parameters["infeasible_penalty"] * scale == pytest.approx(-2000.0)
+    assert -parameters["qos_violation_penalty"] * scale == pytest.approx(
+        -1000.0
+    )
+    assert parameters["feasible_completion_reward"] * scale == pytest.approx(
+        2000.0
+    )
+    assert -parameters["infeasible_completion_penalty"] * scale == (
+        pytest.approx(-2000.0)
+    )
 
 
 def test_a2g_blind_reward_has_no_rate_bonus():

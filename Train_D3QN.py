@@ -42,7 +42,10 @@ from navigation_pretraining import (
 )
 from reward_logging import log_reward_terms
 from training_reward import (
+    ICC_STABILIZED_REWARD_PROFILE,
+    apply_world_reward_profile,
     apply_training_reward_shaping,
+    reward_profile_overrides,
     reward_config_from_args,
 )
 from sequence_runner import solve_ga_order
@@ -107,6 +110,13 @@ def create_parser():
     parser.add_argument("--progress_weight", type=float, default=4.0)
     parser.add_argument("--outage_risk_weight", type=float, default=20.0)
     parser.add_argument("--contiguous_outage_weight", type=float, default=0.0)
+    parser.add_argument(
+        "--reward_profile",
+        choices=("current", ICC_STABILIZED_REWARD_PROFILE),
+        default="current",
+        help="current keeps the shared ICC reward; icc_stabilized caps "
+             "continuous-outage risk and amplifies sparse terminal outcomes",
+    )
     parser.add_argument("--a2g_potential_weight", type=float, default=0.0)
     parser.add_argument("--a2g_upload_margin_weight", type=float, default=0.0)
     parser.add_argument("--a2g_upload_safety_margin_s", type=float, default=2.0)
@@ -704,6 +714,43 @@ def run_training(
     else:
         guidance = "none"
     training_reward_config = reward_config_from_args(args)
+    reward_profile = str(getattr(args, "reward_profile", "current"))
+    sparse_overrides = reward_profile_overrides(reward_profile)
+    sparse_reward_parameters = {
+        "arrival_reward": float(
+            sparse_overrides.get("ARRIVAL_REWARD", World.ARRIVAL_REWARD)
+        ),
+        "completion_reward": float(
+            sparse_overrides.get(
+                "COMPLETION_REWARD",
+                World.COMPLETION_REWARD,
+            )
+        ),
+        "infeasible_penalty": float(
+            sparse_overrides.get(
+                "INFEASIBLE_PENALTY",
+                World.INFEASIBLE_PENALTY,
+            )
+        ),
+        "qos_violation_penalty": float(
+            sparse_overrides.get(
+                "QOS_VIOLATION_PENALTY",
+                World.QOS_VIOLATION_PENALTY,
+            )
+        ),
+        "feasible_completion_reward": float(
+            sparse_overrides.get(
+                "FEASIBLE_COMPLETION_REWARD",
+                World.FEASIBLE_COMPLETION_REWARD,
+            )
+        ),
+        "infeasible_completion_penalty": float(
+            sparse_overrides.get(
+                "INFEASIBLE_COMPLETION_PENALTY",
+                World.INFEASIBLE_COMPLETION_PENALTY,
+            )
+        ),
+    }
     config = {
         **vars(args),
         "algorithm": "d3qn",
@@ -713,8 +760,16 @@ def run_training(
         "a2g_blind": a2g_blind,
         "reward_schema": (
             (
-                "G2A-only original v15 rewards with ICC positive net progress "
-                "max(0, progress_m); scaled x0.01"
+                (
+                    "G2A-only V15 ICC-stabilized rewards with positive net "
+                    "progress max(0, progress_m), continuous-outage penalty "
+                    "capped at 1 budget, and amplified sparse terminal "
+                    "outcomes; scaled x0.01"
+                    if reward_profile == ICC_STABILIZED_REWARD_PROFILE
+                    else
+                    "G2A-only original v15 rewards with ICC positive net "
+                    "progress max(0, progress_m); scaled x0.01"
+                )
                 if icc_positive_progress
                 else
                 "G2A-only task reward with dense G2A outage risk and upload waiting; "
@@ -736,6 +791,14 @@ def run_training(
             ),
             "contiguous_outage_weight": float(
                 training_reward_config.contiguous_outage_weight
+            ),
+            "contiguous_outage_penalty_cap": (
+                None
+                if training_reward_config.contiguous_outage_penalty_cap
+                is None
+                else float(
+                    training_reward_config.contiguous_outage_penalty_cap
+                )
             ),
             "a2g_potential_weight": (
                 0.0
@@ -766,12 +829,7 @@ def run_training(
             ),
             "boundary_soft_margin_m": float(World.BOUNDARY_SOFT_MARGIN_M),
             "boundary_soft_penalty_s": float(World.BOUNDARY_SOFT_PENALTY_S),
-            "feasible_completion_reward": float(
-                World.FEASIBLE_COMPLETION_REWARD
-            ),
-            "infeasible_completion_penalty": float(
-                World.INFEASIBLE_COMPLETION_PENALTY
-            ),
+            **sparse_reward_parameters,
         },
         "total_steps": int(getattr(args, "total_steps", PROTOCOL.horizon_steps if final else 1000)),
         "qos_enforcement": str(getattr(args, "qos_enforcement", "hard")),
@@ -835,6 +893,7 @@ def run_training(
         "arrival_mode": str(getattr(args, "arrival_mode", "endpoint")),
     }
     training_world = world_factory(**world_arguments)
+    apply_world_reward_profile(training_world, reward_profile)
     training_world.PROGRESS_WEIGHT = float(
         training_reward_config.progress_weight
     )
@@ -1093,6 +1152,7 @@ def run_training(
         finally:
             np.random.set_state(numpy_state)
             random.setstate(python_state)
+        apply_world_reward_profile(evaluation_world, reward_profile)
         pretrain_report = evaluator(agent, codec, context, evaluation_world)
         pretrain_eval = {"episode": 0, **pretrain_report}
         eval_history.append(pretrain_eval)
@@ -1264,6 +1324,7 @@ def run_training(
             finally:
                 np.random.set_state(numpy_state)
                 random.setstate(python_state)
+            apply_world_reward_profile(evaluation_world, reward_profile)
             combined_report = evaluator(
                 agent,
                 codec,
@@ -1342,6 +1403,7 @@ def run_training(
             finally:
                 np.random.set_state(numpy_state)
                 random.setstate(python_state)
+            apply_world_reward_profile(evaluation_world, reward_profile)
             report = evaluator(agent, codec, context, evaluation_world)
             writer.add_scalar(
                 "eval/success",

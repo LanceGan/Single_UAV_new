@@ -48,11 +48,74 @@ progress = max(0.0, float(dis_forward))  # dis_forward is in metres
 ```
 
 The term remains inside V15's existing `REWARD_SCALE = 0.01`, so a full-speed
-10 m step contributes `+0.1`. All algorithms use the same effective reward:
-time, delay, G2A outage, upload waiting, boundary, arrival, completion,
-feasibility, and timeout terms. DRM-HO's A2G potential, upload-margin,
-upload-rate, and A2G-aware upload-leg reward/penalty branches are all
-disabled. No second progress term is added.
+10 m step contributes `+0.1`. Under the original `current` profile, all four
+algorithms use the same effective reward: time, delay, G2A outage, upload
+waiting, boundary, arrival, completion, feasibility, and timeout terms.
+DRM-HO's A2G potential, upload-margin, upload-rate, and A2G-aware upload-leg
+reward/penalty branches are all disabled. No second progress term is added.
+
+## Targeted reward stabilization for EEGA-TD3 and SA-D3QN
+
+The original 3000-episode reward curves exposed two learner-specific failure
+modes under the shared ICC reward:
+
+- EEGA-TD3 records episodes near `-1e5` because the unscaled continuous-outage
+  quadratic is unbounded;
+- SA-D3QN reaches complete missions, but its dense outage penalties overwhelm
+  the small sparse outcome terms, so the episode return drifts downward as
+  exploration annealing exposes longer trajectories.
+
+For the rerun of these two algorithms only, the launcher selects
+`--reward_profile icc_stabilized`. It changes the reward function as follows:
+
+- caps the normalized continuous-outage penalty at one outage budget
+  (`contiguous_outage_penalty_cap = 1.0`);
+- multiplies each inspection-arrival reward by 40, so the effective reward is
+  `+20` per completed point;
+- sets the effective QoS-feasible completion reward to `+2000`;
+- sets the effective timeout/incomplete-upload/infeasible-completion penalty to
+  `-2000`;
+- keeps the first QoS-violation penalty separate at an effective `-1000`.
+
+The effective values already include `REWARD_SCALE = 0.01`. Dense positive
+progress, time, delay, G2A outage-risk, upload-delay, boundary, and exploration
+settings are otherwise unchanged. DRM-HO and CAPUD-PPO commands remain on the
+original `current` reward profile, so their existing runs do not need to be
+repeated.
+
+Because this is a targeted stabilization, the EEGA-TD3 and SA-D3QN returns are
+not on the same absolute reward scale as the unchanged DRM-HO and CAPUD-PPO
+runs. They may be used to inspect convergence shape, but must not be presented
+as a common-reward numeric comparison unless all four algorithms are retrained
+under the stabilized profile.
+
+The three-level rerun uses a fresh output root:
+
+```bash
+python3 run_v15_icc_reward_curves.py \
+  --algorithm stabilized_baselines \
+  --level low \
+  --episodes 3000 \
+  --eval_interval 25 \
+  --seed 1 \
+  --device cpu \
+  --output_root journal_results/v15-icc-formal-3000-v3-stabilized
+```
+
+Repeat the same command with `--level medium` and `--level high`. Each command
+launches only EEGA-TD3 and SA-D3QN. It leaves the existing DRM-HO and CAPUD-PPO
+artifacts untouched.
+
+### SA-D3QN numerical warning
+
+The original SA-D3QN Low run also shows a growing reported D3QN loss (median
+around `5.9e10` in the final quarter), while its raw episode rewards remain
+bounded. This reward-only stabilization removes the largest reward spikes and
+restores the sparse success/failure signal, but does not change D3QN's
+`gamma=0.999`, `n_step=10`, learning rate, or optimisation code. If the rerun
+still shows K-step loss divergence, the next isolated diagnostic should change
+one of these non-reward factors (for example `gamma=0.99`, `n_step=1`, or a
+late learning-rate decay) rather than altering the reward definition again.
 
 ## Exploration
 

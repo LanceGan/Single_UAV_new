@@ -122,6 +122,26 @@ def test_medium_payloads_are_independent_of_low_and_high_profiles():
     assert set(np.argsort(medium)[-3:]) != set(np.argsort(high)[-3:])
 
 
+def test_final_qos_violation_uses_its_dedicated_penalty(monkeypatch):
+    world = _final_world()
+    world.INFEASIBLE_PENALTY = 200000.0
+    world.QOS_VIOLATION_PENALTY = 100000.0
+    state, _ = world.reset()
+    world.current_contiguous_outage_s = world.outage_max_s + 1.0
+    monkeypatch.setattr(
+        world,
+        "get_g2a_outage_probability",
+        lambda _location: 1.0,
+    )
+
+    world.step_inside(np.zeros(2), state, 0)
+
+    assert world.qos_violated
+    assert world.reward_summary()["qos"] == pytest.approx(
+        -world.QOS_VIOLATION_PENALTY * world.REWARD_SCALE
+    )
+
+
 def test_radio_map_config_cannot_drift_from_canonical_protocol():
     config_path = (
         Path(__file__).resolve().parents[1]
