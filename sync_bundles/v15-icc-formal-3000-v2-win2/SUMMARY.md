@@ -28,6 +28,16 @@
    - EEGA-TD3 medium/high：reward 大幅下降且极负（-6000~-7700），QoS 惩罚主导，越训越差。
 3. 三个基线在 v15-icc 的 positive-progress 奖励下均未学到 QoS 可行解。
 
+## DRM-HO（关前瞻）三档结果
+
+| 档位 | eval_best ep | 访问 | Cmax | 上传 | 终止 | reward 前半 | reward 后半 |
+|---|---|---|---|---|---|---|---|
+| low | 1050 | 8/8 | 3.37s | 300/300 | success | -86 | -71 |
+| medium | 1800 | 8/8 | 2.99s | 700/700 | success | -98 | -82 |
+| high | 25 | 4/8 | 2.50s | 486/1000 | premature_termination | -103 | -108 |
+
+结论：DRM-HO 关前瞻 low/medium 达成完整成功（8/8 + 满上传 + QoS 可行），high 档 QoS 可行但导航走不全（4/8）。明显优于 9 组基线。
+
 ## 文件清单（每组）
 
 - run_config.json
