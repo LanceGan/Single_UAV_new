@@ -1,0 +1,28 @@
+{
+  "method": "CAPUD-PPO",
+  "level": "low",
+  "source_run_dir": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/capud/capud_g2a_tsp_ppo/baseline/low/ppo",
+  "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/capud/capud_g2a_tsp_ppo/baseline/low/ppo/models/ppo_ppo_actoreval_best.pth",
+  "source_order": [
+    1,
+    2,
+    7,
+    3,
+    4,
+    5,
+    6,
+    8
+  ],
+  "fixed_priga_order": [
+    1,
+    8,
+    6,
+    5,
+    3,
+    2,
+    7,
+    4
+  ],
+  "retraining": false,
+  "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
+}

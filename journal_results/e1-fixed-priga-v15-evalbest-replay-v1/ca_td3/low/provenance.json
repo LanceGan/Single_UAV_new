@@ -1,0 +1,18 @@
+{
+  "method": "CA-TD3",
+  "source_method": "DRM-HO Lookahead-On eval_best",
+  "level": "low",
+  "source_commit": "f23d25d",
+  "source_path": "origin/feat/win1:journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win1/drm_ho/paper_lookahead/low/td3_bc/",
+  "fixed_priga_order": [
+    1,
+    8,
+    6,
+    5,
+    3,
+    2,
+    7,
+    4
+  ],
+  "retraining": false
+}

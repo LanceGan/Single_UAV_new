@@ -1,0 +1,28 @@
+{
+  "method": "EEGA-TD3",
+  "level": "medium",
+  "source_run_dir": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/sync_bundles/v15-phase-one-win2/EEGA-TD3/medium",
+  "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/sync_bundles/v15-phase-one-win2/EEGA-TD3/medium/actor_eval_best.pth",
+  "source_order": [
+    4,
+    3,
+    7,
+    2,
+    5,
+    1,
+    6,
+    8
+  ],
+  "fixed_priga_order": [
+    1,
+    8,
+    6,
+    5,
+    4,
+    7,
+    2,
+    3
+  ],
+  "retraining": false,
+  "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
+}

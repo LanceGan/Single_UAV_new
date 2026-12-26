@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "experiment": "E1 fixed-PRIGA trajectory executors",
+  "source_summary": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e1-fixed-priga-v15-evalbest-replay-v1/summary.json",
+  "fixed_orders": {
+    "low": [
+      1,
+      8,
+      6,
+      5,
+      3,
+      2,
+      7,
+      4
+    ],
+    "medium": [
+      1,
+      8,
+      6,
+      5,
+      4,
+      7,
+      2,
+      3
+    ],
+    "high": [
+      1,
+      8,
+      6,
+      5,
+      4,
+      7,
+      2,
+      3
+    ]
+  },
+  "figures": [
+    {
+      "level": "low",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e1-fixed-priga-v15-evalbest-replay-v1/figures/e1_trajectory_algorithms_low"
+    },
+    {
+      "level": "medium",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e1-fixed-priga-v15-evalbest-replay-v1/figures/e1_trajectory_algorithms_medium"
+    },
+    {
+      "level": "high",
+      "stem": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e1-fixed-priga-v15-evalbest-replay-v1/figures/e1_trajectory_algorithms_high"
+    }
+  ]
+}

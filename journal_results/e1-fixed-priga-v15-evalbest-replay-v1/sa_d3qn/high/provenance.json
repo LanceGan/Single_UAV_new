@@ -1,0 +1,28 @@
+{
+  "method": "SA-D3QN",
+  "level": "high",
+  "source_run_dir": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-mac-sa-d3qn-v1/sa_d3qn/high/d3qn",
+  "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-mac-sa-d3qn-v1/sa_d3qn/high/d3qn/models/d3qn_eval_best.pt",
+  "source_order": [
+    1,
+    8,
+    6,
+    5,
+    2,
+    7,
+    3,
+    4
+  ],
+  "fixed_priga_order": [
+    1,
+    8,
+    6,
+    5,
+    4,
+    7,
+    2,
+    3
+  ],
+  "retraining": false,
+  "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
+}

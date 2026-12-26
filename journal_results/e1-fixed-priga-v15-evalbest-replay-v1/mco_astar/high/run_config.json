@@ -1,0 +1,183 @@
+{
+  "algorithm": "mco_deterministic",
+  "protocol_mode": "final",
+  "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1",
+  "protocol": {
+    "version": "paper-final-v13-relative-high-exploration-3000ep-seed1",
+    "area_m": 2000.0,
+    "map_size": 401,
+    "map_resolution_m": 5.0,
+    "uav_altitude_m": 100.0,
+    "gbs_height_m": 25.0,
+    "start_xy_m": [
+      262.0,
+      265.0
+    ],
+    "end_xy_m": [
+      1895.0,
+      1112.0
+    ],
+    "inspection_xy_m": [
+      [
+        850.0,
+        435.0
+      ],
+      [
+        555.0,
+        1145.0
+      ],
+      [
+        955.0,
+        1795.0
+      ],
+      [
+        1550.0,
+        1690.0
+      ],
+      [
+        1230.0,
+        1320.0
+      ],
+      [
+        1370.0,
+        665.0
+      ],
+      [
+        100.0,
+        1900.0
+      ],
+      [
+        1900.0,
+        100.0
+      ]
+    ],
+    "payload_low_mb": [
+      42.0,
+      57.0,
+      25.0,
+      34.0,
+      44.0,
+      23.0,
+      39.0,
+      36.0
+    ],
+    "payload_medium_mb": [
+      73.0,
+      60.0,
+      136.0,
+      125.0,
+      55.0,
+      104.0,
+      63.0,
+      84.0
+    ],
+    "payload_high_mb": [
+      102.0,
+      104.0,
+      154.0,
+      135.0,
+      129.0,
+      130.0,
+      118.0,
+      128.0
+    ],
+    "gbs_xyz_m": [
+      [
+        477.0,
+        456.0,
+        25.0
+      ],
+      [
+        1489.0,
+        489.0,
+        25.0
+      ],
+      [
+        463.0,
+        1378.0,
+        25.0
+      ],
+      [
+        1348.0,
+        1489.0,
+        25.0
+      ]
+    ],
+    "delta_t_s": 0.1,
+    "horizon_steps": 10000,
+    "mission_horizon_s": 1000.0,
+    "speed_max_mps": 20.0,
+    "acceptance_radius_m": 10.0,
+    "arrival_mode": "endpoint",
+    "outage_probability_threshold": 0.5,
+    "outage_budget_s": 5.0,
+    "bandwidth_mhz": 2.0,
+    "carrier_frequency_ghz": 2.0,
+    "g2a_sinr_threshold_db": 0.0,
+    "g2a_noise_dbm": -101.9897,
+    "a2g_noise_dbm": -105.9897,
+    "gbs_power_dbm": 46.0,
+    "uav_power_dbm": 20.0,
+    "downtilt_deg": 12.0,
+    "rician_k_db": 15.0,
+    "map_pilot_samples": 10000,
+    "map_evaluation_samples": 10000,
+    "building_seed": 1,
+    "training_seed": 1,
+    "training_episodes": 3000,
+    "gamma": 0.999,
+    "priga_population": 50,
+    "priga_generations": 500,
+    "priga_parent_ratio": 0.2,
+    "priga_mutation_probability": 0.05,
+    "map_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/results/radio_maps_v6_b2_dense"
+  },
+  "data_level": "high",
+  "episodes": 0,
+  "training_episodes": 0,
+  "total_steps": 10000,
+  "seed": 1,
+  "order": [
+    1,
+    8,
+    6,
+    5,
+    4,
+    7,
+    2,
+    3
+  ],
+  "payloads_mb": [
+    102.0,
+    104.0,
+    154.0,
+    135.0,
+    129.0,
+    130.0,
+    118.0,
+    128.0
+  ],
+  "map_hashes": {
+    "RadioMap_G2A.npz": "ff152009c614a1716d650c6503e22703a415a1c7dcba9e90b9af9e8ed58d1d93",
+    "RadioMap_A2G.npz": "8a52e3e695c4994d3de8fbab779e7088a88521cdd9bb9f824383f352413d95c1"
+  },
+  "qos_enforcement": "continue",
+  "qos_constraint": "max_contiguous_outage",
+  "dist_max": 0.02,
+  "delta_t_s": 0.1,
+  "acceptance_radius_m": 10.0,
+  "arrival_mode": "endpoint",
+  "bandwidth_mhz": 2.0,
+  "planning_note": "MCO-A* implements the source paper-average model on a 10 m eight-neighbour lattice: endpoint outage probabilities are averaged, the 0.5 s outage state is bucketed, and A* minimizes physical distance. World replay uses the final 0.1 s continuous-outage ledger. Each inspection segment uses the shared strict upload rule: the mission fails if the UAV arrives while the previous point's payload is still pending. MCO-A* plans only the two-point trajectory and does not insert upload-aware waits.",
+  "allow_incomplete_inspection_progress": false,
+  "upload_completion_policy": "strict_segment_completion",
+  "planning_a2g": false,
+  "path_frozen_before_evaluation": true,
+  "trajectory_units": {
+    "positions_world": "world units (1 unit = 100 m)",
+    "actions": "[speed_mps, heading_rad]",
+    "time_s": "s",
+    "pending_mb": "MB",
+    "outage_s": "s"
+  }
+}
