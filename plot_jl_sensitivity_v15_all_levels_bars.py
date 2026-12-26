@@ -13,6 +13,7 @@ mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
+from matplotlib.ticker import MultipleLocator
 import numpy as np
 
 from plot_jl_sensitivity_v15_all_levels import (
@@ -37,7 +38,7 @@ OUTPUT_ROOT = (
     / "journal_results"
     / "jl-lookahead-scan-v15-all-levels-v1"
     / "figures"
-    / "jl_sensitivity_all_levels_bars_v1"
+    / "jl_sensitivity_all_levels_bars_v2"
 )
 FIGURE_ROOT = OUTPUT_ROOT / "figures"
 QA_ROOT = OUTPUT_ROOT / "qa"
@@ -54,7 +55,7 @@ SKILL_SCRIPTS = (
     Path.home() / ".codex" / "skills" / "nature-figure" / "scripts"
 )
 
-BAR_WIDTH = 0.24
+BAR_WIDTH = 0.27
 BAR_OFFSETS = {
     "low": -BAR_WIDTH,
     "medium": 0.0,
@@ -63,23 +64,69 @@ BAR_OFFSETS = {
 VIOLATION_COLOR = "#D32F2F"
 
 BAR_METRICS = {
-    "objective": {
-        "label": "Mission completion + delay (s)",
-        "ylim": (0.0, 1300.0),
-        "yticks": [0.0, 300.0, 600.0, 900.0, 1200.0],
-        "filename": "objective",
+    ("J", "objective"): {
+        "label": "Optimization objective value",
+        "ylim": (600.0, 1300.0),
+        "yticks": [
+            600.0,
+            700.0,
+            800.0,
+            900.0,
+            1000.0,
+            1100.0,
+            1200.0,
+        ],
+        "minor_step": 50.0,
+        "filename": "jl_sensitivity_j_objective_bars",
+        "value_format": "{:.1f}",
     },
-    "outage": {
+    ("L", "objective"): {
+        "label": "Optimization objective value",
+        "ylim": (600.0, 1300.0),
+        "yticks": [
+            600.0,
+            700.0,
+            800.0,
+            900.0,
+            1000.0,
+            1100.0,
+            1200.0,
+        ],
+        "minor_step": 50.0,
+        "filename": "jl_sensitivity_l_objective_bars",
+        "value_format": "{:.1f}",
+    },
+    ("J", "outage"): {
         "label": "Peak continuous G2A outage time (s)",
-        "ylim": (0.0, 13.5),
-        "yticks": [0.0, 4.0, 8.0, 12.0],
-        "filename": "outage",
+        "ylim": (2.0, 7.5),
+        "yticks": [2.0, 3.0, 4.0, 5.0, 6.0, 7.0],
+        "minor_step": 0.5,
+        "filename": "jl_sensitivity_j_outage_bars",
+        "value_format": "{:.2f}",
     },
-    "rate": {
+    ("L", "outage"): {
+        "label": "Peak continuous G2A outage time (s)",
+        "ylim": (2.0, 13.0),
+        "yticks": [float(value) for value in range(2, 13)],
+        "minor_step": 0.5,
+        "filename": "jl_sensitivity_l_outage_bars",
+        "value_format": "{:.2f}",
+    },
+    ("J", "rate"): {
         "label": "Average uplink rate (MB/s)",
-        "ylim": (0.0, 3.0),
-        "yticks": [0.0, 1.0, 2.0, 3.0],
-        "filename": "rate",
+        "ylim": (2.50, 2.85),
+        "yticks": [2.50, 2.55, 2.60, 2.65, 2.70, 2.75, 2.80, 2.85],
+        "minor_step": 0.025,
+        "filename": "jl_sensitivity_j_rate_bars",
+        "value_format": "{:.3f}",
+    },
+    ("L", "rate"): {
+        "label": "Average uplink rate (MB/s)",
+        "ylim": (2.60, 2.85),
+        "yticks": [2.60, 2.65, 2.70, 2.75, 2.80, 2.85],
+        "minor_step": 0.025,
+        "filename": "jl_sensitivity_l_rate_bars",
+        "value_format": "{:.3f}",
     },
 }
 
@@ -114,8 +161,13 @@ def _draw_panel(
     sweep: str,
     metric: str,
 ) -> None:
-    spec = BAR_METRICS[metric]
+    spec = BAR_METRICS[(sweep, metric)]
     x_key = "J" if sweep == "J" else "L"
+    categories = tuple(J_VALUES if sweep == "J" else L_VALUES)
+    positions = {
+        value: float(index)
+        for index, value in enumerate(categories)
+    }
     span = spec["ylim"][1] - spec["ylim"][0]
     infeasible_y = spec["ylim"][0] + 0.04 * span
     for level in LEVELS:
@@ -123,7 +175,7 @@ def _draw_panel(
         bar_x = []
         bar_y = []
         for row in _sweep_rows(rows, sweep, level):
-            x_value = float(row[x_key])
+            x_value = positions[int(row[x_key])]
             value = _metric_value(row, metric)
             if not row["mission_complete"] or value is None:
                 axis.plot(
@@ -151,9 +203,23 @@ def _draw_panel(
                     zorder=11,
                     clip_on=False,
                 )
+            else:
+                axis.text(
+                    x_value + offset,
+                    value + 0.015 * span,
+                    spec["value_format"].format(value),
+                    rotation=90,
+                    rotation_mode="anchor",
+                    ha="left",
+                    va="center",
+                    fontsize=5.2,
+                    color=INK,
+                    zorder=13,
+                )
         axis.bar(
             np.asarray(bar_x, dtype=float),
-            np.asarray(bar_y, dtype=float),
+            np.asarray(bar_y, dtype=float) - spec["ylim"][0],
+            bottom=spec["ylim"][0],
             width=BAR_WIDTH * 0.88,
             color=LEVEL_COLORS[level],
             edgecolor="white",
@@ -162,13 +228,23 @@ def _draw_panel(
         )
 
     axis.set_xlim(
-        (min(J_VALUES) - 0.75, max(J_VALUES) + 0.75)
-        if sweep == "J"
-        else (min(L_VALUES) - 0.65, max(L_VALUES) + 0.65)
+        -0.58,
+        len(categories) - 1 + 0.58,
     )
-    axis.set_xticks(J_VALUES if sweep == "J" else L_VALUES)
+    axis.set_xticks(
+        [positions[value] for value in categories],
+        [str(value) for value in categories],
+    )
     axis.set_ylim(*spec["ylim"])
     axis.set_yticks(spec["yticks"])
+    axis.yaxis.set_minor_locator(MultipleLocator(spec["minor_step"]))
+    axis.tick_params(
+        axis="y",
+        which="minor",
+        direction="in",
+        length=1.8,
+        width=0.4,
+    )
     axis.set_xlabel(
         "Number of lookahead directions J"
         if sweep == "J"
@@ -324,10 +400,7 @@ def plot_individual(
         fontsize=7.40,
     )
     legend.get_frame().set_linewidth(0.45)
-    stem = FIGURE_ROOT / (
-        f"jl_sensitivity_all_levels_bars_{sweep.lower()}_"
-        f"{BAR_METRICS[metric]['filename']}"
-    )
+    stem = FIGURE_ROOT / BAR_METRICS[(sweep, metric)]["filename"]
     _alignment_and_save(
         figure,
         stem,
@@ -422,8 +495,6 @@ def main() -> None:
             figures[f"{sweep.lower()}_{metric}"] = str(
                 stem.with_suffix(".pdf").resolve()
             )
-    combined = plot_combined(rows)
-    figures["combined"] = str(combined.with_suffix(".pdf").resolve())
     (OUTPUT_ROOT / "figure_manifest.json").write_text(
         json.dumps(
             {
@@ -434,7 +505,9 @@ def main() -> None:
                 "source_data": str(SOURCE_DATA.resolve()),
                 "bar_width": BAR_WIDTH,
                 "baseline_note": (
-                    "All bar axes start at zero; rate panels use 0-3 MB/s."
+                    "Six separate grouped-bar figures. Each y-axis starts "
+                    "at a rounded lower value just below the observed "
+                    "minimum; objective panels use 600 s as the lower bound."
                 ),
             },
             indent=2,
