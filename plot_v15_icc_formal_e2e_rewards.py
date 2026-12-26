@@ -45,6 +45,8 @@ SKILL_SCRIPTS = (
 
 WINDOW = 5
 SYMLOG_LINTHRESH = 100.0
+X_LEFT_PAD_EPISODES = 50.0
+X_RIGHT_EPISODE = 3000.0
 LEVELS = ("low", "medium", "high")
 ALGORITHMS = ("drm_ho", "eega_td3", "sa_d3qn", "capud_ppo")
 LABELS = {
@@ -301,8 +303,8 @@ def _shared(
         base=10,
     )
     axis.yaxis.set_major_formatter(ScalarFormatter(useOffset=False))
-    axis.set_xlim(1, 3000)
-    axis.set_xticks([1, 500, 1000, 1500, 2000, 2500, 3000])
+    axis.set_xlim(-X_LEFT_PAD_EPISODES, X_RIGHT_EPISODE)
+    axis.set_xticks([0, 500, 1000, 1500, 2000, 2500, 3000])
     axis.set_xlabel("Training episode", labelpad=2.0)
     axis.set_ylabel("Episode reward", labelpad=3.0)
     axis.grid(False)
@@ -376,8 +378,8 @@ def _small_multiples(
             axis.yaxis.set_major_formatter(
                 ScalarFormatter(useOffset=False)
             )
-        axis.set_xlim(1, 3000)
-        axis.set_xticks([1, 1000, 2000, 3000])
+        axis.set_xlim(-X_LEFT_PAD_EPISODES, X_RIGHT_EPISODE)
+        axis.set_xticks([0, 1000, 2000, 3000])
         axis.grid(False)
         axis.text(
             0.0,
