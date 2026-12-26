@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "plot_type": "grouped_bars",
+  "levels": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "figures": {
+    "j_objective": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v1/figures/jl_sensitivity_all_levels_bars_j_objective.pdf",
+    "j_outage": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v1/figures/jl_sensitivity_all_levels_bars_j_outage.pdf",
+    "j_rate": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v1/figures/jl_sensitivity_all_levels_bars_j_rate.pdf",
+    "l_objective": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v1/figures/jl_sensitivity_all_levels_bars_l_objective.pdf",
+    "l_outage": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v1/figures/jl_sensitivity_all_levels_bars_l_outage.pdf",
+    "l_rate": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v1/figures/jl_sensitivity_all_levels_bars_l_rate.pdf",
+    "combined": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v1/figures/jl_sensitivity_all_levels_bars_combined.pdf"
+  },
+  "source_data": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_v1/source_data/jl_sensitivity_all_levels_points.csv",
+  "bar_width": 0.24,
+  "baseline_note": "All bar axes start at zero; rate panels use 0-3 MB/s."
+}
