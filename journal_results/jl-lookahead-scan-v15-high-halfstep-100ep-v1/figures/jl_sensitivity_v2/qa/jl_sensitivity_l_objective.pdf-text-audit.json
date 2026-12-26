@@ -1,0 +1,10 @@
+{
+  "pdf": "journal_results/jl-lookahead-scan-v15-high-halfstep-100ep-v1/figures/jl_sensitivity_v2/figures/jl_sensitivity_l_objective.pdf",
+  "auditable": true,
+  "minimum_required_pt": 5.0,
+  "minimum_found_pt": 5.2,
+  "text_run_count": 5,
+  "below_minimum_count": 0,
+  "below_minimum": [],
+  "warnings": []
+}
