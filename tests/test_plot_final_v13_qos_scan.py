@@ -79,10 +79,16 @@ def test_qos_scan_uses_symbol_free_axis_labels_and_reference_legend():
         "Peak continuous G2A outage time (s)"
     )
     assert qos_plot.LEVEL_LABELS == {
-        "low": r"$\mathbf{I}_{\mathrm{low}}$",
-        "medium": r"$\mathbf{I}_{\mathrm{medium}}$",
-        "high": r"$\mathbf{I}_{\mathrm{high}}$",
+        "low": r"$\mathbf{I}^{\mathrm{low}}$",
+        "medium": r"$\mathbf{I}^{\mathrm{medium}}$",
+        "high": r"$\mathbf{I}^{\mathrm{high}}$",
     }
+    assert qos_plot._metric_spec("task_time")["ylim"] == (480.0, 740.0)
+    assert qos_plot._metric_spec("transmission_delay")["ylim"] == (
+        80.0,
+        420.0,
+    )
+    assert qos_plot._metric_spec("outage_peak")["ylim"] == (0.0, 10.5)
 
 
 def test_qos_scan_matches_reference_style_and_preserves_palette():
@@ -109,6 +115,6 @@ def test_qos_scan_has_no_vertical_reference_or_external_legend():
     assert 'label="QoS violation"' in source
     assert 'label="Infeasible"' not in source
     assert "Infeasible (peak > Q)" not in source
-    assert 'loc="upper left"' in source
+    assert 'loc=spec["legend_loc"]' in source
     assert "bbox_to_anchor=spec[\"legend_anchor\"]" in source
     assert 'linestyle="--"' in source

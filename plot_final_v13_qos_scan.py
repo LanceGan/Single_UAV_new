@@ -45,9 +45,9 @@ SCAN_VALUES = (2.0, 4.0, 6.0, 8.0, 10.0)
 METRICS = ("task_time", "transmission_delay", "outage_peak")
 LEVELS = ("low", "medium", "high")
 LEVEL_LABELS = {
-    "low": r"$\mathbf{I}_{\mathrm{low}}$",
-    "medium": r"$\mathbf{I}_{\mathrm{medium}}$",
-    "high": r"$\mathbf{I}_{\mathrm{high}}$",
+    "low": r"$\mathbf{I}^{\mathrm{low}}$",
+    "medium": r"$\mathbf{I}^{\mathrm{medium}}$",
+    "high": r"$\mathbf{I}^{\mathrm{high}}$",
 }
 LEVEL_COLORS = {
     "low": "#202020",
@@ -184,9 +184,10 @@ def _metric_spec(metric: str) -> dict:
         return {
             "field": "task_time_s",
             "ylabel": "Mission Completion Time (s)",
-            "ylim": (480.0, 800.0),
-            "yticks": [480.0, 560.0, 640.0, 720.0, 800.0],
-            "legend_anchor": (0.013, 0.982),
+            "ylim": (480.0, 740.0),
+            "yticks": [480.0, 560.0, 640.0, 720.0],
+            "legend_loc": "upper right",
+            "legend_anchor": (0.985, 0.56),
             "offsets": {
                 "low": (0.0, 8.0, "center", "bottom"),
                 "medium": (0.0, -9.0, "center", "top"),
@@ -197,8 +198,9 @@ def _metric_spec(metric: str) -> dict:
         return {
             "field": "transmission_delay_s",
             "ylabel": "Transmission Delay (s)",
-            "ylim": (80.0, 440.0),
+            "ylim": (80.0, 420.0),
             "yticks": [80.0, 160.0, 240.0, 320.0, 400.0],
+            "legend_loc": "upper left",
             "legend_anchor": (0.013, 0.42),
             "offsets": {
                 "low": (0.0, 8.0, "center", "bottom"),
@@ -212,6 +214,7 @@ def _metric_spec(metric: str) -> dict:
             "ylabel": "Peak continuous G2A outage time (s)",
             "ylim": (0.0, 10.5),
             "yticks": [0.0, 2.0, 4.0, 6.0, 8.0, 10.0],
+            "legend_loc": "upper left",
             "legend_anchor": (0.013, 0.93),
             "offsets": {
                 "low": (0.0, 8.0, "center", "bottom"),
@@ -293,11 +296,14 @@ def _candidate_offsets(preferred: tuple[float, float, str, str]):
         (0.0, 10.0, "center", "bottom"),
         (0.0, -11.0, "center", "top"),
         (9.0, 9.0, "left", "bottom"),
+        (14.0, 3.0, "left", "bottom"),
         (-9.0, 9.0, "right", "bottom"),
         (9.0, -10.0, "left", "top"),
         (-9.0, -10.0, "right", "top"),
         (14.0, 0.0, "left", "center"),
+        (18.0, 0.0, "left", "center"),
         (-14.0, 0.0, "right", "center"),
+        (10.0, -14.0, "left", "top"),
         (0.0, 19.0, "center", "bottom"),
         (0.0, -20.0, "center", "top"),
         (14.0, 15.0, "left", "bottom"),
@@ -555,7 +561,7 @@ def _plot(rows: list[dict], metric: str) -> Path:
 
     legend = axis.legend(
         handles=handles,
-        loc="upper left",
+        loc=spec["legend_loc"],
         bbox_to_anchor=spec["legend_anchor"],
         borderaxespad=0.0,
         ncol=2,
@@ -670,7 +676,7 @@ def main() -> None:
             "grid_axis": "y",
             "grid_style": "dashed",
             "legend_positions": {
-                "task_time": "inside upper left",
+                "task_time": "inside right data gap",
                 "transmission_delay": "inside left data gap",
                 "outage_peak": "inside upper left",
             },

@@ -14,6 +14,11 @@ def test_reference_palette_and_markers():
     }
     assert style.VIOLATION_COLOR == "#C92C30"
     assert style.INFEASIBLE_COLOR == "#777777"
+    assert style.LEGEND_LABELS == {
+        "low": r"$\mathbf{I}^{\mathrm{low}}$",
+        "medium": r"$\mathbf{I}^{\mathrm{medium}}$",
+        "high": r"$\mathbf{I}^{\mathrm{high}}$",
+    }
 
 
 def test_high_l_curve_breaks_at_infeasible_l4():

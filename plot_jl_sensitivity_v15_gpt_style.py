@@ -55,9 +55,9 @@ MARKERS = {
     "high": "^",
 }
 LEGEND_LABELS = {
-    "low": r"$\mathbf{I}_{\mathrm{low}}$",
-    "medium": r"$\mathbf{I}_{\mathrm{medium}}$",
-    "high": r"$\mathbf{I}_{\mathrm{high}}$",
+    "low": r"$\mathbf{I}^{\mathrm{low}}$",
+    "medium": r"$\mathbf{I}^{\mathrm{medium}}$",
+    "high": r"$\mathbf{I}^{\mathrm{high}}$",
 }
 VIOLATION_COLOR = "#C92C30"
 INFEASIBLE_COLOR = "#777777"
@@ -518,7 +518,7 @@ def _draw_chart(
     legend = axis.legend(
         handles=_legend_handles(),
         loc="upper left",
-        bbox_to_anchor=(0.013, 0.982),
+        bbox_to_anchor=(0.013, 0.99),
         borderaxespad=0.0,
         ncol=2,
         frameon=True,
@@ -529,8 +529,8 @@ def _draw_chart(
         handlelength=1.7,
         handletextpad=0.45,
         columnspacing=1.35,
-        borderpad=0.35,
-        labelspacing=0.22,
+        borderpad=0.22,
+        labelspacing=0.10,
         fontsize=11.0,
     )
     legend.get_frame().set_linewidth(0.65)
