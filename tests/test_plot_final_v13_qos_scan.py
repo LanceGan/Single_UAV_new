@@ -23,15 +23,44 @@ def test_qos_scan_infeasible_points_follow_constraint():
     }
     assert infeasible == {
         ("low", 2.0),
-        ("low", 4.0),
         ("medium", 2.0),
-        ("medium", 4.0),
         ("high", 2.0),
         ("high", 4.0),
     }
     for row in rows:
         expected = row["cmax_s"] <= row["qos_s"] + 1e-9
         assert bool(row["qos_feasible"]) is expected
+
+
+def test_qos_scan_uses_v15_scan_and_current_mixed_e2e_q5():
+    scan = qos_plot._load_scan_rows()
+    q5 = qos_plot._load_q5_rows()
+    assert qos_plot.SCAN_ROOT.name == (
+        "e5-official-v15-drm-qos-scan-1000ep-v1"
+    )
+    assert qos_plot.REFERENCE_ROOT.name == (
+        "e5-official-v15-e2e-v14-baseline-orders-v1"
+    )
+    assert {
+        row["source_kind"] for row in scan.values()
+    } == {"1000ep_qos_scan_v15_lookahead_on"}
+    assert {
+        row["lookahead_mode"] for row in scan.values()
+    } == {"Lookahead-On"}
+    assert {
+        row["source_kind"] for row in q5.values()
+    } == {"current_v15_mixed_e2e"}
+    assert {
+        level: row["lookahead_mode"]
+        for (_, level), row in q5.items()
+    } == {
+        "low": "Lookahead-On",
+        "medium": "Lookahead-On",
+        "high": "Lookahead-Off",
+    }
+    assert math.isclose(q5[(5.0, "low")]["task_time_s"], 542.3)
+    assert math.isclose(q5[(5.0, "medium")]["task_time_s"], 653.6)
+    assert math.isclose(q5[(5.0, "high")]["task_time_s"], 624.4)
 
 
 def test_qos_scan_annotation_labels_use_one_decimal():
