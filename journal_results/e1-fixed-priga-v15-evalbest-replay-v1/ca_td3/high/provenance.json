@@ -1,9 +1,9 @@
 {
   "method": "CA-TD3",
-  "source_method": "DRM-HO Lookahead-On eval_best",
+  "source_method": "DRM-HO Lookahead-Off eval_best",
   "level": "high",
-  "source_commit": "f23d25d",
-  "source_path": "origin/feat/win1:journal_results/e5-official-v15-relative-heading-seed1-speedfloor10-unified-reward-v1/win1/drm_ho/paper_lookahead/high/td3_bc/",
+  "source_run_dir": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/high",
+  "checkpoint": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/e5-official-v15-e2e-lookahead-off-v1/source_inputs/win2_bundle/E1_drm_ho_lookahead_off/high/actor_eval_best.pth",
   "fixed_priga_order": [
     1,
     8,
@@ -14,5 +14,6 @@
     2,
     3
   ],
-  "retraining": false
+  "retraining": false,
+  "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1"
 }

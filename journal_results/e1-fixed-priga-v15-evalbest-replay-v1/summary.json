@@ -1,6 +1,6 @@
 {
-  "schema_version": 1,
-  "experiment": "E1 fixed-PRIGA trajectory algorithms",
+  "schema_version": 2,
+  "experiment": "E1 fixed-v15-PRIGA trajectory algorithms",
   "fixed_orders": {
     "low": [
       1,
@@ -33,7 +33,8 @@
       3
     ]
   },
-  "selection": "Existing v15 eval_best actors replayed without retraining; MCO-A* deterministic strict replay; DRM-HO uses Lookahead-On eval_best.",
+  "selection": "Existing v15 eval_best actors replayed without retraining on the fixed v15 PRIGA order; MCO-A* deterministic strict replay. DRM-HO uses Lookahead-On at Low/Medium and Lookahead-Off at High, matching the official E2E selection.",
+  "average_uplink_rate_definition": "mean_upload_rate_mb_s from the evaluator (arithmetic mean over upload-active trajectory samples), matching the E2E table.",
   "records": [
     {
       "method_id": "ca_td3",
@@ -59,11 +60,11 @@
       "expected_upload_mb": 300.0,
       "task_time_s": 542.3000000000001,
       "transmission_delay_s": 108.60000000000001,
+      "objective_s": 650.9000000000001,
       "max_contiguous_outage_s": 2.447276010517117,
       "mean_uplink_rate_mb_s": 2.6857575037988464,
       "mean_upload_rate_mb_s": 2.7740722520180543,
-      "uploaded_over_delay_mb_s": 2.762430939226519,
-      "objective_s": 650.9000000000001
+      "uploaded_over_delay_mb_s": 2.762430939226519
     },
     {
       "method_id": "eega_td3",
@@ -89,11 +90,11 @@
       "expected_upload_mb": 300.0,
       "task_time_s": 766.1,
       "transmission_delay_s": 109.7,
+      "objective_s": 875.8000000000001,
       "max_contiguous_outage_s": 10.76751805221096,
       "mean_uplink_rate_mb_s": 2.7285942564465335,
       "mean_upload_rate_mb_s": 2.745280718903032,
-      "uploaded_over_delay_mb_s": 2.7347310847766635,
-      "objective_s": 875.8000000000001
+      "uploaded_over_delay_mb_s": 2.7347310847766635
     },
     {
       "method_id": "capud_ppo",
@@ -119,11 +120,11 @@
       "expected_upload_mb": 300.0,
       "task_time_s": 856.5,
       "transmission_delay_s": 113.9,
+      "objective_s": 970.4,
       "max_contiguous_outage_s": 7.838669180414975,
       "mean_uplink_rate_mb_s": 2.706147061266441,
       "mean_upload_rate_mb_s": 2.6430963684092412,
-      "uploaded_over_delay_mb_s": 2.633889376646181,
-      "objective_s": 970.4
+      "uploaded_over_delay_mb_s": 2.633889376646181
     },
     {
       "method_id": "sa_d3qn",
@@ -149,11 +150,11 @@
       "expected_upload_mb": 300.0,
       "task_time_s": 786.3000000000001,
       "transmission_delay_s": 112.7,
+      "objective_s": 899.0000000000001,
       "max_contiguous_outage_s": 10.816043294060886,
       "mean_uplink_rate_mb_s": 2.6252875786080407,
       "mean_upload_rate_mb_s": 2.6696632399287052,
-      "uploaded_over_delay_mb_s": 2.6619343389529724,
-      "objective_s": 899.0000000000001
+      "uploaded_over_delay_mb_s": 2.6619343389529724
     },
     {
       "method_id": "mco_astar",
@@ -179,11 +180,11 @@
       "expected_upload_mb": 300.0,
       "task_time_s": 421.20000000000005,
       "transmission_delay_s": 113.4,
+      "objective_s": 534.6,
       "max_contiguous_outage_s": 4.267121584974909,
       "mean_uplink_rate_mb_s": 2.6459609982285146,
       "mean_upload_rate_mb_s": 2.653539998563588,
-      "uploaded_over_delay_mb_s": 2.645502645502642,
-      "objective_s": 534.6
+      "uploaded_over_delay_mb_s": 2.645502645502642
     },
     {
       "method_id": "ca_td3",
@@ -209,11 +210,11 @@
       "expected_upload_mb": 700.0,
       "task_time_s": 653.6,
       "transmission_delay_s": 257.8,
+      "objective_s": 911.4000000000001,
       "max_contiguous_outage_s": 4.172337203058755,
       "mean_uplink_rate_mb_s": 2.670645425207553,
       "mean_upload_rate_mb_s": 2.7192921117942914,
-      "uploaded_over_delay_mb_s": 2.7152831652443754,
-      "objective_s": 911.4000000000001
+      "uploaded_over_delay_mb_s": 2.7152831652443754
     },
     {
       "method_id": "eega_td3",
@@ -239,11 +240,11 @@
       "expected_upload_mb": 700.0,
       "task_time_s": 1000.0,
       "transmission_delay_s": 281.40000000000003,
+      "objective_s": null,
       "max_contiguous_outage_s": 8.58046128475254,
       "mean_uplink_rate_mb_s": 2.644423301617533,
       "mean_upload_rate_mb_s": 2.4932209379683092,
-      "uploaded_over_delay_mb_s": 2.487562189054726,
-      "objective_s": null
+      "uploaded_over_delay_mb_s": 2.487562189054726
     },
     {
       "method_id": "capud_ppo",
@@ -269,11 +270,11 @@
       "expected_upload_mb": 700.0,
       "task_time_s": 364.70000000000005,
       "transmission_delay_s": 96.2,
+      "objective_s": null,
       "max_contiguous_outage_s": 2.494894637743212,
       "mean_uplink_rate_mb_s": 2.6554612276585603,
       "mean_upload_rate_mb_s": 2.6670527795993304,
-      "uploaded_over_delay_mb_s": 2.666437594074844,
-      "objective_s": null
+      "uploaded_over_delay_mb_s": 2.666437594074844
     },
     {
       "method_id": "sa_d3qn",
@@ -299,11 +300,11 @@
       "expected_upload_mb": 700.0,
       "task_time_s": 942.1,
       "transmission_delay_s": 268.3,
+      "objective_s": 1210.4,
       "max_contiguous_outage_s": 21.16738677938128,
       "mean_uplink_rate_mb_s": 2.6106796775093906,
       "mean_upload_rate_mb_s": 2.6132088940543308,
-      "uploaded_over_delay_mb_s": 2.6090197540067086,
-      "objective_s": 1210.4
+      "uploaded_over_delay_mb_s": 2.6090197540067086
     },
     {
       "method_id": "mco_astar",
@@ -329,11 +330,11 @@
       "expected_upload_mb": 700.0,
       "task_time_s": 445.90000000000003,
       "transmission_delay_s": 264.8,
+      "objective_s": 710.7,
       "max_contiguous_outage_s": 3.976849821407255,
       "mean_uplink_rate_mb_s": 2.6160721869278056,
       "mean_upload_rate_mb_s": 2.646251060481039,
-      "uploaded_over_delay_mb_s": 2.6435045317220527,
-      "objective_s": 710.7
+      "uploaded_over_delay_mb_s": 2.6435045317220527
     },
     {
       "method_id": "ca_td3",
@@ -357,13 +358,13 @@
       "expected_inspection_points": 8,
       "uploaded_mb": 1000.0,
       "expected_upload_mb": 1000.0,
-      "task_time_s": 683.8000000000001,
-      "transmission_delay_s": 379.0,
-      "max_contiguous_outage_s": 4.887309248361903,
-      "mean_uplink_rate_mb_s": 2.623588156408387,
-      "mean_upload_rate_mb_s": 2.6418062810103558,
-      "uploaded_over_delay_mb_s": 2.638522427440633,
-      "objective_s": 1062.8000000000002
+      "task_time_s": 624.4000000000001,
+      "transmission_delay_s": 369.90000000000003,
+      "objective_s": 994.3000000000002,
+      "max_contiguous_outage_s": 3.9303422721874504,
+      "mean_uplink_rate_mb_s": 2.6836359354668735,
+      "mean_upload_rate_mb_s": 2.7061289756152593,
+      "uploaded_over_delay_mb_s": 2.703433360367667
     },
     {
       "method_id": "eega_td3",
@@ -389,11 +390,11 @@
       "expected_upload_mb": 1000.0,
       "task_time_s": 340.1,
       "transmission_delay_s": 163.9,
+      "objective_s": null,
       "max_contiguous_outage_s": 2.9707416681754992,
       "mean_uplink_rate_mb_s": 2.6435261257119107,
       "mean_upload_rate_mb_s": 2.7026255168659024,
-      "uploaded_over_delay_mb_s": 2.699120276754118,
-      "objective_s": null
+      "uploaded_over_delay_mb_s": 2.699120276754118
     },
     {
       "method_id": "capud_ppo",
@@ -419,11 +420,11 @@
       "expected_upload_mb": 1000.0,
       "task_time_s": 1000.0,
       "transmission_delay_s": 292.1,
+      "objective_s": null,
       "max_contiguous_outage_s": 11.121208229213968,
       "mean_uplink_rate_mb_s": 2.6096195398754136,
       "mean_upload_rate_mb_s": 2.543371268905692,
-      "uploaded_over_delay_mb_s": 2.5402259500171174,
-      "objective_s": null
+      "uploaded_over_delay_mb_s": 2.5402259500171174
     },
     {
       "method_id": "sa_d3qn",
@@ -449,11 +450,11 @@
       "expected_upload_mb": 1000.0,
       "task_time_s": 806.6,
       "transmission_delay_s": 385.8,
+      "objective_s": 1192.4,
       "max_contiguous_outage_s": 9.198891573562113,
       "mean_uplink_rate_mb_s": 2.5698372221050882,
       "mean_upload_rate_mb_s": 2.5950533849701483,
-      "uploaded_over_delay_mb_s": 2.592016588906169,
-      "objective_s": 1192.4
+      "uploaded_over_delay_mb_s": 2.592016588906169
     },
     {
       "method_id": "mco_astar",
@@ -479,11 +480,11 @@
       "expected_upload_mb": 1000.0,
       "task_time_s": 140.3,
       "transmission_delay_s": 79.10000000000001,
+      "objective_s": null,
       "max_contiguous_outage_s": 3.5332437813505506,
       "mean_uplink_rate_mb_s": 2.5590294408075644,
       "mean_upload_rate_mb_s": 2.6702340035003505,
-      "uploaded_over_delay_mb_s": 2.66920112386313,
-      "objective_s": null
+      "uploaded_over_delay_mb_s": 2.66920112386313
     }
   ]
 }

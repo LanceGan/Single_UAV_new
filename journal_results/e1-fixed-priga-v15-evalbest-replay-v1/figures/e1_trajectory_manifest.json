@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "experiment": "E1 fixed-PRIGA trajectory executors",
   "source_summary": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e1-fixed-priga-v15-evalbest-replay-v1/summary.json",
   "fixed_orders": {
@@ -33,6 +33,11 @@
       2,
       3
     ]
+  },
+  "drm_ho_variants": {
+    "low": "Lookahead-On",
+    "medium": "Lookahead-On",
+    "high": "Lookahead-Off"
   },
   "figures": [
     {
