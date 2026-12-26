@@ -26,25 +26,41 @@ from evaluate_policy import (
     load_run_context,
     selection_key,
 )
-from jl_lookahead_scan_profiles import training_profiles_for_level
+from jl_lookahead_scan_profiles import (
+    DATA_LEVELS,
+    DEFAULT_J,
+    DEFAULT_L,
+    profiles_for_level,
+    training_profiles_for_level,
+)
 from simulation_protocol import PROTOCOL
 
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_RUN_ROOT = (
-    ROOT
-    / "journal_results"
-    / "jl-lookahead-scan-v15-high-halfstep-100ep-v1"
-)
+LEVEL = "high"
+DEFAULT_RUN_ROOTS = {
+    level: (
+        ROOT
+        / "journal_results"
+        / f"jl-lookahead-scan-v15-{level}-halfstep-100ep-v1"
+    )
+    for level in DATA_LEVELS
+}
+DEFAULT_RUN_ROOT = DEFAULT_RUN_ROOTS[LEVEL]
 E2E_REFERENCE_SUMMARY = (
     ROOT
     / "journal_results"
     / "e5-official-v15-e2e-v14-baseline-orders-v1"
     / "summary.json"
 )
-LEVEL = "high"
 EVAL_INTERVAL = 25
 EPISODES = 100
+DEFAULT_PROFILE_ID = f"J{DEFAULT_J}_L{DEFAULT_L}"
+E2E_LOOKAHEAD_MODE = {
+    "low": "Lookahead-On",
+    "medium": "Lookahead-On",
+    "high": "Lookahead-Off",
+}
 
 
 def formal_eval_config(training_config: dict) -> dict:
@@ -62,25 +78,35 @@ def _candidate_episodes() -> tuple[int, ...]:
     return tuple(range(EVAL_INTERVAL, EPISODES + 1, EVAL_INTERVAL))
 
 
-def e2e_high_reference_report() -> dict:
+def e2e_reference_report(level: str = LEVEL) -> dict:
+    if level not in DATA_LEVELS:
+        raise ValueError(f"unsupported data level: {level!r}")
     payload = json.loads(
         E2E_REFERENCE_SUMMARY.read_text(encoding="utf-8")
     )
     selection = payload.get("drm_ho_selection") or {}
-    if selection.get(LEVEL) != "Lookahead-Off":
+    expected_mode = E2E_LOOKAHEAD_MODE[level]
+    if selection.get(level) != expected_mode:
         raise ValueError(
-            "current E2E High reference is expected to be Lookahead-Off"
+            f"current E2E {level.capitalize()} reference is expected to be "
+            f"{expected_mode}"
         )
     record = next(
-        item
-        for item in payload["records"]
-        if item.get("method_id") == "drm_ho"
-        and item.get("level") == LEVEL
+        (
+            item
+            for item in payload["records"]
+            if item.get("method_id") == "drm_ho"
+            and item.get("level") == level
+        ),
+        None,
     )
+    if record is None:
+        raise ValueError(f"missing DRM-HO E2E reference for {level!r}")
     return {
         "episode": None,
         "source_kind": "current_v15_e2e_reference",
-        "lookahead_mode": "Lookahead-Off",
+        "lookahead_mode": expected_mode,
+        "source_eval_best_episode": record.get("eval_best_episode"),
         "success": bool(record["success"]),
         "mission_complete": bool(record["mission_complete"]),
         "qos_feasible": bool(record["qos_feasible"]),
@@ -109,6 +135,10 @@ def e2e_high_reference_report() -> dict:
         "source": record["source"],
         "source_summary": str(E2E_REFERENCE_SUMMARY.resolve()),
     }
+
+
+def e2e_high_reference_report() -> dict:
+    return e2e_reference_report("high")
 
 
 def _actor_path(run_dir: Path, episode: int) -> Path:
@@ -158,45 +188,72 @@ def evaluate_profile(
     profile,
     episodes: tuple[int, ...],
     *,
+    level: str = LEVEL,
     eval_best_only: bool = False,
 ) -> dict:
+    if level not in DATA_LEVELS:
+        raise ValueError(f"unsupported data level: {level!r}")
     run_dir = (
         run_root
         / profile.profile_id
         / "paper_lookahead"
-        / LEVEL
+        / level
         / "td3_bc"
     )
+    if eval_best_only and profile.profile_id == DEFAULT_PROFILE_ID:
+        reference = e2e_reference_report(level)
+        if profile.training_required:
+            formal_root = run_dir / "formal_eval_eval_best_only"
+        else:
+            formal_root = (
+                run_root
+                / profile.profile_id
+                / "e2e_reference"
+                / level
+                / "formal_eval_eval_best_only"
+            )
+        formal_root.mkdir(parents=True, exist_ok=True)
+        (formal_root / "metrics.json").write_text(
+            json.dumps(reference, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        training_config_path = run_dir / "run_config.json"
+        training_protocol_version = None
+        if training_config_path.is_file():
+            training_config = json.loads(
+                training_config_path.read_text(encoding="utf-8")
+            )
+            training_protocol_version = training_config.get(
+                "protocol_version"
+            )
+        return {
+            "profile_id": profile.profile_id,
+            "run_dir": str(run_dir.resolve()),
+            "artifact_dir": str(formal_root.resolve()),
+            "training_protocol_version": training_protocol_version,
+            "evaluation_protocol_version": PROTOCOL.version,
+            "evaluation_delta_t_s": PROTOCOL.delta_t_s,
+            "evaluation_horizon_steps": PROTOCOL.horizon_steps,
+            "source_eval_best_episode": reference.get(
+                "source_eval_best_episode"
+            ),
+            "source_kind": "current_v15_e2e_reference",
+            "lookahead_mode": reference["lookahead_mode"],
+            "selected_episode": None,
+            "selected_metrics": reference,
+            "candidates": [],
+        }
     training_config_path = run_dir / "run_config.json"
     if not training_config_path.is_file():
         raise FileNotFoundError(training_config_path)
     training_config = json.loads(
         training_config_path.read_text(encoding="utf-8")
     )
-    if eval_best_only and profile.profile_id == "J8_L5":
-        reference = e2e_high_reference_report()
-        formal_root = run_dir / "formal_eval_eval_best_only"
-        formal_root.mkdir(parents=True, exist_ok=True)
-        (formal_root / "metrics.json").write_text(
-            json.dumps(reference, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
+    if not profile.training_required:
+        raise ValueError(
+            f"{profile.profile_id} is reference-only for {level}; "
+            "run with --eval-best-only"
         )
-        return {
-            "profile_id": profile.profile_id,
-            "run_dir": str(run_dir.resolve()),
-            "training_protocol_version": training_config.get(
-                "protocol_version"
-            ),
-            "evaluation_protocol_version": PROTOCOL.version,
-            "evaluation_delta_t_s": PROTOCOL.delta_t_s,
-            "evaluation_horizon_steps": PROTOCOL.horizon_steps,
-            "source_eval_best_episode": None,
-            "source_kind": "current_v15_e2e_reference",
-            "lookahead_mode": "Lookahead-Off",
-            "selected_episode": None,
-            "selected_metrics": reference,
-            "candidates": [],
-        }
     formal_config = formal_eval_config(training_config)
     candidate_reports = []
     selected_report = None
@@ -352,9 +409,14 @@ def evaluate_profile(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--level",
+        choices=DATA_LEVELS,
+        default=LEVEL,
+    )
+    parser.add_argument(
         "--run-root",
         type=Path,
-        default=DEFAULT_RUN_ROOT,
+        default=None,
     )
     parser.add_argument(
         "--profiles",
@@ -367,8 +429,16 @@ def main() -> None:
         help="evaluate only the original saved eval_best actor of each run",
     )
     args = parser.parse_args()
-    run_root = args.run_root.resolve()
-    profiles = list(training_profiles_for_level(LEVEL))
+    run_root = (
+        args.run_root
+        if args.run_root is not None
+        else DEFAULT_RUN_ROOTS[args.level]
+    ).resolve()
+    profiles = list(
+        profiles_for_level(args.level)
+        if args.eval_best_only
+        else training_profiles_for_level(args.level)
+    )
     if args.profiles:
         selected = set(args.profiles)
         profiles = [
@@ -388,13 +458,14 @@ def main() -> None:
                 run_root,
                 profile,
                 episodes,
+                level=args.level,
                 eval_best_only=args.eval_best_only,
             )
         )
     summary = {
         "schema_version": 1,
         "run_root": str(run_root),
-        "level": LEVEL,
+        "level": args.level,
         "evaluation_mode": (
             "original_eval_best_only"
             if args.eval_best_only
@@ -402,7 +473,7 @@ def main() -> None:
         ),
         "training_protocol_version": (
             results[0]["training_protocol_version"]
-            if results and "training_protocol_version" in results[0]
+            if results and results[0].get("training_protocol_version")
             else "paper-final-v15-formal-halfstep-0p5s-2000step-v1"
         ),
         "evaluation_protocol": PROTOCOL.as_dict(),

@@ -10,12 +10,14 @@ from simulation_protocol_v16_config import OVERRIDES as V16_OVERRIDES
 
 SCHEMA_VERSION = "jl-lookahead-scan-icc-v1"
 DATA_LEVEL = "medium"
-DATA_LEVELS = ("medium", "high")
+DATA_LEVELS = ("low", "medium", "high")
 EVAL_INTERVAL = 25
 SENSITIVITY_EPISODES = 100
 SEED = 1
+FROZEN_LOW_ORDER = (1, 8, 6, 5, 3, 2, 7, 4)
 FROZEN_MEDIUM_ORDER = (1, 8, 6, 5, 4, 7, 2, 3)
 FROZEN_ORDERS_BY_LEVEL = {
+    "low": FROZEN_LOW_ORDER,
     "medium": FROZEN_MEDIUM_ORDER,
     "high": (1, 8, 6, 5, 4, 7, 2, 3),
 }
@@ -85,7 +87,7 @@ def _profile(
     level: str,
 ) -> JLScanProfile:
     is_default = (j, l) == (DEFAULT_J, DEFAULT_L)
-    default_is_external_reference = level == "medium" and is_default
+    default_is_external_reference = level in ("low", "medium") and is_default
     if is_default:
         sweep = "default"
         role = (
@@ -165,14 +167,33 @@ TRAINING_PROFILE_IDS = tuple(
     profile.profile_id for profile in TRAINING_PROFILES
 )
 
-# Frozen reference point for the sensitivity plots.  This is the official
-# Medium DRM-HO Lookahead-On E2E result with J=8 and L=5; it is reused rather
-# than retrained in this study.
+# Frozen reference points for the sensitivity plots.  Low and Medium reuse the
+# official DRM-HO Lookahead-On E2E results with J=8 and L=5 rather than
+# retraining these points in this study.
+DEFAULT_LOW_REFERENCE = {
+    "profile_id": f"J{DEFAULT_J}_L{DEFAULT_L}",
+    "data_level": "low",
+    "lookahead_directions": DEFAULT_J,
+    "lookahead_samples": DEFAULT_L,
+    "lookahead_mode": "Lookahead-On",
+    "training_required": False,
+    "training_episodes": None,
+    "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1",
+    "eval_best_episode": None,
+    "objective_s": 650.9,
+    "max_contiguous_outage_s": 2.447276010517117,
+    "mean_upload_rate_mb_s": 2.7740722520180543,
+    "mean_uplink_rate_all_samples_mb_s": 2.6857575037988464,
+    "source": "Official E2E Low DRM-HO Lookahead-On formal result",
+}
 DEFAULT_REFERENCE = {
     "profile_id": f"J{DEFAULT_J}_L{DEFAULT_L}",
     "data_level": DATA_LEVEL,
     "lookahead_directions": DEFAULT_J,
     "lookahead_samples": DEFAULT_L,
+    "lookahead_mode": "Lookahead-On",
+    "training_required": False,
+    "training_episodes": None,
     "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1",
     "eval_best_episode": 1150,
     "objective_s": 911.4,
@@ -182,12 +203,14 @@ DEFAULT_REFERENCE = {
     "source": "Official E2E Medium DRM-HO Lookahead-On formal result",
 }
 DEFAULT_REFERENCE_BY_LEVEL = {
+    "low": DEFAULT_LOW_REFERENCE,
     "medium": DEFAULT_REFERENCE,
     "high": {
         "profile_id": f"J{DEFAULT_J}_L{DEFAULT_L}",
         "data_level": "high",
         "lookahead_directions": DEFAULT_J,
         "lookahead_samples": DEFAULT_L,
+        "lookahead_mode": "Lookahead-Off",
         "training_required": True,
         "training_episodes": SENSITIVITY_EPISODES,
         "note": (
@@ -243,12 +266,19 @@ def validate_profiles() -> None:
             raise ValueError(f"{level} J/L scan coordinate matrix drifted")
         if len(profiles) != 14:
             raise ValueError(f"{level} J/L scan must contain 14 points")
+    if len(TRAINING_PROFILES_BY_LEVEL["low"]) != 13:
+        raise ValueError("Low scan must contain 13 new runs")
     if len(TRAINING_PROFILES_BY_LEVEL["medium"]) != 13:
         raise ValueError("Medium scan must contain 13 new runs")
     if len(TRAINING_PROFILES_BY_LEVEL["high"]) != 14:
         raise ValueError("High scan must train all 14 equal-budget points")
-    if default_profile().training_required:
-        raise ValueError("J=8, L=5 must reuse the official E2E reference")
+    if (
+        default_profile("low").training_required
+        or default_profile("medium").training_required
+    ):
+        raise ValueError(
+            "Low/Medium J=8, L=5 must reuse the official E2E reference"
+        )
     if not default_profile("high").training_required:
         raise ValueError("High J=8, L=5 must be trained inside the scan")
     if (

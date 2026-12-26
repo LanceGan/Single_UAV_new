@@ -4,10 +4,14 @@ import math
 from pathlib import Path
 
 from evaluate_jl_lookahead_scan_formal import (
+    DEFAULT_PROFILE_ID,
     _candidate_episodes,
     e2e_high_reference_report,
+    e2e_reference_report,
+    evaluate_profile,
     formal_eval_config,
 )
+from jl_lookahead_scan_profiles import get_profile
 from simulation_protocol import PROTOCOL
 
 
@@ -68,3 +72,49 @@ def test_j8_l5_reference_reuses_current_mixed_high_e2e():
         report["max_contiguous_outage_s"],
         3.9303422721874504,
     )
+
+
+def test_low_and_medium_reference_reports_use_lookahead_on_e2e():
+    low = e2e_reference_report("low")
+    assert low["lookahead_mode"] == "Lookahead-On"
+    assert math.isclose(low["task_time_s"], 542.3)
+    assert math.isclose(low["transmission_delay_s"], 108.6)
+    assert math.isclose(
+        low["max_contiguous_outage_s"],
+        2.447276010517117,
+    )
+    medium = e2e_reference_report("medium")
+    assert medium["lookahead_mode"] == "Lookahead-On"
+    assert math.isclose(medium["task_time_s"], 653.6)
+    assert math.isclose(medium["transmission_delay_s"], 257.8)
+    assert math.isclose(
+        medium["max_contiguous_outage_s"],
+        4.172337203058755,
+    )
+
+
+def test_reference_only_profiles_write_metrics_without_training_actor(
+    tmp_path,
+):
+    for level in ("low", "medium"):
+        profile = get_profile(DEFAULT_PROFILE_ID, level=level)
+        result = evaluate_profile(
+            tmp_path / level,
+            profile,
+            _candidate_episodes(),
+            level=level,
+            eval_best_only=True,
+        )
+        assert result["source_kind"] == "current_v15_e2e_reference"
+        assert result["lookahead_mode"] == "Lookahead-On"
+        artifact = Path(result["artifact_dir"]) / "metrics.json"
+        assert artifact.is_file()
+        assert not (
+            tmp_path
+            / level
+            / DEFAULT_PROFILE_ID
+            / "paper_lookahead"
+            / level
+            / "td3_bc"
+            / "models"
+        ).exists()

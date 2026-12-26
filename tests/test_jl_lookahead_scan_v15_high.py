@@ -155,13 +155,53 @@ def test_halfstep_changes_only_v15_slot_and_horizon(tmp_path):
     )
 
 
-def test_formal_style_is_restricted_to_high(tmp_path):
-    with pytest.raises(ValueError, match="restricted to High"):
-        runner.build_jobs(
-            output_root=tmp_path,
-            level="medium",
-            protocol_style="v15-formal",
-        )
+@pytest.mark.parametrize("level", ["low", "medium"])
+def test_low_and_medium_halfstep_scans_reuse_e2e_reference(
+    tmp_path,
+    level,
+):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        level=level,
+        protocol_style="v15-formal-halfstep",
+        device="cpu",
+    )
+    assert len(jobs) == 13
+    assert "J8_L5" not in {job.profile_id for job in jobs}
+    assert all(job.level == level for job in jobs)
+    assert all(
+        job.command[job.command.index("--total_steps") + 1] == "2000"
+        for job in jobs
+    )
+    assert all(
+        job.command[job.command.index("--data_level") + 1] == level
+        for job in jobs
+    )
+    manifest = runner.build_manifest(jobs, device="cpu")
+    assert manifest["data_level"] == level
+    assert manifest["scan"]["new_training_points"] == 13
+    assert manifest["default_reference"]["training_required"] is False
+    assert "not retrained" in manifest["training_contract"][
+        "baseline_reference"
+    ]
+    assert "V15 formal half-step" in manifest["training_contract"][
+        "comparability_note"
+    ]
+
+
+def test_low_and_medium_formal_scans_keep_level_specific_orders(tmp_path):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        level="low",
+        protocol_style="v15-formal",
+    )
+    first = jobs[0]
+    assert first.order == (1, 8, 6, 5, 3, 2, 7, 4)
+    assert (
+        first.command[first.command.index("--order") + 1]
+        == "1,8,6,5,3,2,7,4"
+    )
+    assert first.command[first.command.index("--total_steps") + 1] == "10000"
 
 
 def test_formal_config_matcher_accepts_expected_high_fields(tmp_path):

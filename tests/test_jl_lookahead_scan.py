@@ -46,15 +46,18 @@ def test_matrix_matches_confirmed_j_and_l_values():
 
 
 def test_icc_style_protocol_values_are_frozen():
-    assert DATA_LEVELS == ("medium", "high")
+    assert DATA_LEVELS == ("low", "medium", "high")
     assert PROTOCOL_ICC.delta_t_s == 0.5
     assert PROTOCOL_ICC.horizon_steps == 2000
     assert PROTOCOL_ICC.acceptance_radius_m == 20.0
     assert PROTOCOL_ICC.arrival_mode == "segment"
     assert DEFAULT_REFERENCE["lookahead_directions"] == 8
     assert DEFAULT_REFERENCE["lookahead_samples"] == 5
+    assert sum(EXPECTED_PAYLOADS_BY_LEVEL["low"]) == 300.0
     assert sum(EXPECTED_PAYLOADS_BY_LEVEL["medium"]) == 700.0
     assert sum(EXPECTED_PAYLOADS_BY_LEVEL["high"]) == 1000.0
+    assert FROZEN_ORDERS_BY_LEVEL["low"] == (1, 8, 6, 5, 3, 2, 7, 4)
+    assert FROZEN_ORDERS_BY_LEVEL["medium"] == (1, 8, 6, 5, 4, 7, 2, 3)
     assert FROZEN_ORDERS_BY_LEVEL["high"] == (1, 8, 6, 5, 4, 7, 2, 3)
 
 

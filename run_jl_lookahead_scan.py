@@ -209,11 +209,6 @@ def build_jobs(
         raise ValueError(f"unsupported data level: {level!r}")
     if protocol_style not in PROTOCOL_STYLES:
         raise ValueError(f"unsupported protocol style: {protocol_style!r}")
-    if (
-        protocol_style.startswith("v15-formal")
-        and level != "high"
-    ):
-        raise ValueError("v15-formal scan is restricted to High data level")
     if episodes is not None and int(episodes) <= 0:
         raise ValueError("episodes must be positive")
     if int(eval_interval) <= 0:
@@ -325,6 +320,30 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
         "simulation_protocol_v16_config.py",
         "simulation_protocol_v17_config.py",
     )
+    configuration_description = (
+        "DRM-HO V15 formal configuration with 0.5 s slots and "
+        "2000-step horizon; acceptance, reward, exploration, and "
+        "all other settings remain V15 formal"
+        if protocol_style == "v15-formal-halfstep"
+        else
+        "DRM-HO V15 formal configuration: 0.1 s slots, "
+        "10000-step horizon, 10 m endpoint acceptance, formal V15 "
+        "reward and scheduled adaptive exploration"
+        if protocol_style == "v15-formal"
+        else
+        "Current DRM-HO ICC-style canonical command: v16 ICC "
+        "kinematics, 0.5 s slots, 2000-step horizon, 20 m segment "
+        "acceptance, ICC adaptive exploration, positive net progress"
+    )
+    style_label = (
+        "V15 formal half-step configuration (0.5 s / 2000 steps)"
+        if protocol_style == "v15-formal-halfstep"
+        else
+        "V15 formal configuration (0.1 s / 10000 steps)"
+        if protocol_style == "v15-formal"
+        else
+        "ICC-style configuration"
+    )
     return {
         "schema": SCHEMA_VERSION,
         "protocol_style": protocol_style,
@@ -356,46 +375,24 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
                 "lookahead_samples",
                 "map_neighborhood_steps",
             ],
-            "configuration": (
-                "DRM-HO V15 formal configuration with 0.5 s slots and "
-                "2000-step horizon; acceptance, reward, exploration, and "
-                "all other settings remain V15 formal"
-                if protocol_style == "v15-formal-halfstep"
-                else
-                "DRM-HO V15 formal configuration: 0.1 s slots, "
-                "10000-step horizon, 10 m endpoint acceptance, formal V15 "
-                "reward and scheduled adaptive exploration"
-                if protocol_style == "v15-formal"
-                else
-                "Current DRM-HO ICC-style canonical command: v16 ICC "
-                "kinematics, 0.5 s slots, 2000-step horizon, 20 m segment "
-                "acceptance, ICC adaptive exploration, positive net progress"
-            ),
+            "configuration": configuration_description,
             "baseline_reference": (
-                "J=8, L=5 reuses the official E2E Medium DRM-HO "
-                "Lookahead-On formal result and is not retrained"
-                if level == "medium"
+                f"J=8, L=5 reuses the official E2E "
+                f"{level.capitalize()} DRM-HO Lookahead-On formal result "
+                "and is not retrained"
+                if level in ("low", "medium")
                 else
                 "J=8, L=5 is trained inside the High scan because the "
                 "official E2E High DRM-HO arm uses Lookahead-Off"
             ),
             "comparability_note": (
-                "The 13 new Medium scan points share one 100-episode "
-                "ICC-style configuration; J=8, L=5 is a separate formal "
-                "E2E reference."
-                if level == "medium"
+                f"The 13 new {level.capitalize()} scan points share one "
+                f"100-episode {style_label}; J=8, L=5 is a separate "
+                "formal E2E reference."
+                if level in ("low", "medium")
                 else
                 "All 14 High scan points share the same 100-episode "
-                + (
-                    "V15 formal half-step configuration "
-                    "(0.5 s / 2000 steps) and form an equal-budget scan."
-                    if protocol_style == "v15-formal-halfstep"
-                    else
-                    "V15 formal configuration and form an equal-budget scan."
-                    if protocol_style == "v15-formal"
-                    else
-                    "ICC-style configuration and form an equal-budget scan."
-                )
+                f"{style_label} and form an equal-budget scan."
             ),
         },
         "profiles": [profile.as_dict() for profile in profiles],
@@ -656,7 +653,10 @@ def main() -> None:
         nargs="+",
         choices=[profile.profile_id for profile in ALL_PROFILES],
         default=None,
-        help="subset of scan point IDs; J8_L5 is reference-only for Medium",
+        help=(
+            "subset of scan point IDs; J8_L5 is reference-only for "
+            "Low and Medium"
+        ),
     )
     parser.add_argument(
         "--episodes",
@@ -680,13 +680,16 @@ def main() -> None:
             output_root = (
                 ROOT
                 / "journal_results"
-                / "jl-lookahead-scan-v15-high-halfstep-100ep-v1"
+                / (
+                    "jl-lookahead-scan-v15-"
+                    f"{args.level}-halfstep-100ep-v1"
+                )
             )
         elif args.protocol_style == "v15-formal":
             output_root = (
                 ROOT
                 / "journal_results"
-                / "jl-lookahead-scan-v15-high-100ep-v1"
+                / f"jl-lookahead-scan-v15-{args.level}-100ep-v1"
             )
         elif args.level == DATA_LEVEL:
             output_root = DEFAULT_OUTPUT_ROOT
