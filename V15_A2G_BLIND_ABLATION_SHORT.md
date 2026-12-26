@@ -1,4 +1,8 @@
-# v15 A2G-Blind Short Ablation
+# v15 A2G-Blind Short Ablation (Superseded)
+
+> The current requested run is the 3000-episode half-step formal ablation in
+> `V15_A2G_BLIND_HALFSTEP_3000EP.md`. This file remains only as provenance
+> for the earlier 100-episode short check.
 
 ## Scope
 

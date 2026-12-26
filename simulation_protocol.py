@@ -206,11 +206,37 @@ elif RUNTIME_PROTOCOL_VERSION == "v15":
     from simulation_protocol_v15_config import OVERRIDES as _V15_OVERRIDES
 
     PROTOCOL = load_protocol(overrides=_V15_OVERRIDES)
+elif RUNTIME_PROTOCOL_VERSION == "v17":
+    from simulation_protocol_v17_config import OVERRIDES as _V17_OVERRIDES
+
+    PROTOCOL = load_protocol(overrides=_V17_OVERRIDES)
 else:
     raise RuntimeError(
-        "SIMULATION_PROTOCOL_VERSION must be 'v14' or 'v15', got "
+        "SIMULATION_PROTOCOL_VERSION must be 'v14', 'v15', or 'v17', got "
         f"{RUNTIME_PROTOCOL_VERSION!r}"
     )
+
+
+def runtime_protocol(
+    map_directory: str | Path | None = None,
+) -> SimulationProtocol:
+    """Return the explicitly selected runtime protocol for a map directory."""
+    if RUNTIME_PROTOCOL_VERSION == "v14":
+        return load_protocol(map_directory=map_directory)
+    if RUNTIME_PROTOCOL_VERSION == "v15":
+        from simulation_protocol_v15_config import OVERRIDES as overrides
+    elif RUNTIME_PROTOCOL_VERSION == "v17":
+        from simulation_protocol_v17_config import OVERRIDES as overrides
+    else:
+        raise RuntimeError(
+            f"unsupported runtime protocol: {RUNTIME_PROTOCOL_VERSION}"
+        )
+    return load_protocol(
+        map_directory=map_directory,
+        overrides=overrides,
+    )
+
+
 INSPECTION_XY_M = np.asarray(PROTOCOL.inspection_xy_m, dtype=float)
 PAYLOADS_MB = {
     level: PROTOCOL.payloads(level)

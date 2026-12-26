@@ -67,8 +67,8 @@ PAPER_LOOKAHEAD_A2G_BLIND_STATE_SCHEMA = (
     "pending payload, current contiguous outage usage, zero A2G SNR "
     "placeholder, G2A outage probability, safest-G2A lookahead direction xy, "
     "and zero A2G lookahead direction placeholders; G2A lookahead uses eight "
-    "directions and five samples per direction while the A2G map is never "
-    "queried"
+    "directions and five samples per direction; no A2G lookahead query is "
+    "issued, while physical uplink simulation still uses the A2G channel"
 )
 A2G_BLIND_STATE_SCHEMA = ("v4-max-contiguous-blind: uav xy, target-minus-uav xy, pending payload, "
                           "current contiguous outage usage, "
@@ -315,7 +315,10 @@ def load_run_context(
     if target_total_steps <= 0:
         raise ValueError("total_steps must be positive")
     if final and policy_interval_s is None:
-        target_policy_interval = 0.1
+        # Default policy cadence follows the active frozen/formal protocol.
+        # This is 0.1 s under V15 evaluation and 0.5 s under V17 half-step
+        # training so internal deterministic evaluation remains executable.
+        target_policy_interval = PROTOCOL.delta_t_s
     else:
         target_policy_interval = float(
             source_delta_t if policy_interval_s is None else policy_interval_s

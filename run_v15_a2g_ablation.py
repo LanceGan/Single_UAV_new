@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the v15 A2G-blind short ablation with the fixed PRIGA order."""
+"""Run the V15 A2G-blind half-step 3000-episode ablation."""
 
 from __future__ import annotations
 
@@ -31,18 +31,19 @@ from lookahead_ablation_profiles import (
     FROZEN_PRIGA_ORDERS,
 )
 from simulation_protocol_v15 import PROTOCOL_V15
+from simulation_protocol_v17 import PROTOCOL_V17
 from training_config import build_output_paths
 
 
 ROOT = Path(__file__).resolve().parent
-SCHEMA_VERSION = "drm-a2g-ablation-v15-short-v1"
-DEFAULT_EPISODES = 100
+SCHEMA_VERSION = "drm-a2g-ablation-v15-halfstep-3000-v1"
+DEFAULT_EPISODES = int(PROTOCOL_V15.training_episodes)
 DEFAULT_EVAL_INTERVAL = 25
 SEED = int(PROTOCOL_V15.training_seed)
 DEFAULT_OUTPUT_ROOT = (
     ROOT
     / "journal_results"
-    / "e5-official-v15-a2g-blind-ablation-short-100ep-v1"
+    / "e5-official-v15-a2g-blind-halfstep-3000ep-v1"
 )
 RUN_LABEL = "drm_ho_v15_a2g_blind"
 REQUIRED_COMPLETION_FILES = (
@@ -97,7 +98,7 @@ def _build_command(
         "--episodes",
         str(int(episodes)),
         "--total_steps",
-        str(PROTOCOL_V15.horizon_steps),
+        str(PROTOCOL_V17.horizon_steps),
         "--outage_max_s",
         str(PROTOCOL_V15.outage_budget_s),
         "--qos_enforcement",
@@ -116,6 +117,7 @@ def _build_command(
         *navigation_cli_args(profile),
         *reward_cli_args(profile),
         "--a2g_blind",
+        "--save_eval_checkpoints",
         "--device",
         device,
     ]
@@ -172,14 +174,21 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
         "Train_SINR.py",
         "evaluate_policy.py",
         "final_launch_profiles_v15.py",
+        "evaluate_v15_a2g_blind_formal.py",
         "run_v15_a2g_ablation.py",
         "simulation_protocol_v15.py",
         "simulation_protocol_v15_config.py",
+        "simulation_protocol_v17.py",
+        "simulation_protocol_v17_config.py",
     )
     return {
         "schema": SCHEMA_VERSION,
-        "protocol_version": PROTOCOL_V15.version,
-        "protocol": PROTOCOL_V15.as_dict(),
+        "protocol_version": PROTOCOL_V17.version,
+        "protocol": PROTOCOL_V17.as_dict(),
+        "training_protocol_version": PROTOCOL_V17.version,
+        "training_protocol": PROTOCOL_V17.as_dict(),
+        "evaluation_protocol_version": PROTOCOL_V15.version,
+        "evaluation_protocol": PROTOCOL_V15.as_dict(),
         "seed": SEED,
         "episodes": jobs[0].episodes if jobs else DEFAULT_EPISODES,
         "eval_interval": (
@@ -199,7 +208,7 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
             "profile": profile_metadata(DRM_HO_V15_PROFILE),
             "source": (
                 "Official v15 end-to-end DRM-HO results at the matching "
-                "data level; not retrained in this short ablation"
+                "data level; not retrained in this A2G-blind ablation"
             ),
         },
         "controlled_removals": [
@@ -219,9 +228,10 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
             "v15 navigation, exploration, terminal and optimizer settings",
         ],
         "budget_note": (
-            "A2G-blind is a 100-episode short ablation matching the prior "
-            "v14 blind convention; its visible reference is the official "
-            "v15 e2e DRM-HO result."
+            "A2G-blind trains for 3000 episodes under the V15 formal profile "
+            "with only the training discretization changed to 0.5 s / 2000 "
+            "steps. The final eval_best actor is re-ranked under the original "
+            "V15 formal 0.1 s / 10000-step deterministic evaluation protocol."
         ),
         "device": device,
         "code_files_sha256": {
@@ -271,7 +281,7 @@ def inspect_existing_job(job: Job) -> dict:
         return {"status": "invalid_json", "missing": []}
     expected_profile = DRM_HO_V15_A2G_BLIND_PROFILE
     config_ok = (
-        config.get("protocol_version") == PROTOCOL_V15.version
+        config.get("protocol_version") == PROTOCOL_V17.version
         and config.get("protocol_mode") == "final"
         and config.get("data_level") == job.level
         and config.get("payloads_mb")
@@ -280,7 +290,11 @@ def inspect_existing_job(job: Job) -> dict:
         and int(config.get("episodes", -1)) == job.episodes
         and int(config.get("eval_interval", -1)) == job.eval_interval
         and int(config.get("seed", -1)) == SEED
+        and int(config.get("total_steps", -1)) == PROTOCOL_V17.horizon_steps
+        and abs(float(config.get("delta_t_s", -1.0)) - PROTOCOL_V17.delta_t_s)
+        < 1e-12
         and int(config.get("state_dim", -1)) == 12
+        and config.get("a2g_blind") is True
         and config.get("state_schema")
         == PAPER_LOOKAHEAD_A2G_BLIND_STATE_SCHEMA
         and config.get("map_hashes") == _map_hashes()
@@ -344,7 +358,7 @@ def _execute(job: Job) -> dict:
     env = os.environ.copy()
     env.update(
         {
-            "SIMULATION_PROTOCOL_VERSION": "v15",
+            "SIMULATION_PROTOCOL_VERSION": "v17",
             "OMP_NUM_THREADS": "1",
             "MKL_NUM_THREADS": "1",
             "VECLIB_MAXIMUM_THREADS": "1",

@@ -57,6 +57,16 @@ def test_blind_mapguide_plans_uploads_without_any_rate_knowledge():
     assert np.all(np.isfinite(action)) and 0.0 <= action[1] <= 0.25
 
 
+def test_blind_mapguide_construction_never_reads_a2g_map():
+    world = _guide_world()
+    world.radio_maps = SimpleNamespace(g2a_outage=np.zeros((21, 21)))
+
+    blind = MapGuide(world, use_a2g=False)
+
+    np.testing.assert_array_equal(blind.rate, np.zeros(21 * 21))
+    assert np.all(np.isfinite(blind.action()))
+
+
 def test_weighted_objective_reward_matches_legacy_at_equal_weights():
     legacy = _world()
     balanced = _world(objective_w1=0.5, objective_w2=0.5)

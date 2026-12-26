@@ -14,7 +14,7 @@ from evaluation_protocol import (
     data_rate_mb_s,
     update_probability_weighted_contiguous_outage,
 )
-from simulation_protocol import load_protocol
+from simulation_protocol import runtime_protocol
 
 
 class World(object):
@@ -95,7 +95,11 @@ class World(object):
         self.allow_incomplete_inspection_progress = bool(
             allow_incomplete_inspection_progress
         )
-        self.final_protocol = load_protocol(map_directory) if protocol_mode == "final" else None
+        self.final_protocol = (
+            runtime_protocol(map_directory)
+            if protocol_mode == "final"
+            else None
+        )
         self._initial_g2a_sector_override = g2a_sector_override
         self.g2a_sector_override = g2a_sector_override
         self.g2a_bs_control = bool(g2a_bs_control)
@@ -614,7 +618,7 @@ class World(object):
             "valid_directions": 0,
             "valid_samples": 0,
             "map_queries": 0,
-                "a2g_map_queried": False,
+            "a2g_map_queried": False,
             "elapsed_s": 0.0,
         }
 

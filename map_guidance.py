@@ -30,26 +30,38 @@ class MapGuide:
             self.resolution_world = (
                 float(x_coordinates[1] - x_coordinates[0]) / 100.0
             )
-            a2g_snr = world.radio_maps.a2g_mean_snr_db_grid
             g2a_outage = world.radio_maps.g2a_outage_probability_grid
         else:
-            self.shape = world.radio_maps.a2g_snr.shape
+            self.shape = (
+                world.radio_maps.a2g_snr.shape
+                if self.use_a2g
+                else world.radio_maps.g2a_outage.shape
+            )
             yy, xx = np.indices(self.shape)
             self.xy = np.column_stack((xx.ravel(), yy.ravel())) / 10.0
             self.resolution_world = 0.1
-            a2g_snr = world.radio_maps.a2g_snr
             g2a_outage = world.radio_maps.g2a_outage
-        if getattr(world, "data_rate_in_mb", True):
-            self.rate = (
-                float(world.BandWidth)
-                * np.log2(1.0 + 10.0 ** (a2g_snr / 10.0))
-                / 8.0
-            ).ravel()
+        if not self.use_a2g:
+            # Keep the attribute for diagnostics but never touch the A2G map
+            # when constructing an A2G-blind guide.
+            self.rate = np.zeros(int(np.prod(self.shape)), dtype=float)
         else:
-            self.rate = (
-                np.log2(1 + 10 ** (a2g_snr.ravel() / 10))
-                * world.BandWidth
+            a2g_snr = (
+                world.radio_maps.a2g_mean_snr_db_grid
+                if getattr(world, "protocol_mode", "legacy") == "final"
+                else world.radio_maps.a2g_snr
             )
+            if getattr(world, "data_rate_in_mb", True):
+                self.rate = (
+                    float(world.BandWidth)
+                    * np.log2(1.0 + 10.0 ** (a2g_snr / 10.0))
+                    / 8.0
+                ).ravel()
+            else:
+                self.rate = (
+                    np.log2(1 + 10 ** (a2g_snr.ravel() / 10))
+                    * world.BandWidth
+                )
         threshold = getattr(world, "outage_probability_threshold", 0.5)
         self.outage = g2a_outage.ravel() >= threshold
         self.key = None
