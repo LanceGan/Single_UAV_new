@@ -5,7 +5,7 @@ Lookahead-On E3 snapshot that did not match the current end-to-end table.
 
 Do not use them for the paper. The final E2E-matched E3 result is:
 
-`journal_results/e3-v15-a2g-ablation-e2e-matched-v15-blind-v1/`
+`journal_results/e3-a2g-ablation-e2e-visible-v14-blind-v1/`
 
-The `blind/` subdirectory here remains the upstream v15 100-episode
-A2G-blind result copied into that final bundle.
+The final bundle pairs the current mixed v15 E2E visible arm with the
+original v14 A2G-blind trajectories and metrics.

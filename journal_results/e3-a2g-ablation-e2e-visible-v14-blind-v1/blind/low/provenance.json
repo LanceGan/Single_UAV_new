@@ -1,0 +1,18 @@
+{
+  "arm": "A2G-blind",
+  "level": "low",
+  "model_origin": "v14 archived 100-episode A2G-blind eval_best",
+  "source_experiment": "e5-v25-drm-a2g-blind-ablation-short-100ep-v1",
+  "source_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e5-v25-drm-a2g-blind-ablation-short-100ep-v1/blind_eval_best_trajectories/low",
+  "source_metrics_sha256": "6bdae69013f057f0abdcc90c774639c6a10f0fef98db6969d24e7257327b9888",
+  "source_trajectory_sha256": "e6dea9f67033656f7f6af1a9ffd872807a85900917c037cf267333562bf771aa",
+  "eval_best_episode": 75,
+  "source_actor": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/v14-reproducibility-manifest/compact_assets/e3_a2g/drm_ho_a2g_blind/baseline/low/td3_bc/models/td3_bc_td3_actoreval_best.pth",
+  "source_actor_sha256": "7d6636d9f3df0c9df64b003d5cef5abeddf07a47610218d4a74fa60e4a044a54",
+  "upstream_provenance": {},
+  "retraining_performed": false,
+  "assembly_replayed_policy": false,
+  "source_is_eval_best_deterministic_evaluation": true,
+  "protocol_version": "paper-final-v12-b2-medium700-1000ep",
+  "evaluation_asset_protocol": "paper-final-v13-relative-high-exploration-3000ep-seed1"
+}

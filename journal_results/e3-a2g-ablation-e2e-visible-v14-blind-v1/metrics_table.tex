@@ -1,0 +1,30 @@
+\begin{table}[!t]
+\centering
+\small
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{1.15}
+\caption{A2G-observability ablation. The visible arm is the exact DRM-HO trajectory and metrics reported in the end-to-end experiment (Lookahead-On for Low and Medium, Lookahead-Off for High); the blind arm is the v14 A2G-blind 100-episode result.}
+\label{tab:e3-a2g}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}|c|c|r|r|r|r|r|c|}
+\hline
+Prof. & A2G & \(T\) & \(\tau\) & \(J\) & \(T_{\mathrm{out}}\) & \(\overline{R}_{\mathrm{up}}\) (MB/s) & C/Q \\
+\hline
+\multirow{2}{*}{\(\mathbf I^{\mathrm{low}}\)} &
+A2G-visible & 542.3 & 108.6 & 650.9 & 2.4 & 2.774 & \(\checkmark/\checkmark\) \\
+\cline{2-8}
+& A2G-blind & 590.8 & 114.3 & 705.1 & 5.0 & 2.634 & \(\checkmark/\checkmark\) \\
+\hline
+\multirow{2}{*}{\(\mathbf I^{\mathrm{medium}}\)} &
+A2G-visible & 653.6 & 257.8 & 911.4 & 4.2 & 2.719 & \(\checkmark/\checkmark\) \\
+\cline{2-8}
+& A2G-blind & 527.2 & 258.5 & 785.7 & 5.8 & 2.712 & \(\checkmark/\times\) \\
+\hline
+\multirow{2}{*}{\(\mathbf I^{\mathrm{high}}\)} &
+A2G-visible & 624.4 & 369.9 & 994.3 & 3.9 & 2.706 & \(\checkmark/\checkmark\) \\
+\cline{2-8}
+& A2G-blind & \multicolumn{5}{c|}{Infeasible} & \(\times/\times\) \\
+\hline
+\end{tabular*}
+\vspace{2pt}
+\parbox{\columnwidth}{\footnotesize Infeasible means the mission ends before all inspections and upload are complete. The v14 blind High rollout stops at 5/8 inspection points and 602.6/1000~MB, with an observed partial-run peak outage of 8.7~s.}
+\end{table}
