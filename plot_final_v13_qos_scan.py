@@ -18,6 +18,7 @@ import matplotlib as mpl
 
 mpl.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.font_manager import FontProperties
 from matplotlib.lines import Line2D
 from matplotlib.transforms import Bbox
 import numpy as np
@@ -45,9 +46,9 @@ SCAN_VALUES = (2.0, 4.0, 6.0, 8.0, 10.0)
 METRICS = ("task_time", "transmission_delay", "outage_peak")
 LEVELS = ("low", "medium", "high")
 LEVEL_LABELS = {
-    "low": r"$\mathbf{I}^{\mathrm{low}}$",
-    "medium": r"$\mathbf{I}^{\mathrm{medium}}$",
-    "high": r"$\mathbf{I}^{\mathrm{high}}$",
+    "low": "Iˡᵒʷ",
+    "medium": "Iᵐᵉᵈⁱᵘᵐ",
+    "high": "Iʰⁱᵍʰ",
 }
 LEVEL_COLORS = {
     "low": "#202020",
@@ -56,13 +57,6 @@ LEVEL_COLORS = {
 }
 LEVEL_MARKERS = {"low": "o", "medium": "s", "high": "^"}
 INFEASIBLE_COLOR = "#111111"
-GRID_COLOR = "#D7D7D7"
-STYLE_WIDTH_IN = 7.6
-STYLE_HEIGHT_IN = 5.6
-STYLE_LINE_WIDTH = 1.85
-STYLE_MARKER_SIZE = 6.4
-STYLE_MARKER_EDGE_WIDTH = 0.9
-STYLE_VALUE_FONT_SIZE = 11.0
 REFERENCE_LOOKAHEAD_MODE = {
     "low": "Lookahead-On",
     "medium": "Lookahead-On",
@@ -73,25 +67,21 @@ mpl.rcParams.update(
     {
         "font.family": ["Times New Roman", "Times", "DejaVu Serif"],
         "font.sans-serif": ["Arial", "Helvetica", "DejaVu Sans"],
-        "mathtext.fontset": "stix",
         "svg.fonttype": "none",
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
-        "font.size": 14.0,
-        "axes.labelsize": 17.0,
-        "xtick.labelsize": 14.0,
-        "ytick.labelsize": 14.0,
+        "font.size": 7.0,
+        "axes.labelsize": 6.8,
+        "axes.titlesize": 7.8,
+        "xtick.labelsize": 6.0,
+        "ytick.labelsize": 6.0,
         "axes.spines.right": True,
         "axes.spines.top": True,
-        "axes.linewidth": 0.9,
-        "xtick.direction": "out",
-        "ytick.direction": "out",
-        "xtick.major.width": 0.8,
-        "ytick.major.width": 0.8,
-        "xtick.major.size": 4.0,
-        "ytick.major.size": 4.0,
-        "axes.grid": False,
-        "legend.frameon": True,
+        "axes.linewidth": 0.65,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "xtick.major.width": 0.55,
+        "ytick.major.width": 0.55,
     }
 )
 
@@ -184,42 +174,33 @@ def _metric_spec(metric: str) -> dict:
         return {
             "field": "task_time_s",
             "ylabel": "Mission Completion Time (s)",
-            "ylim": (480.0, 740.0),
-            "yticks": [480.0, 560.0, 640.0, 720.0],
-            "legend_loc": "upper right",
-            "legend_anchor": (0.985, 0.56),
+            "ylabel_size": 6.8,
             "offsets": {
-                "low": (0.0, 8.0, "center", "bottom"),
-                "medium": (0.0, -9.0, "center", "top"),
-                "high": (0.0, 8.0, "center", "bottom"),
+                "low": (0.0, -8.0, "center", "top"),
+                "medium": (-5.0, 6.0, "right", "bottom"),
+                "high": (5.0, 6.0, "left", "bottom"),
             },
         }
     if metric == "transmission_delay":
         return {
             "field": "transmission_delay_s",
             "ylabel": "Transmission Delay (s)",
-            "ylim": (80.0, 420.0),
-            "yticks": [80.0, 160.0, 240.0, 320.0, 400.0],
-            "legend_loc": "upper left",
-            "legend_anchor": (0.013, 0.42),
+            "ylabel_size": 6.8,
             "offsets": {
-                "low": (0.0, 8.0, "center", "bottom"),
-                "medium": (0.0, 8.0, "center", "bottom"),
-                "high": (0.0, 8.0, "center", "bottom"),
+                "low": (0.0, 6.0, "center", "bottom"),
+                "medium": (-5.0, -8.0, "right", "top"),
+                "high": (5.0, 6.0, "left", "bottom"),
             },
         }
     if metric == "outage_peak":
         return {
             "field": "cmax_s",
             "ylabel": "Peak continuous G2A outage time (s)",
-            "ylim": (0.0, 10.5),
-            "yticks": [0.0, 2.0, 4.0, 6.0, 8.0, 10.0],
-            "legend_loc": "upper left",
-            "legend_anchor": (0.013, 0.93),
+            "ylabel_size": 6.8,
             "offsets": {
-                "low": (0.0, 8.0, "center", "bottom"),
-                "medium": (0.0, -9.0, "center", "top"),
-                "high": (0.0, 8.0, "center", "bottom"),
+                "low": (0.0, -8.0, "center", "top"),
+                "medium": (-5.0, 6.0, "right", "bottom"),
+                "high": (5.0, 6.0, "left", "bottom"),
             },
         }
     raise ValueError(metric)
@@ -234,8 +215,14 @@ def _value_label(value: float) -> str:
 
 
 def _y_limits(rows: list[dict], metric: str, field: str) -> tuple[float, float]:
-    del rows, field
-    return _metric_spec(metric)["ylim"]
+    if metric == "outage_peak":
+        return 0.0, 10.5
+    all_values = np.asarray([row[field] for row in rows], dtype=float)
+    lower = max(0.0, np.floor(all_values.min() / 50.0) * 50.0 - 20.0)
+    upper = np.ceil(all_values.max() / 50.0) * 50.0 + 20.0
+    if upper - lower < 150.0:
+        upper = lower + 150.0
+    return lower, upper
 
 
 def _status_handle(
@@ -253,8 +240,8 @@ def _status_handle(
         color=color,
         linestyle=linestyle,
         linewidth=linewidth,
-        markersize=8.2 if marker else 0.0,
-        markeredgewidth=1.8 if marker else 0.0,
+        markersize=4.8 if marker else 0.0,
+        markeredgewidth=1.0 if marker else 0.0,
         label=label,
     )
 
@@ -293,27 +280,24 @@ def _segment_intersects_bbox(
 
 def _candidate_offsets(preferred: tuple[float, float, str, str]):
     generic = [
-        (0.0, 10.0, "center", "bottom"),
-        (0.0, -11.0, "center", "top"),
-        (9.0, 9.0, "left", "bottom"),
-        (14.0, 3.0, "left", "bottom"),
-        (-9.0, 9.0, "right", "bottom"),
-        (9.0, -10.0, "left", "top"),
-        (-9.0, -10.0, "right", "top"),
-        (14.0, 0.0, "left", "center"),
-        (18.0, 0.0, "left", "center"),
-        (-14.0, 0.0, "right", "center"),
-        (10.0, -14.0, "left", "top"),
-        (0.0, 19.0, "center", "bottom"),
-        (0.0, -20.0, "center", "top"),
-        (14.0, 15.0, "left", "bottom"),
-        (-14.0, 15.0, "right", "bottom"),
-        (14.0, -16.0, "left", "top"),
-        (-14.0, -16.0, "right", "top"),
-        (23.0, 7.0, "left", "bottom"),
-        (-23.0, 7.0, "right", "bottom"),
-        (23.0, -8.0, "left", "top"),
-        (-23.0, -8.0, "right", "top"),
+        (0.0, 8.0, "center", "bottom"),
+        (0.0, -9.0, "center", "top"),
+        (7.0, 7.0, "left", "bottom"),
+        (-7.0, 7.0, "right", "bottom"),
+        (7.0, -8.0, "left", "top"),
+        (-7.0, -8.0, "right", "top"),
+        (12.0, 0.0, "left", "center"),
+        (-12.0, 0.0, "right", "center"),
+        (0.0, 14.0, "center", "bottom"),
+        (0.0, -15.0, "center", "top"),
+        (11.0, 11.0, "left", "bottom"),
+        (-11.0, 11.0, "right", "bottom"),
+        (11.0, -12.0, "left", "top"),
+        (-11.0, -12.0, "right", "top"),
+        (18.0, 5.0, "left", "bottom"),
+        (-18.0, 5.0, "right", "bottom"),
+        (18.0, -6.0, "left", "top"),
+        (-18.0, -6.0, "right", "top"),
     ]
     seen = set()
     candidates = []
@@ -334,10 +318,10 @@ def _place_value_annotations(
     figure.canvas.draw()
     renderer = figure.canvas.get_renderer()
     px_per_pt = float(figure.dpi) / 72.0
-    text_pad = 1.5 * px_per_pt
-    line_pad = 1.8 * px_per_pt
+    text_pad = 1.1 * px_per_pt
+    line_pad = 1.3 * px_per_pt
     raw_axes_bbox = axis.get_window_extent(renderer)
-    axes_inset = 1.8 * px_per_pt
+    axes_inset = 1.0 * px_per_pt
     axes_bbox = Bbox.from_extents(
         raw_axes_bbox.x0 + axes_inset,
         raw_axes_bbox.y0 + axes_inset,
@@ -359,7 +343,7 @@ def _place_value_annotations(
         )
         segments.extend(zip(points[:-1], points[1:]))
         for point, row in zip(points, selected):
-            radius = (5.6 if _infeasible(row) else 4.8) * px_per_pt
+            radius = (3.2 if _infeasible(row) else 2.8) * px_per_pt
             marker_boxes.append(
                 Bbox.from_extents(
                     point[0] - radius,
@@ -368,16 +352,6 @@ def _place_value_annotations(
                     point[1] + radius,
                 )
             )
-    for y_tick in axis.get_yticks():
-        y_pixel = float(
-            axis.transData.transform((QOS_VALUES[0], y_tick))[1]
-        )
-        segments.append(
-            (
-                np.asarray([raw_axes_bbox.x0, y_pixel]),
-                np.asarray([raw_axes_bbox.x1, y_pixel]),
-            )
-        )
 
     placed: list[Bbox] = []
     legend = axis.get_legend()
@@ -400,7 +374,7 @@ def _place_value_annotations(
                     ha=ha,
                     va=va,
                     color=LEVEL_COLORS[level],
-                    fontsize=STYLE_VALUE_FONT_SIZE,
+                    fontsize=5.4,
                     fontweight="normal",
                     zorder=11,
                 )
@@ -425,10 +399,10 @@ def _place_value_annotations(
                 )
                 marker_hits = sum(padded.overlaps(other) for other in marker_boxes)
                 score = (
-                    (10000 if outside else 0)
-                    + 1000 * text_hits
-                    + 200 * line_hits
-                    + 50 * marker_hits
+                    (1000 if outside else 0)
+                    + 100 * text_hits
+                    + 20 * line_hits
+                    + 8 * marker_hits
                     + 0.02 * (dx * dx + dy * dy)
                     + order * 0.001
                 )
@@ -445,7 +419,7 @@ def _place_value_annotations(
                 ha=ha,
                 va=va,
                 color=LEVEL_COLORS[level],
-                fontsize=STYLE_VALUE_FONT_SIZE,
+                fontsize=5.4,
                 fontweight="normal",
                 zorder=11,
             )
@@ -456,53 +430,30 @@ def _plot(rows: list[dict], metric: str) -> Path:
     spec = _metric_spec(metric)
     field = spec["field"]
 
-    figure, axis = plt.subplots(
-        1,
-        1,
-        figsize=(STYLE_WIDTH_IN, STYLE_HEIGHT_IN),
-    )
-    figure.subplots_adjust(
-        left=0.145,
-        right=0.977,
-        bottom=0.145,
-        top=0.965,
-    )
-    axis.set_xlim(1.35, 10.65)
+    figure, axis = plt.subplots(1, 1, figsize=(89 / 25.4, 2.95))
+    figure.subplots_adjust(left=0.155, right=0.965, bottom=0.18, top=0.87)
+    axis.set_xlim(1.5, 10.5)
     axis.set_xticks(QOS_VALUES)
     axis.set_xlabel(
         "Maximum allowable continuous outage time (s)",
-        labelpad=3.0,
+        labelpad=2.0,
     )
     axis.set_ylabel(
         spec["ylabel"],
-        labelpad=7.0,
+        labelpad=3.0,
+        fontsize=spec["ylabel_size"],
     )
-    axis.set_axisbelow(True)
-    axis.grid(
-        axis="y",
-        linestyle="--",
-        color=GRID_COLOR,
-        linewidth=0.65,
-        zorder=0.5,
-    )
-    axis.tick_params(
-        axis="both",
-        which="major",
-        direction="out",
-        length=4.0,
-        width=0.8,
-        pad=2.0,
-        top=False,
-        right=False,
-    )
+    axis.grid(False)
     for side in ("left", "right", "bottom", "top"):
         axis.spines[side].set_visible(True)
-        axis.spines[side].set_color("black")
-        axis.spines[side].set_linewidth(0.9)
+        axis.spines[side].set_linewidth(0.65)
 
     lower, upper = _y_limits(rows, metric, field)
     axis.set_ylim(lower, upper)
-    axis.set_yticks(spec["yticks"])
+    if metric == "outage_peak":
+        axis.set_yticks([0.0, 2.0, 4.0, 6.0, 8.0, 10.0])
+    else:
+        axis.set_yticks(np.linspace(lower, upper, 6))
     level_handles = {}
     for level in LEVELS:
         selected = [row for row in rows if row["level"] == level]
@@ -513,11 +464,10 @@ def _plot(rows: list[dict], metric: str) -> Path:
             values,
             color=LEVEL_COLORS[level],
             marker=LEVEL_MARKERS[level],
-            markersize=STYLE_MARKER_SIZE,
-            markerfacecolor=LEVEL_COLORS[level],
-            markeredgecolor=LEVEL_COLORS[level],
-            markeredgewidth=STYLE_MARKER_EDGE_WIDTH,
-            linewidth=STYLE_LINE_WIDTH,
+            markersize=4.2,
+            markerfacecolor="white",
+            markeredgewidth=0.85,
+            linewidth=1.05,
             solid_capstyle="round",
             solid_joinstyle="round",
             zorder=3,
@@ -528,11 +478,10 @@ def _plot(rows: list[dict], metric: str) -> Path:
             [],
             color=LEVEL_COLORS[level],
             marker=LEVEL_MARKERS[level],
-            markerfacecolor=LEVEL_COLORS[level],
-            markeredgecolor=LEVEL_COLORS[level],
-            markeredgewidth=STYLE_MARKER_EDGE_WIDTH,
-            markersize=STYLE_MARKER_SIZE,
-            linewidth=STYLE_LINE_WIDTH,
+            markerfacecolor="white",
+            markeredgewidth=0.85,
+            markersize=4.2,
+            linewidth=1.05,
             label=LEVEL_LABELS[level],
         )
     infeasible_handle = _status_handle(
@@ -540,44 +489,39 @@ def _plot(rows: list[dict], metric: str) -> Path:
         color=INFEASIBLE_COLOR,
         label="QoS violation",
     )
-    blank_handle = Line2D(
-        [],
-        [],
-        linestyle="none",
-        marker="",
-        alpha=0.0,
-        label="",
-    )
-    # Match the reference layout: the three data levels occupy the left
-    # column, while the QoS status entry occupies the right column.
+    blank_handle = _status_handle()
+    # Legend columns are filled top-to-bottom: the top row shows the three
+    # data profiles, while the second row explains infeasibility.
     handles = [
         level_handles["low"],
-        level_handles["medium"],
-        level_handles["high"],
         infeasible_handle,
+        level_handles["medium"],
         blank_handle,
+        level_handles["high"],
         blank_handle,
     ]
 
     legend = axis.legend(
         handles=handles,
-        loc=spec["legend_loc"],
-        bbox_to_anchor=spec["legend_anchor"],
+        loc="upper right",
+        bbox_to_anchor=(0.985, 0.985),
         borderaxespad=0.0,
-        ncol=2,
+        ncol=3,
+        # DejaVu Serif includes all Unicode superscript letters used for
+        # I^low / I^medium / I^high in the profile legend.
+        prop=FontProperties(family="DejaVu Serif", size=5.0),
         frameon=True,
         fancybox=False,
-        framealpha=1.0,
+        framealpha=0.84,
         facecolor="white",
-        edgecolor="#B8B8B8",
-        handlelength=1.7,
-        handletextpad=0.45,
-        columnspacing=1.35,
-        borderpad=0.35,
-        labelspacing=0.22,
-        fontsize=11.0,
+        edgecolor="#A6A6A6",
+        handlelength=1.05,
+        handletextpad=0.25,
+        columnspacing=0.45,
+        borderpad=0.12,
+        labelspacing=0.03,
     )
-    legend.get_frame().set_linewidth(0.65)
+    legend.get_frame().set_linewidth(0.5)
     legend.set_zorder(20)
 
     _place_value_annotations(figure, axis, rows, spec)
@@ -587,8 +531,8 @@ def _plot(rows: list[dict], metric: str) -> Path:
                 float(row["qos_s"]),
                 float(row[field]),
                 marker="x",
-                markersize=8.2,
-                markeredgewidth=1.8,
+                markersize=5.4,
+                markeredgewidth=1.05,
                 color=INFEASIBLE_COLOR,
                 linestyle="none",
                 zorder=12,
@@ -614,21 +558,25 @@ def _plot(rows: list[dict], metric: str) -> Path:
     figure.savefig(
         stem.with_suffix(".pdf"),
         dpi=1200,
-        bbox_inches=None,
+        bbox_inches="tight",
+        pad_inches=0.015,
     )
     figure.savefig(
         stem.with_suffix(".svg"),
-        bbox_inches=None,
+        bbox_inches="tight",
+        pad_inches=0.015,
     )
     figure.savefig(
         stem.with_suffix(".png"),
-        dpi=300,
-        bbox_inches=None,
+        dpi=600,
+        bbox_inches="tight",
+        pad_inches=0.015,
     )
     figure.savefig(
         stem.with_suffix(".tiff"),
         dpi=600,
-        bbox_inches=None,
+        bbox_inches="tight",
+        pad_inches=0.015,
         pil_kwargs={"compression": "tiff_lzw"},
     )
     plt.close(figure)
@@ -664,23 +612,10 @@ def main() -> None:
         for metric in METRICS
     }
     manifest = {
-        "schema_version": 3,
+        "schema_version": 2,
         "method": "DRM-HO",
         "qos_values_s": list(QOS_VALUES),
         "reference_qos_s": 5.0,
-        "figure_style": {
-            "reference": "jl_sensitivity_gpt_style_v1",
-            "size_in": [STYLE_WIDTH_IN, STYLE_HEIGHT_IN],
-            "palette": LEVEL_COLORS,
-            "violation_color": INFEASIBLE_COLOR,
-            "grid_axis": "y",
-            "grid_style": "dashed",
-            "legend_positions": {
-                "task_time": "inside right data gap",
-                "transmission_delay": "inside left data gap",
-                "outage_peak": "inside upper left",
-            },
-        },
         "source_policy": {
             "q2_q4_q6_q8_q10": (
                 "Dedicated v15 1000-episode DRM-HO QoS scan, "

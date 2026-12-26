@@ -1,0 +1,221 @@
+{
+  "protocol": "v15-icc-positive-progress-kinematics-v1",
+  "groups": [
+    {
+      "algorithm": "EEGA-TD3",
+      "level": "low",
+      "eval_best": {
+        "episode": 1100,
+        "visited_inspection_points": 8,
+        "outage_time_s": 8.470748685161691,
+        "uploaded_mb": 300.0,
+        "expected_upload_mb": 300.0,
+        "termination_reason": "qos_violation"
+      },
+      "reward": {
+        "first_half_mean": -858.6,
+        "second_half_mean": -483.3,
+        "min": -98073.8,
+        "max": -52.2
+      }
+    },
+    {
+      "algorithm": "EEGA-TD3",
+      "level": "medium",
+      "eval_best": {
+        "episode": 1300,
+        "visited_inspection_points": 8,
+        "outage_time_s": 5.4897592139705935,
+        "uploaded_mb": 700.0,
+        "expected_upload_mb": 700.0,
+        "termination_reason": "qos_violation"
+      },
+      "reward": {
+        "first_half_mean": -6119.9,
+        "second_half_mean": -7294.3,
+        "min": -146187.9,
+        "max": -0.7
+      }
+    },
+    {
+      "algorithm": "EEGA-TD3",
+      "level": "high",
+      "eval_best": {
+        "episode": 125,
+        "visited_inspection_points": 8,
+        "outage_time_s": 6.518891591577943,
+        "uploaded_mb": 1000.0,
+        "expected_upload_mb": 1000.0,
+        "termination_reason": "qos_violation"
+      },
+      "reward": {
+        "first_half_mean": -6614.1,
+        "second_half_mean": -7744.9,
+        "min": -127917.3,
+        "max": -18.5
+      }
+    },
+    {
+      "algorithm": "SA-D3QN",
+      "level": "low",
+      "eval_best": {
+        "episode": null,
+        "visited_inspection_points": null,
+        "outage_time_s": null,
+        "uploaded_mb": null,
+        "expected_upload_mb": null,
+        "termination_reason": null
+      },
+      "reward": {
+        "first_half_mean": -101.8,
+        "second_half_mean": -273.5,
+        "min": -550.2,
+        "max": 10.6
+      }
+    },
+    {
+      "algorithm": "SA-D3QN",
+      "level": "medium",
+      "eval_best": {
+        "episode": null,
+        "visited_inspection_points": null,
+        "outage_time_s": null,
+        "uploaded_mb": null,
+        "expected_upload_mb": null,
+        "termination_reason": null
+      },
+      "reward": {
+        "first_half_mean": -71.2,
+        "second_half_mean": -144.7,
+        "min": -322.0,
+        "max": -37.1
+      }
+    },
+    {
+      "algorithm": "SA-D3QN",
+      "level": "high",
+      "eval_best": {
+        "episode": null,
+        "visited_inspection_points": null,
+        "outage_time_s": null,
+        "uploaded_mb": null,
+        "expected_upload_mb": null,
+        "termination_reason": null
+      },
+      "reward": {
+        "first_half_mean": -97.9,
+        "second_half_mean": -170.4,
+        "min": -606.5,
+        "max": -6.0
+      }
+    },
+    {
+      "algorithm": "CAPUD-PPO",
+      "level": "low",
+      "eval_best": {
+        "episode": 2625,
+        "visited_inspection_points": 8,
+        "outage_time_s": 13.701543350827965,
+        "uploaded_mb": 300.0,
+        "expected_upload_mb": 300.0,
+        "termination_reason": "qos_violation"
+      },
+      "reward": {
+        "first_half_mean": -193.7,
+        "second_half_mean": -142.6,
+        "min": -2058.9,
+        "max": -123.7
+      }
+    },
+    {
+      "algorithm": "CAPUD-PPO",
+      "level": "medium",
+      "eval_best": {
+        "episode": 25,
+        "visited_inspection_points": 4,
+        "outage_time_s": 27.1501017950536,
+        "uploaded_mb": 303.26092119,
+        "expected_upload_mb": 700.0,
+        "termination_reason": "qos_violation"
+      },
+      "reward": {
+        "first_half_mean": -239.2,
+        "second_half_mean": -152.2,
+        "min": -2225.4,
+        "max": -130.9
+      }
+    },
+    {
+      "algorithm": "CAPUD-PPO",
+      "level": "high",
+      "eval_best": {
+        "episode": 25,
+        "visited_inspection_points": 4,
+        "outage_time_s": 29.173587696545823,
+        "uploaded_mb": 438.66195627,
+        "expected_upload_mb": 1000.0,
+        "termination_reason": "qos_violation"
+      },
+      "reward": {
+        "first_half_mean": -254.3,
+        "second_half_mean": -179.7,
+        "min": -2222.8,
+        "max": -139.3
+      }
+    },
+    {
+      "algorithm": "DRM-HO (lookahead-off)",
+      "level": "low",
+      "eval_best": {
+        "episode": 1050,
+        "visited_inspection_points": 8,
+        "outage_time_s": 3.3725966155516245,
+        "uploaded_mb": 300.0,
+        "expected_upload_mb": 300.0,
+        "termination_reason": "success"
+      },
+      "reward": {
+        "first_half_mean": -86.4,
+        "second_half_mean": -71.0,
+        "min": -571.1,
+        "max": -16.2
+      }
+    },
+    {
+      "algorithm": "DRM-HO (lookahead-off)",
+      "level": "medium",
+      "eval_best": {
+        "episode": 1800,
+        "visited_inspection_points": 8,
+        "outage_time_s": 2.987587054276048,
+        "uploaded_mb": 700.0,
+        "expected_upload_mb": 700.0,
+        "termination_reason": "success"
+      },
+      "reward": {
+        "first_half_mean": -97.6,
+        "second_half_mean": -82.1,
+        "min": -587.2,
+        "max": -5.2
+      }
+    },
+    {
+      "algorithm": "DRM-HO (lookahead-off)",
+      "level": "high",
+      "eval_best": {
+        "episode": 25,
+        "visited_inspection_points": 4,
+        "outage_time_s": 2.498168022386606,
+        "uploaded_mb": 486.49278047,
+        "expected_upload_mb": 1000.0,
+        "termination_reason": "premature_termination"
+      },
+      "reward": {
+        "first_half_mean": -102.8,
+        "second_half_mean": -107.8,
+        "min": -1340.3,
+        "max": -21.5
+      }
+    }
+  ]
+}

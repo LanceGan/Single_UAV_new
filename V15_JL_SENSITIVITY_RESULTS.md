@@ -43,16 +43,12 @@ Final line charts are under:
 
 `journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_gpt_style_v1/`
 
-The plotting and re-evaluation entry points are:
+Plotting, re-evaluation, protocol configuration, and test code remain on the
+debug branch `codex/jl-lookahead-scan-v15-high` at commit `9733418`. This
+formal-results branch retains only the generated results, selected eval-best
+actors, evaluation metrics, source summaries, final figures, and provenance
+records.
 
-- `plot_jl_sensitivity_v15_gpt_style.py`
-- `plot_jl_sensitivity_v15_all_levels.py`
-- `plot_jl_sensitivity_v15_all_levels_bars.py`
-- `plot_jl_sensitivity_v15_high.py`
-- `evaluate_jl_lookahead_scan_formal.py`
-- `jl_lookahead_scan_profiles.py`
-
-Training logs, tensorboard event files, intermediate critic checkpoints, and
-other worktree-only intermediates are intentionally excluded from the formal
-results branch. The selected eval-best actors, evaluation metrics, source
-summaries, and final figures are retained.
+Training logs, tensorboard event files, intermediate critic checkpoints, old
+diagnostic plots, and other worktree-only intermediates are intentionally
+excluded from the formal-results branch.

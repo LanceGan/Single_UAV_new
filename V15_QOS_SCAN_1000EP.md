@@ -17,14 +17,7 @@ For each budget, the G2A risk weight, QoS-violation penalty and conditional
 completion outcome rewards follow `qos_scan.schedule_for_qos`; all non-QoS
 v15 DRM-HO settings remain fixed.
 
-## Command
-
-```bash
-python3 run_v15_qos_scan.py \
-  --output-root journal_results/e5-official-v15-drm-qos-scan-1000ep-v1 \
-  --episodes 1000 \
-  --parallel 8 \
-  --device cpu
-```
-
-Use `--plan-only` to inspect the 15 commands without training.
+The final figures, source data, and QA records live under
+`journal_results/e5-final-v13-all-results-v1/`. The scan runner and final
+plotting code remain on the debug branch; this formal-results branch keeps the
+generated experiment outputs and provenance records.

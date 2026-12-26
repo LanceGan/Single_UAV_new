@@ -43,7 +43,14 @@ Source data:
 
 Plotting entry point:
 
-- `plot_v15_e2e_reward_curves_20ep.py`
+The generating script, raw-export script, and tests remain on
+`codex/reward-curve-icc-v1`; this formal-results branch keeps the frozen raw
+arrays, generated source data, final figures, and QA records.
 
 The averaged curves remain vector strokes. Only the faint 3000-point raw
 background traces are rasterized for manageable PDF/SVG file size.
+
+These figures use the Mac V15-ICC DRM-HO Lookahead-On run. The separately
+completed win2 DRM-HO Lookahead-Off results are archived under
+`sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/` and are not substituted
+into these figures.
