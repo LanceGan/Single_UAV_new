@@ -301,6 +301,12 @@ def create_parser():
         help="restore the best evaluated actor after a worse evaluation",
     )
     parser.add_argument(
+        "--save_eval_checkpoints",
+        action="store_true",
+        help="save the actor at every deterministic evaluation episode so "
+             "candidates can be re-ranked under a separate evaluation protocol",
+    )
+    parser.add_argument(
         "--target_bearing_pretrain_samples",
         type=int,
         default=40000,
@@ -1491,6 +1497,8 @@ for episode in tqdm(range(1, total_episode+1), ascii=True, unit='episodes'):
                      episode)
     log_reward_terms(writer, world.reward_summary(), episode)
     if episode % args.eval_interval == 0 or episode == total_episode:
+        if args.save_eval_checkpoints:
+            model.save(episode, model_path)
         eval_world = _build_world(eval_context)
         report, _ = rollout(eval_context, eval_world, model.select_action)
         eval_history.append({"episode": episode, **{k: report[k] for k in (

@@ -136,6 +136,7 @@ def test_halfstep_changes_only_v15_slot_and_horizon(tmp_path):
             == "20"
         )
         assert command[command.index("--upload_rate_weight") + 1] == "5"
+        assert "--save_eval_checkpoints" in command
     manifest = runner.build_manifest(jobs, device="cpu")
     assert manifest["protocol_style"] == "v15-formal-halfstep"
     assert manifest["protocol_version"] == V17_PROTOCOL_VERSION

@@ -160,6 +160,7 @@ def build_command(
                 "--total_steps",
                 str(PROTOCOL_V17.horizon_steps),
             )
+            command.append("--save_eval_checkpoints")
         return command
     if protocol_style != "icc":
         raise ValueError(f"unknown protocol style: {protocol_style!r}")
