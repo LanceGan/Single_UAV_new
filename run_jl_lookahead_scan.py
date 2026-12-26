@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plan and run the Medium-only DRM-HO J/L sensitivity scan."""
+"""Plan and run the DRM-HO J/L sensitivity scan."""
 
 from __future__ import annotations
 
@@ -19,20 +19,23 @@ from types import SimpleNamespace
 from jl_lookahead_scan_profiles import (
     ALL_PROFILES,
     DATA_LEVEL,
+    DATA_LEVELS,
     DEFAULT_J,
     DEFAULT_L,
-    DEFAULT_REFERENCE,
+    DEFAULT_REFERENCE_BY_LEVEL,
     EVAL_INTERVAL,
-    EXPECTED_PAYLOAD_MEDIUM_MB,
-    FROZEN_MEDIUM_ORDER,
+    EXPECTED_PAYLOADS_BY_LEVEL,
+    FROZEN_ORDERS_BY_LEVEL,
     J_VALUES,
     L_VALUES,
     PROTOCOL_ICC,
     SCHEMA_VERSION,
     SEED,
-    TRAINING_PROFILES,
     JLScanProfile,
     get_profile,
+    profiles_for_level,
+    reference_profiles_for_level,
+    training_profiles_for_level,
 )
 from run_v15_icc_reward_curves import (
     DRM_LOOKAHEAD_ON,
@@ -96,6 +99,7 @@ def _sha256(path: Path) -> str:
 def build_command(
     *,
     profile: JLScanProfile,
+    level: str = DATA_LEVEL,
     output_root: Path,
     python: str,
     episodes: int,
@@ -104,7 +108,7 @@ def build_command(
 ) -> list[str]:
     """Reuse the canonical ICC-style DRM-HO command and vary only J/L."""
     canonical_args = SimpleNamespace(
-        level=DATA_LEVEL,
+        level=level,
         episodes=int(episodes),
         seed=SEED,
         device=device,
@@ -135,6 +139,7 @@ def build_command(
 def build_jobs(
     *,
     output_root: Path,
+    level: str = DATA_LEVEL,
     python: str = sys.executable,
     episodes: int | None = None,
     eval_interval: int = EVAL_INTERVAL,
@@ -142,14 +147,19 @@ def build_jobs(
     profile_ids=None,
 ) -> list[Job]:
     output_root = Path(output_root).resolve()
+    if level not in DATA_LEVELS:
+        raise ValueError(f"unsupported data level: {level!r}")
     if episodes is not None and int(episodes) <= 0:
         raise ValueError("episodes must be positive")
     if int(eval_interval) <= 0:
         raise ValueError("eval_interval must be positive")
     selected = (
-        list(TRAINING_PROFILES)
+        list(training_profiles_for_level(level))
         if profile_ids is None
-        else [get_profile(profile_id) for profile_id in profile_ids]
+        else [
+            get_profile(profile_id, level=level)
+            for profile_id in profile_ids
+        ]
     )
     reference_only = [
         profile.profile_id
@@ -174,12 +184,13 @@ def build_jobs(
         launch_output = experiment_output / "drm_ho_lookahead_on"
         paths = build_output_paths(
             launch_output,
-            DATA_LEVEL,
+            level,
             "td3_bc",
             variant="paper_lookahead",
         )
         command = build_command(
             profile=profile,
+            level=level,
             output_root=experiment_output,
             python=python,
             episodes=job_episodes,
@@ -199,11 +210,11 @@ def build_jobs(
                 max_samples=profile.max_samples,
                 lookahead_distance_m=profile.lookahead_distance_m,
                 angular_spacing_deg=profile.angular_spacing_deg,
-                level=DATA_LEVEL,
+                level=level,
                 episodes=job_episodes,
                 eval_interval=int(eval_interval),
                 seed=SEED,
-                order=FROZEN_MEDIUM_ORDER,
+                order=FROZEN_ORDERS_BY_LEVEL[level],
                 output_root=experiment_output.resolve(),
                 run_dir=paths["root"].resolve(),
                 command=tuple(command),
@@ -221,6 +232,9 @@ def _map_hashes() -> dict[str, str]:
 
 
 def build_manifest(jobs: list[Job], *, device: str) -> dict:
+    level = jobs[0].level if jobs else DATA_LEVEL
+    profiles = profiles_for_level(level)
+    training_profiles = training_profiles_for_level(level)
     source_files = (
         "World.py",
         "Train_SINR.py",
@@ -234,9 +248,9 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
     return {
         "schema": SCHEMA_VERSION,
         "seed": SEED,
-        "data_level": DATA_LEVEL,
-        "inspection_order": list(FROZEN_MEDIUM_ORDER),
-        "payloads_mb": list(EXPECTED_PAYLOAD_MEDIUM_MB),
+        "data_level": level,
+        "inspection_order": list(FROZEN_ORDERS_BY_LEVEL[level]),
+        "payloads_mb": list(EXPECTED_PAYLOADS_BY_LEVEL[level]),
         "state_dim": 12,
         "action_dim": 2,
         "a2g_visible": True,
@@ -245,13 +259,14 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
             "L_values": list(L_VALUES),
             "fixed_L_for_J_sweep": DEFAULT_L,
             "fixed_J_for_L_sweep": DEFAULT_J,
-            "unique_points": len(ALL_PROFILES),
-            "new_training_points": len(TRAINING_PROFILES),
+            "unique_points": len(profiles),
+            "new_training_points": len(training_profiles),
             "episodes_per_new_point": 100,
+            "episodes_per_training_point": 100,
             "eval_interval": jobs[0].eval_interval if jobs else EVAL_INTERVAL,
         },
         "training_protocol": PROTOCOL_ICC.as_dict(),
-        "default_reference": DEFAULT_REFERENCE,
+        "default_reference": DEFAULT_REFERENCE_BY_LEVEL[level],
         "training_contract": {
             "from_scratch": True,
             "only_varying_fields": [
@@ -267,14 +282,22 @@ def build_manifest(jobs: list[Job], *, device: str) -> dict:
             "baseline_reference": (
                 "J=8, L=5 reuses the official E2E Medium DRM-HO "
                 "Lookahead-On formal result and is not retrained"
+                if level == "medium"
+                else
+                "J=8, L=5 is trained inside the High scan because the "
+                "official E2E High DRM-HO arm uses Lookahead-Off"
             ),
             "comparability_note": (
-                "The 13 new scan points share one 100-episode ICC-style "
-                "configuration. The shared default reference is a separate "
-                "formal E2E result and must be identified in figures."
+                "The 13 new Medium scan points share one 100-episode "
+                "ICC-style configuration; J=8, L=5 is a separate formal "
+                "E2E reference."
+                if level == "medium"
+                else
+                "All 14 High scan points share the same 100-episode "
+                "ICC-style configuration and form an equal-budget scan."
             ),
         },
-        "profiles": [profile.as_dict() for profile in ALL_PROFILES],
+        "profiles": [profile.as_dict() for profile in profiles],
         "jobs": [
             {
                 **asdict(job),
@@ -305,7 +328,7 @@ def expected_config_fields(job: Job) -> dict:
         "variant": "paper_lookahead",
         "protocol_mode": "final",
         "protocol_version": PROTOCOL_ICC.version,
-        "data_level": DATA_LEVEL,
+        "data_level": job.level,
         "episodes": job.episodes,
         "eval_interval": job.eval_interval,
         "seed": SEED,
@@ -313,8 +336,8 @@ def expected_config_fields(job: Job) -> dict:
         "delta_t_s": PROTOCOL_ICC.delta_t_s,
         "acceptance_radius_m": PROTOCOL_ICC.acceptance_radius_m,
         "arrival_mode": PROTOCOL_ICC.arrival_mode,
-        "payloads_mb": list(EXPECTED_PAYLOAD_MEDIUM_MB),
-        "order": list(FROZEN_MEDIUM_ORDER),
+        "payloads_mb": list(EXPECTED_PAYLOADS_BY_LEVEL[job.level]),
+        "order": list(FROZEN_ORDERS_BY_LEVEL[job.level]),
         "state_dim": 12,
         "lookahead_enabled": True,
         "lookahead_directions": job.lookahead_directions,
@@ -462,14 +485,19 @@ def _write_manifest(output_root: Path, manifest: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
+    parser.add_argument("--output-root", type=Path, default=None)
+    parser.add_argument(
+        "--level",
+        choices=DATA_LEVELS,
+        default=DATA_LEVEL,
+    )
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument(
         "--points",
         nargs="+",
         choices=[profile.profile_id for profile in ALL_PROFILES],
         default=None,
-        help="subset of scan point IDs; J8_L5 is reference-only",
+        help="subset of scan point IDs; J8_L5 is reference-only for Medium",
     )
     parser.add_argument(
         "--episodes",
@@ -488,9 +516,19 @@ def main() -> None:
     args = parser.parse_args()
     if args.parallel <= 0:
         raise ValueError("parallel must be positive")
-    output_root = args.output_root.resolve()
+    output_root = (
+        DEFAULT_OUTPUT_ROOT
+        if args.output_root is None
+        else args.output_root
+    )
+    if args.output_root is None and args.level != DATA_LEVEL:
+        output_root = output_root.with_name(
+            f"jl-lookahead-scan-icc-style-100ep-{args.level}-v1"
+        )
+    output_root = output_root.resolve()
     jobs = build_jobs(
         output_root=output_root,
+        level=args.level,
         python=args.python,
         episodes=args.episodes,
         eval_interval=args.eval_interval,

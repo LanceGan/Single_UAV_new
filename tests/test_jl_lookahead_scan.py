@@ -5,13 +5,17 @@ import pytest
 
 from jl_lookahead_scan_profiles import (
     ALL_PROFILES,
+    DATA_LEVELS,
     DEFAULT_REFERENCE,
+    EXPECTED_PAYLOADS_BY_LEVEL,
+    FROZEN_ORDERS_BY_LEVEL,
     J_VALUES,
     L_VALUES,
     PROTOCOL_ICC,
     REFERENCE_PROFILES,
     TRAINING_PROFILES,
     get_profile,
+    training_profiles_for_level,
 )
 import run_jl_lookahead_scan as runner
 
@@ -42,12 +46,56 @@ def test_matrix_matches_confirmed_j_and_l_values():
 
 
 def test_icc_style_protocol_values_are_frozen():
+    assert DATA_LEVELS == ("medium", "high")
     assert PROTOCOL_ICC.delta_t_s == 0.5
     assert PROTOCOL_ICC.horizon_steps == 2000
     assert PROTOCOL_ICC.acceptance_radius_m == 20.0
     assert PROTOCOL_ICC.arrival_mode == "segment"
     assert DEFAULT_REFERENCE["lookahead_directions"] == 8
     assert DEFAULT_REFERENCE["lookahead_samples"] == 5
+    assert sum(EXPECTED_PAYLOADS_BY_LEVEL["medium"]) == 700.0
+    assert sum(EXPECTED_PAYLOADS_BY_LEVEL["high"]) == 1000.0
+    assert FROZEN_ORDERS_BY_LEVEL["high"] == (1, 8, 6, 5, 4, 7, 2, 3)
+
+
+def test_high_runs_all_14_equal_budget_points(tmp_path):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        level="high",
+        device="cpu",
+    )
+    assert len(jobs) == 14
+    assert {job.profile_id for job in jobs} == {
+        profile.profile_id
+        for profile in training_profiles_for_level("high")
+    }
+    assert "J8_L5" in {job.profile_id for job in jobs}
+    assert all(job.level == "high" for job in jobs)
+    assert all(job.episodes == 100 for job in jobs)
+    j8_l5 = next(job for job in jobs if job.profile_id == "J8_L5")
+    assert (
+        j8_l5.command[j8_l5.command.index("--data_level") + 1]
+        == "high"
+    )
+
+
+def test_high_manifest_marks_default_as_equal_budget_training(tmp_path):
+    jobs = runner.build_jobs(
+        output_root=tmp_path,
+        level="high",
+        device="cpu",
+    )
+    manifest = runner.build_manifest(jobs, device="cpu")
+    assert manifest["data_level"] == "high"
+    assert manifest["payloads_mb"] == list(
+        EXPECTED_PAYLOADS_BY_LEVEL["high"]
+    )
+    assert manifest["scan"]["new_training_points"] == 14
+    assert manifest["jobs"][0]["level"] == "high"
+    assert manifest["default_reference"]["training_required"] is True
+    assert "equal-budget" in manifest["training_contract"][
+        "comparability_note"
+    ]
 
 
 def test_jobs_contain_13_medium_100_episode_runs(tmp_path):
