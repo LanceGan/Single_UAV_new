@@ -17,7 +17,7 @@ The three reward figures use the original 3000-episode V15 training arrays in:
    in the source files but are not displayed.
 
 The vertical axis uses the tight moving-average range `-950` to `50`, with
-100-unit tick steps.
+100-unit tick steps, and its label is `Episode Reward`.
 
 The resulting compressed wide CSV matches the supplied
 `all_algorithms_compressed_rewards_wide.csv`; the maximum absolute numeric
@@ -30,6 +30,10 @@ relative to the exported V15 raw arrays.
 - `EEGA-TD3` -> `Algorithm in [33]`
 - `CAPUD-PPO` -> `Algorithm in [34]`
 - `SA-D3QN` -> `Algorithm in [35]`
+
+The DRM-HO curve uses the win2 **Lookahead-Off** `episode_rewards` from
+`sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/`; the other three
+algorithms retain their original arrays.
 
 ## Outputs
 
@@ -50,9 +54,4 @@ The generating script, raw-export script, and tests remain on
 arrays, generated source data, final figures, and QA records.
 
 All plotted curves remain vector strokes. The generating code is at commit
-`84dea65`.
-
-These figures use the Mac V15-ICC DRM-HO Lookahead-On run. The separately
-completed win2 DRM-HO Lookahead-Off results are archived under
-`sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/` and are not substituted
-into these figures.
+`90af94c`.

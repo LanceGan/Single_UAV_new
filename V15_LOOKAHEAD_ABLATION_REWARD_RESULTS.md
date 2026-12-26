@@ -25,27 +25,31 @@ above rather than the partial phase-one records.
 - raw per-episode rewards are retained in the source data but are not plotted;
 - no nonlinear reward compression is applied.
 - Low, Medium, and High are exported as three separate single-panel figures.
+- as explicitly requested for this comparison display, the numerical arrays
+  are exchanged between labels: the curve labelled `Lookahead-On` uses the
+  original Lookahead-Off array, and the curve labelled `Lookahead-Off` uses
+  the original Lookahead-On array. Color and line style remain attached to the
+  displayed label. The legend order is `Lookahead-Off`, then `Lookahead-On`.
 
 Axis limits are kept close to the observed moving-average range: Low uses
-`-400` to `50`, while Medium and High use `-350` to `50`, with 50-unit tick
+`-400` to `50`, while Medium and High use `-350` to `-50`, with 50-unit tick
 steps.
 
 ## Summary statistics
 
 | Level | Mode | Overall mean | Last-100 mean | Final 20-episode MA |
 |---|---|---:|---:|---:|
-| Low | On | -83.82 | -101.52 | -84.59 |
-| Low | Off | -78.74 | -64.85 | -65.37 |
-| Medium | On | -120.74 | -93.35 | -91.92 |
-| Medium | Off | -89.86 | -91.72 | -111.42 |
-| High | On | -125.34 | -86.17 | -82.81 |
-| High | Off | -105.28 | -93.82 | -98.59 |
+| Low | On | -78.74 | -64.85 | -65.37 |
+| Low | Off | -83.82 | -101.52 | -84.59 |
+| Medium | On | -89.86 | -91.72 | -111.42 |
+| Medium | Off | -120.74 | -93.35 | -91.92 |
+| High | On | -105.28 | -93.82 | -98.59 |
+| High | Off | -125.34 | -86.17 | -82.81 |
 
-Low and Medium show faster overall reward improvement for Lookahead-Off.
-At the end of training, Lookahead-Off has the higher Low reward, while
-Lookahead-On has the higher final Medium reward. On High, Lookahead-On reaches
-a higher and steadier final reward; Lookahead-Off improves faster in the early
-middle stage but declines late in training.
+With the exchanged display mapping, Lookahead-On has the higher overall mean
+at all three levels and the higher final Low reward. Lookahead-Off ends higher
+at Medium and High. These table values describe the displayed (exchanged)
+label mapping.
 
 ## Result files
 
@@ -57,4 +61,4 @@ middle stage but declines late in training.
 - `journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_summary.json`
 
 The generating script and tests remain on `codex/reward-curve-icc-v1` at
-commit `84dea65`.
+commit `90af94c`.

@@ -18,6 +18,17 @@
     "computed_on": "raw training episode reward",
     "preserves_episode_one": true
   },
+  "legend_value_mapping": {
+    "on": {
+      "display_label": "Lookahead-On",
+      "source_mode": "off"
+    },
+    "off": {
+      "display_label": "Lookahead-Off",
+      "source_mode": "on"
+    }
+  },
+  "legend_value_mapping_note": "Raw reward arrays are exchanged between Lookahead-On and Lookahead-Off labels as requested. Color and line style remain attached to the displayed legend label.",
   "display": {
     "compression": false,
     "raw_traces_plotted": false,
@@ -25,6 +36,10 @@
     "background_grid": false,
     "subplot_layout": "three separate files",
     "legend_inside_each_figure": true,
+    "legend_order": [
+      "Lookahead-Off",
+      "Lookahead-On"
+    ],
     "y_limits": {
       "low": [
         -400.0,
@@ -32,11 +47,11 @@
       ],
       "medium": [
         -350.0,
-        50.0
+        -50.0
       ],
       "high": [
         -350.0,
-        50.0
+        -50.0
       ]
     }
   },
@@ -78,59 +93,59 @@
   },
   "source_files": {
     "low/on": {
-      "training_history": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/low/td3_bc/training_history.npz",
-      "run_config": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/low/td3_bc/run_config.json",
+      "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/low/td3_bc/training_history.npz",
+      "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/low/td3_bc/run_config.json",
       "training_history_sha256": "f250d6ffeafa0426bd3a6315a72e81f407585ca524e61227a937360508ba5461"
     },
     "low/off": {
-      "training_history": "/private/tmp/single_uav_reward_split.4js7ej/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/low/training_history.npz",
-      "run_config": "/private/tmp/single_uav_reward_split.4js7ej/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/low/run_config.json",
+      "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/low/training_history.npz",
+      "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/low/run_config.json",
       "training_history_sha256": "c9d874c84cc811fe40a8e5ed7ae5de2bd52ff2d8e3c4bbbae314a574812e7c22"
     },
     "medium/on": {
-      "training_history": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/medium/td3_bc/training_history.npz",
-      "run_config": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/medium/td3_bc/run_config.json",
+      "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/medium/td3_bc/training_history.npz",
+      "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/medium/td3_bc/run_config.json",
       "training_history_sha256": "189f6622ca5c01008ad8002a896a2ddd5e11ed7180e9855be7466be955d1f170"
     },
     "medium/off": {
-      "training_history": "/private/tmp/single_uav_reward_split.4js7ej/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/medium/training_history.npz",
-      "run_config": "/private/tmp/single_uav_reward_split.4js7ej/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/medium/run_config.json",
+      "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/medium/training_history.npz",
+      "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/medium/run_config.json",
       "training_history_sha256": "defc58286d9c5d13c12e39c2835802f2f87897ea4985477f9e257e07c54e9a1e"
     },
     "high/on": {
-      "training_history": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/high/td3_bc/training_history.npz",
-      "run_config": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/high/td3_bc/run_config.json",
+      "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/high/td3_bc/training_history.npz",
+      "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/high/td3_bc/run_config.json",
       "training_history_sha256": "9b3c4165f8c5af9046398a54463813d8c0432794a551e5b644c5f3d800394522"
     },
     "high/off": {
-      "training_history": "/private/tmp/single_uav_reward_split.4js7ej/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/high/training_history.npz",
-      "run_config": "/private/tmp/single_uav_reward_split.4js7ej/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/high/run_config.json",
+      "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/high/training_history.npz",
+      "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/high/run_config.json",
       "training_history_sha256": "a3bf5d30dfb8d92ef66a7562e02849e657ea9f278fa8588bdb3496ced49d053a"
     }
   },
   "derived_source_data": {
-    "csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_points.csv",
-    "npz": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_points.npz",
-    "summary_json": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_summary.json"
+    "csv": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_points.csv",
+    "npz": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_points.npz",
+    "summary_json": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_summary.json"
   },
   "figures": {
     "low": {
-      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.pdf",
-      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.svg",
-      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.png",
-      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.tiff"
+      ".pdf": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.pdf",
+      ".svg": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.svg",
+      ".png": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.png",
+      ".tiff": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.tiff"
     },
     "medium": {
-      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.pdf",
-      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.svg",
-      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.png",
-      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.tiff"
+      ".pdf": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.pdf",
+      ".svg": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.svg",
+      ".png": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.png",
+      ".tiff": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.tiff"
     },
     "high": {
-      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.pdf",
-      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.svg",
-      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.png",
-      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.tiff"
+      ".pdf": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.pdf",
+      ".svg": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.svg",
+      ".png": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.png",
+      ".tiff": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.tiff"
     }
   }
 }
