@@ -210,10 +210,6 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         ),
         profile="final-hard-qos-binary-outage-state",
         freeze_path=True,
-        # Do not continue toward the next inspection point while data from
-        # the previous point is pending. The frozen route retains the guide's
-        # hover-outside-the-acceptance-disk behaviour until upload completes.
-        allow_pending_target_progress=False,
     )
     positions = [
         np.asarray([world.UAVs[0].x, world.UAVs[0].y], dtype=float)
@@ -290,6 +286,8 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         reason = "qos_violation"
     elif done and step >= PROTOCOL.horizon_steps:
         reason = "timeout"
+    elif done and not terminal:
+        reason = "incomplete_upload_at_target"
     else:
         reason = "incomplete_mission"
     return {
@@ -342,8 +340,8 @@ def run(level: str, order: tuple[int, ...]) -> dict:
         "planning_a2g": False,
         "path_frozen_before_evaluation": True,
         "upload_policy": (
-            "continuous in-flight upload; hover outside the inspection "
-            "acceptance disk if pending"
+            "continuous in-flight upload; no upload-aware hovering or waiting; "
+            "segment upload completion is enforced on inspection arrival"
         ),
         "upload_completion_policy": "strict_segment_completion",
         "planning_note": (
@@ -353,7 +351,9 @@ def run(level: str, order: tuple[int, ...]) -> dict:
             "physical distance. World replay uses the final 0.1 s "
             "continuous-outage ledger. Each inspection segment uses the "
             "shared strict upload rule: the mission fails if the UAV arrives "
-            "while the previous point's payload is still pending."
+            "while the previous point's payload is still pending. MCO-A* "
+            "plans only the two-point trajectory and does not insert "
+            "upload-aware waits."
         ),
         "map_hashes": _hashes(),
         "trace": {
@@ -454,7 +454,7 @@ def main() -> None:
                 "bandwidth_mhz": PROTOCOL.bandwidth_mhz,
                 "planning_note": result["planning_note"],
                 "allow_incomplete_inspection_progress": False,
-                "allow_pending_target_progress": False,
+                "upload_completion_policy": "strict_segment_completion",
                 "planning_a2g": False,
                 "path_frozen_before_evaluation": True,
                 "trajectory_units": {

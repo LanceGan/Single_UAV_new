@@ -5,11 +5,10 @@ contains both position and the current contiguous G2A outage streak, and states
 exceeding the outage budget are pruned. The original grid is adapted to the
 active World eight-neighbour lattice.
 
-The source method does not model uplink offloading.  For integration into the
-inspection task, this module therefore pairs its trajectory search with an
-A2G-blind upload-hub rule: choose the nearest safe hover location by geographic
-detour only.  This is an explicitly disclosed adaptation, not a claim to
-reproduce the complete RM-HO energy-oriented cargo workflow.
+The source method does not model uplink offloading. In the frozen final
+protocol, the guide plans only each consecutive point-to-point segment and
+does not insert upload-aware waits; the shared World replay determines whether
+each inspection arrival satisfies the segment upload constraint.
 """
 
 from __future__ import annotations
@@ -325,7 +324,6 @@ class MCOAStarGuide:
         qos_slots_override: int | None = None,
         profile: str = "hard-qos",
         freeze_path: bool = False,
-        allow_pending_target_progress: bool = False,
     ):
         self.world = world
         self.graph = graph
@@ -378,9 +376,6 @@ class MCOAStarGuide:
         )
         self.profile = str(profile)
         self.freeze_path = bool(freeze_path)
-        self.allow_pending_target_progress = bool(
-            allow_pending_target_progress
-        )
         self.route: list[np.ndarray] = []
         self.index = 0
         self.key = None
@@ -419,7 +414,9 @@ class MCOAStarGuide:
             "neighbourhood": (
                 "eight-neighbour" if self.final_protocol else "four-neighbour"
             ),
-            "pending_target_progress": self.allow_pending_target_progress,
+            "route_reaction_to_pending_upload": (
+                None if self.freeze_path else "legacy_upload_hub"
+            ),
             "risk_integration": "paper_average" if self.final_protocol else "binary_substeps",
             "outage_bucket_s": 0.5 if self.final_protocol else None,
             "cost": "physical_distance_m" if self.final_protocol else "substep_count",
@@ -503,7 +500,7 @@ class MCOAStarGuide:
             )
             purpose = "frozen_target"
             self._record_search(result, purpose=purpose)
-        elif self.world.transmit or self.allow_pending_target_progress:
+        elif self.world.transmit:
             result = self.planner.plan(
                 start_node=source_node,
                 goal_node=target_node,
@@ -526,7 +523,7 @@ class MCOAStarGuide:
         self.key = (
             self.world.Traverse_order,
             None
-            if self.freeze_path or self.allow_pending_target_progress
+            if self.freeze_path
             else bool(self.world.transmit),
         )
         self.plan_history.append({
@@ -558,7 +555,7 @@ class MCOAStarGuide:
         expected_key = (
             world.Traverse_order,
             None
-            if self.freeze_path or self.allow_pending_target_progress
+            if self.freeze_path
             else bool(world.transmit),
         )
         if self.key != expected_key or off_route:
@@ -577,18 +574,6 @@ class MCOAStarGuide:
         distance = float(np.linalg.norm(delta))
         if self.final_protocol:
             move_distance = min(distance, world.dist_max)
-            if (
-                self.freeze_path
-                and not world.transmit
-                and not self.allow_pending_target_progress
-                and world._segment_disk_distance(
-                    position,
-                    target,
-                    world.target_loc,
-                )
-                <= world.distance
-            ):
-                return np.zeros(2)
             if distance <= world.dist_max + 1e-12:
                 self.index += 1
             speed = move_distance * 100.0 / world.delta_T

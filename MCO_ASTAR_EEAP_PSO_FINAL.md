@@ -18,9 +18,9 @@ order/path decisions; it is used only by the common World evaluation to
 compute the actual upload delay. MCO-A* uses the same strict segment-level
 upload rule as every learning baseline: if the UAV reaches the next
 inspection point while the previous point's payload is still pending, the
-mission terminates as an incomplete-upload failure. To respect that rule, the
-guide holds outside the inspection acceptance disk while an upload is still in
-progress.
+mission terminates as an incomplete-upload failure. MCO-A* remains a
+point-to-point path planner for consecutive targets and does not add
+upload-aware hovering or waiting behaviour.
 
 The planner uses the source paper's **10 m eight-neighbour lattice**. Edge
 outage uses `paper_average`: the endpoint outage probabilities are averaged,
