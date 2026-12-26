@@ -119,7 +119,8 @@
       "message": "Seed/fold/split aggregates are present without an obvious error bar or uncertainty band",
       "evidence": [
         "seed",
-        "mean"
+        "mean",
+        "average"
       ]
     },
     {

@@ -20,10 +20,14 @@ above rather than the partial phase-one records.
 ## Curve definition
 
 - raw value: measured training `episode_rewards`;
-- bold curve: 20-episode moving average with `min_periods=1`, so episode 1 is
+- plotted curve: 20-episode moving average with `min_periods=1`, so episode 1 is
   preserved;
-- faint background lines: raw per-episode rewards;
+- raw per-episode rewards are retained in the source data but are not plotted;
 - no nonlinear reward compression is applied.
+
+Axis limits are kept close to the observed moving-average range: Low uses
+`-400` to `50`, while Medium and High use `-350` to `50`, with 50-unit tick
+steps.
 
 ## Summary statistics
 
@@ -53,4 +57,4 @@ middle stage but declines late in training.
 - `journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_summary.json`
 
 The generating script and tests remain on `codex/reward-curve-icc-v1` at
-commit `9d90de3`.
+commit `7dc7204`.
