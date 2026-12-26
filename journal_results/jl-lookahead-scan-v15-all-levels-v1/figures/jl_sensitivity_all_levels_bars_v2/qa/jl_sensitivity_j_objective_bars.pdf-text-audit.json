@@ -2,7 +2,7 @@
   "pdf": "journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v2/figures/jl_sensitivity_j_objective_bars.pdf",
   "auditable": true,
   "minimum_required_pt": 5.0,
-  "minimum_found_pt": 5.18,
+  "minimum_found_pt": 5.04,
   "text_run_count": 12,
   "below_minimum_count": 0,
   "below_minimum": [],

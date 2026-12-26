@@ -15,6 +15,6 @@
     "l_rate": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_bars_v2/figures/jl_sensitivity_l_rate_bars.pdf"
   },
   "source_data": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_v1/source_data/jl_sensitivity_all_levels_points.csv",
-  "bar_width": 0.27,
+  "bar_width": 0.32,
   "baseline_note": "Six separate grouped-bar figures. Each y-axis starts at a rounded lower value just below the observed minimum; objective panels use 600 s as the lower bound."
 }

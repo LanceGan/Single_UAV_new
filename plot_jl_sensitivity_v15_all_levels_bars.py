@@ -55,18 +55,22 @@ SKILL_SCRIPTS = (
     Path.home() / ".codex" / "skills" / "nature-figure" / "scripts"
 )
 
-BAR_WIDTH = 0.27
+BAR_WIDTH = 0.32
 BAR_OFFSETS = {
     "low": -BAR_WIDTH,
     "medium": 0.0,
     "high": BAR_WIDTH,
 }
+VALUE_LABEL_FONT_PT = 5.2
+VALUE_LABEL_BASE_GAP_PT = 3.0
+VALUE_LABEL_GAP_PT = 1.4
+VALUE_LABEL_HEIGHT_PT = 6.2
 VIOLATION_COLOR = "#D32F2F"
 
 BAR_METRICS = {
     ("J", "objective"): {
         "label": "Optimization objective value",
-        "ylim": (600.0, 1300.0),
+        "ylim": (600.0, 1400.0),
         "yticks": [
             600.0,
             700.0,
@@ -82,7 +86,7 @@ BAR_METRICS = {
     },
     ("L", "objective"): {
         "label": "Optimization objective value",
-        "ylim": (600.0, 1300.0),
+        "ylim": (600.0, 1400.0),
         "yticks": [
             600.0,
             700.0,
@@ -98,7 +102,7 @@ BAR_METRICS = {
     },
     ("J", "outage"): {
         "label": "Peak continuous G2A outage time (s)",
-        "ylim": (2.0, 7.5),
+        "ylim": (2.0, 8.0),
         "yticks": [2.0, 3.0, 4.0, 5.0, 6.0, 7.0],
         "minor_step": 0.5,
         "filename": "jl_sensitivity_j_outage_bars",
@@ -114,16 +118,34 @@ BAR_METRICS = {
     },
     ("J", "rate"): {
         "label": "Average uplink rate (MB/s)",
-        "ylim": (2.50, 2.85),
-        "yticks": [2.50, 2.55, 2.60, 2.65, 2.70, 2.75, 2.80, 2.85],
+        "ylim": (2.50, 2.90),
+        "yticks": [
+            2.50,
+            2.55,
+            2.60,
+            2.65,
+            2.70,
+            2.75,
+            2.80,
+            2.85,
+            2.90,
+        ],
         "minor_step": 0.025,
         "filename": "jl_sensitivity_j_rate_bars",
         "value_format": "{:.3f}",
     },
     ("L", "rate"): {
         "label": "Average uplink rate (MB/s)",
-        "ylim": (2.60, 2.85),
-        "yticks": [2.60, 2.65, 2.70, 2.75, 2.80, 2.85],
+        "ylim": (2.60, 2.90),
+        "yticks": [
+            2.60,
+            2.65,
+            2.70,
+            2.75,
+            2.80,
+            2.85,
+            2.90,
+        ],
         "minor_step": 0.025,
         "filename": "jl_sensitivity_l_rate_bars",
         "value_format": "{:.3f}",
@@ -154,6 +176,123 @@ mpl.rcParams.update(
 )
 
 
+def _place_value_labels(axis, candidates: list[dict], bar_boxes: list[dict]) -> None:
+    if not candidates:
+        return
+    figure = axis.figure
+    figure.canvas.draw()
+    points_per_pixel = 72.0 / float(figure.dpi)
+    pixels_per_point = 1.0 / points_per_pixel
+    transform = axis.transData
+    inverse = transform.inverted()
+    obstacle_boxes = []
+    half_bar_width = BAR_WIDTH * 0.88 / 2.0
+    for box in bar_boxes:
+        x_min_px = transform.transform(
+            (float(box["x"]) - half_bar_width, float(box["y"]))
+        )[0]
+        x_max_px = transform.transform(
+            (float(box["x"]) + half_bar_width, float(box["y"]))
+        )[0]
+        top_px = transform.transform(
+            (float(box["x"]), float(box["y"]))
+        )[1]
+        obstacle_boxes.append(
+            (
+                float(x_min_px),
+                float(x_max_px),
+                float(top_px),
+            )
+        )
+    prepared = []
+    for candidate in candidates:
+        x_px, y_px = transform.transform(
+            (float(candidate["x"]), float(candidate["y"]))
+        )
+        text_width_pt = max(
+            8.0,
+            len(str(candidate["text"]))
+            * VALUE_LABEL_FONT_PT
+            * 0.60
+            + 1.5,
+        )
+        half_width_px = (
+            text_width_pt * pixels_per_point / 2.0
+        )
+        item = {
+            **candidate,
+            "x_px": float(x_px),
+            "y_px": float(y_px),
+            "x_min_px": float(x_px) - half_width_px,
+            "x_max_px": float(x_px) + half_width_px,
+        }
+        prepared.append(item)
+
+    prepared.sort(
+        key=lambda item: (item["y_px"], item["x_px"]),
+        reverse=True,
+    )
+    placed_boxes: list[tuple[float, float, float, float]] = []
+    label_height_px = VALUE_LABEL_HEIGHT_PT * pixels_per_point
+    label_gap_px = VALUE_LABEL_GAP_PT * pixels_per_point
+    for item in prepared:
+        bottom_px = item["y_px"] + (
+            VALUE_LABEL_BASE_GAP_PT * pixels_per_point
+        )
+        overlapping_bar_tops = [
+            top_px
+            for x_min_px, x_max_px, top_px in obstacle_boxes
+            if (
+                item["x_min_px"] < x_max_px
+                and item["x_max_px"] > x_min_px
+            )
+        ]
+        if overlapping_bar_tops:
+            bottom_px = max(
+                bottom_px,
+                max(overlapping_bar_tops)
+                + VALUE_LABEL_BASE_GAP_PT * pixels_per_point,
+            )
+        while True:
+            top_px = bottom_px + label_height_px
+            collisions = [
+                box
+                for box in placed_boxes
+                if (
+                    item["x_min_px"] < box[1]
+                    and item["x_max_px"] > box[0]
+                    and bottom_px < box[3] + label_gap_px
+                    and top_px > box[2] - label_gap_px
+                )
+            ]
+            if not collisions:
+                break
+            bottom_px = max(box[3] for box in collisions) + (
+                label_gap_px
+            )
+        top_px = bottom_px + label_height_px
+        y_data = float(inverse.transform((0.0, bottom_px))[1])
+        axis.annotate(
+            item["text"],
+            xy=(float(item["x"]), y_data),
+            xytext=(0.0, 0.0),
+            textcoords="offset points",
+            ha="center",
+            va="bottom",
+            fontsize=VALUE_LABEL_FONT_PT,
+            color=LEVEL_COLORS[item["level"]],
+            zorder=13,
+        )
+        placed_boxes.append(
+            (
+                item["x_min_px"],
+                item["x_max_px"],
+                bottom_px,
+                top_px,
+            )
+        )
+
+
 def _draw_panel(
     axis,
     rows: list[dict],
@@ -170,6 +309,8 @@ def _draw_panel(
     }
     span = spec["ylim"][1] - spec["ylim"][0]
     infeasible_y = spec["ylim"][0] + 0.04 * span
+    label_candidates = []
+    bar_boxes = []
     for level in LEVELS:
         offset = BAR_OFFSETS[level]
         bar_x = []
@@ -204,18 +345,19 @@ def _draw_panel(
                     clip_on=False,
                 )
             else:
-                axis.text(
-                    x_value + offset,
-                    value + 0.015 * span,
-                    spec["value_format"].format(value),
-                    rotation=90,
-                    rotation_mode="anchor",
-                    ha="left",
-                    va="center",
-                    fontsize=5.2,
-                    color=INK,
-                    zorder=13,
+                label_candidates.append(
+                    {
+                        "group": int(row[x_key]),
+                        "level": level,
+                        "x": x_value + offset,
+                        "y": value,
+                        "text": spec["value_format"].format(value),
+                    }
                 )
+        bar_boxes.extend(
+            {"x": float(x_value), "y": float(y_value)}
+            for x_value, y_value in zip(bar_x, bar_y)
+        )
         axis.bar(
             np.asarray(bar_x, dtype=float),
             np.asarray(bar_y, dtype=float) - spec["ylim"][0],
@@ -227,9 +369,10 @@ def _draw_panel(
             zorder=3,
         )
 
+    x_pad = 0.72 if sweep == "J" else 0.82
     axis.set_xlim(
-        -0.58,
-        len(categories) - 1 + 0.58,
+        -x_pad,
+        len(categories) - 1 + x_pad,
     )
     axis.set_xticks(
         [positions[value] for value in categories],
@@ -256,6 +399,7 @@ def _draw_panel(
     for spine in axis.spines.values():
         spine.set_visible(True)
         spine.set_linewidth(0.65)
+    _place_value_labels(axis, label_candidates, bar_boxes)
 
 
 def _legend_handles(*, include_infeasible: bool) -> list:
@@ -363,7 +507,7 @@ def plot_individual(
         left=0.175,
         right=0.985,
         bottom=0.18,
-        top=0.78,
+        top=0.965,
     )
     _draw_panel(axis, rows, sweep=sweep, metric=metric)
     handles = _legend_handles(
@@ -381,25 +525,35 @@ def plot_individual(
         by_label[LEVEL_LABELS["medium"]],
         by_label["QoS violation"],
     ]
-    legend = figure.legend(
+    legend_on_right = metric == "rate" or (
+        metric == "outage" and sweep == "J"
+    )
+    legend_loc = "upper right" if legend_on_right else "upper left"
+    legend_anchor = (
+        (0.988, 0.988)
+        if legend_on_right
+        else (0.012, 0.988)
+    )
+    legend = axis.legend(
         handles=handles,
-        loc="upper center",
-        bbox_to_anchor=(0.58, 0.992),
+        loc=legend_loc,
+        bbox_to_anchor=legend_anchor,
         borderaxespad=0.0,
         ncol=2,
         frameon=True,
         fancybox=False,
-        framealpha=0.96,
+        framealpha=0.92,
         facecolor="white",
         edgecolor="#A6A6A6",
-        handlelength=1.25,
-        handletextpad=0.35,
-        columnspacing=0.72,
-        borderpad=0.22,
-        labelspacing=0.20,
-        fontsize=7.40,
+        handlelength=0.95,
+        handletextpad=0.28,
+        columnspacing=0.52,
+        borderpad=0.16,
+        labelspacing=0.14,
+        fontsize=7.20,
     )
-    legend.get_frame().set_linewidth(0.45)
+    legend.get_frame().set_linewidth(0.40)
+    legend.set_zorder(20)
     stem = FIGURE_ROOT / BAR_METRICS[(sweep, metric)]["filename"]
     _alignment_and_save(
         figure,

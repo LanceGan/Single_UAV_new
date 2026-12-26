@@ -30,7 +30,7 @@
     {
       "check_id": "FONT-SIZE",
       "level": "PASS",
-      "message": "All detected text sizes are at least 5 pt (minimum 5.2 pt)",
+      "message": "All detected text sizes are at least 5 pt (minimum 5.9 pt)",
       "evidence": []
     },
     {
@@ -122,10 +122,8 @@
     {
       "check_id": "ROTATION-ANCHOR",
       "level": "PASS",
-      "message": "Every detected rotated text call uses anchor-based placement",
-      "evidence": [
-        "line 207: rotation=..."
-      ]
+      "message": "No rotated Matplotlib text detected",
+      "evidence": []
     },
     {
       "check_id": "ANNOTATION-WORKAROUND",
