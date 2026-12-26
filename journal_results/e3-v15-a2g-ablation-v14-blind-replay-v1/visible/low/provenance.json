@@ -1,0 +1,48 @@
+{
+  "arm": "A2G-visible",
+  "level": "low",
+  "model_origin": "v15 DRM-HO Lookahead-On eval_best",
+  "upstream_provenance": {
+    "method": "A2G-visible",
+    "source_method": "DRM-HO Lookahead-On eval_best",
+    "level": "low",
+    "source_commit": "f23d25d",
+    "fixed_priga_order": [
+      1,
+      8,
+      6,
+      5,
+      3,
+      2,
+      7,
+      4
+    ],
+    "retraining": false
+  },
+  "upstream_source_directory": "/Users/ganruijie.1/grj/Single_UAV_final_mac_mco_strict/journal_results/e3-v15-a2g-blind-ablation-v1/visible/low",
+  "source_actor": "v15 DRM-HO Lookahead-On eval_best",
+  "retraining_performed": false,
+  "evaluation_protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1",
+  "evaluation_payloads_mb": [
+    42.0,
+    57.0,
+    25.0,
+    34.0,
+    44.0,
+    23.0,
+    39.0,
+    36.0
+  ],
+  "fixed_inspection_order": [
+    1,
+    8,
+    6,
+    5,
+    3,
+    2,
+    7,
+    4
+  ],
+  "metrics_sha256": "faea3f425529f010b0b6f0f407d3d8cf79b6dcedeef841381c5d109f4b15e37a",
+  "trajectory_sha256": "89c800e22cf9d126b567b1abee218f91d00c9e048fff9d327642b3787be14cb7"
+}
