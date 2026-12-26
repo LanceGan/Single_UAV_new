@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Plot the final DRM-HO QoS-budget sweep.
+"""Plot the current v15 DRM-HO QoS-budget sweep.
 
-The Q=5 observations come from the final eval-best result bundle.  The other
-budgets come from the dedicated 1000-episode scan.  Keeping those sources
-explicit avoids silently mixing archived scan data with the paper's final
-reference operating point.
+The Q=2,4,6,8,10 observations come from the dedicated v15 1000-episode
+Lookahead-On scan.  Q=5 reuses the current paper's mixed-mode v15 E2E
+DRM-HO result (Low/Medium Lookahead-On, High Lookahead-Off).  Keeping those
+sources explicit prevents archived v13 scan data from entering the figure.
 """
 
 from __future__ import annotations
@@ -27,7 +27,14 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent
 FINAL_ROOT = ROOT / "journal_results" / "e5-final-v13-all-results-v1"
 SCAN_ROOT = (
-    ROOT / "journal_results" / "e5-v26-drm-qos-scan-v13-1000ep-v1"
+    ROOT
+    / "journal_results"
+    / "e5-official-v15-drm-qos-scan-1000ep-v1"
+)
+REFERENCE_ROOT = (
+    ROOT
+    / "journal_results"
+    / "e5-official-v15-e2e-v14-baseline-orders-v1"
 )
 FIGURE_ROOT = FINAL_ROOT / "figures" / "final_plot_v1" / "qos_scan"
 SOURCE_ROOT = FINAL_ROOT / "source_data" / "final_plot_v1"
@@ -50,6 +57,11 @@ LEVEL_COLORS = {
 }
 LEVEL_MARKERS = {"low": "o", "medium": "s", "high": "^"}
 INFEASIBLE_COLOR = "#111111"
+REFERENCE_LOOKAHEAD_MODE = {
+    "low": "Lookahead-On",
+    "medium": "Lookahead-On",
+    "high": "Lookahead-Off",
+}
 
 mpl.rcParams.update(
     {
@@ -91,15 +103,16 @@ def _load_scan_rows() -> dict[tuple[float, str], dict]:
         selected[(qos, level)] = {
             "qos_s": qos,
             "level": level,
-            "task_time_s": float(row["eval_best_task_time_s"]),
+            "task_time_s": float(row["task_time_s"]),
             "transmission_delay_s": float(
-                row["eval_best_transmission_delay_s"]
+                row["transmission_delay_s"]
             ),
-            "cmax_s": float(row["eval_best_max_contiguous_outage_s"]),
-            "mission_complete": row["eval_best_mission_complete"] == "True",
-            "qos_feasible": row["eval_best_qos_feasible"] == "True",
+            "cmax_s": float(row["outage_time_s"]),
+            "mission_complete": row["mission_complete"] == "True",
+            "qos_feasible": row["qos_feasible"] == "True",
             "source_episode": int(row["eval_best_episode"]),
-            "source_kind": "1000ep_qos_scan",
+            "source_kind": "1000ep_qos_scan_v15_lookahead_on",
+            "lookahead_mode": "Lookahead-On",
             "source": str(path.resolve()),
         }
     missing = [
@@ -114,8 +127,14 @@ def _load_scan_rows() -> dict[tuple[float, str], dict]:
 
 
 def _load_q5_rows() -> dict[tuple[float, str], dict]:
-    summary_path = FINAL_ROOT / "summary.json"
+    summary_path = REFERENCE_ROOT / "summary.json"
     payload = _read_json(summary_path)
+    selection = payload.get("drm_ho_selection") or {}
+    if selection != REFERENCE_LOOKAHEAD_MODE:
+        raise ValueError(
+            "current E2E DRM-HO Lookahead selection drifted: "
+            f"{selection!r} != {REFERENCE_LOOKAHEAD_MODE!r}"
+        )
     selected = {}
     for record in payload["records"]:
         if record["method_id"] != "drm_ho":
@@ -126,11 +145,12 @@ def _load_q5_rows() -> dict[tuple[float, str], dict]:
             "level": level,
             "task_time_s": float(record["task_time_s"]),
             "transmission_delay_s": float(record["transmission_delay_s"]),
-            "cmax_s": float(record["cmax_s"]),
+            "cmax_s": float(record["max_contiguous_outage_s"]),
             "mission_complete": bool(record["mission_complete"]),
             "qos_feasible": bool(record["qos_feasible"]),
-            "source_episode": int(record["eval_best_episode"]),
-            "source_kind": "final_eval_best",
+            "source_episode": None,
+            "source_kind": "current_v15_mixed_e2e",
+            "lookahead_mode": REFERENCE_LOOKAHEAD_MODE[level],
             "source": str(summary_path.resolve()),
         }
     missing = [level for level in LEVELS if (5.0, level) not in selected]
@@ -592,22 +612,25 @@ def main() -> None:
         for metric in METRICS
     }
     manifest = {
-        "schema_version": 1,
+        "schema_version": 2,
         "method": "DRM-HO",
         "qos_values_s": list(QOS_VALUES),
         "reference_qos_s": 5.0,
         "source_policy": {
             "q2_q4_q6_q8_q10": (
-                "Dedicated 1000-episode DRM-HO scan, eval-best checkpoints."
+                "Dedicated v15 1000-episode DRM-HO QoS scan, "
+                "Lookahead-On (J=8, L=5), eval-best checkpoints."
             ),
             "q5": (
-                "Final v13 DRM-HO eval-best result for the standard operating "
-                "point."
+                "Current paper mixed-mode v15 E2E DRM-HO result "
+                "(Low/Medium Lookahead-On; High Lookahead-Off)."
             ),
         },
         "source_files": {
             "scan_summary": str((SCAN_ROOT / "scan_summary.csv").resolve()),
-            "final_summary": str((FINAL_ROOT / "summary.json").resolve()),
+            "reference_summary": str(
+                (REFERENCE_ROOT / "summary.json").resolve()
+            ),
         },
         "source_data_csv": str(csv_path.resolve()),
         "figures": figures,
