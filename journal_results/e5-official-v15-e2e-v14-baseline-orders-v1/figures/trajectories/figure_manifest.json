@@ -1,8 +1,8 @@
 {
-  "schema_version": 1,
-  "drm_ho_result_source": "Lookahead-On current v15 eval_best",
-  "baseline_orders": "v14 official inspection orders",
-  "eega_replay": "v15 eval_best actors replayed on v14 orders without retraining",
+  "schema_version": 2,
+  "drm_ho_result_source": "Low/Medium Lookahead-On; High Lookahead-Off",
+  "baseline_orders": "v14 official orders; existing v15 eval_best",
+  "mco_execution": "strict segment upload; continuous arc-length polyline resampled at 20 m/s cruise",
   "records": [
     {
       "kind": "trajectory",

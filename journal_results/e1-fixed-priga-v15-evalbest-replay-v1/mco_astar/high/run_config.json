@@ -168,7 +168,7 @@
   "acceptance_radius_m": 10.0,
   "arrival_mode": "endpoint",
   "bandwidth_mhz": 2.0,
-  "planning_note": "MCO-A* implements the source paper-average model on a 10 m eight-neighbour lattice: endpoint outage probabilities are averaged, the 0.5 s outage state is bucketed, and A* minimizes physical distance. World replay uses the final 0.1 s continuous-outage ledger. Each inspection segment uses the shared strict upload rule: the mission fails if the UAV arrives while the previous point's payload is still pending. MCO-A* plans only the two-point trajectory and does not insert upload-aware waits.",
+  "planning_note": "MCO-A* implements the source paper-average model on a 10 m eight-neighbour lattice: endpoint outage probabilities are averaged, the 0.5 s outage state is bucketed, and A* minimizes physical distance. World replay uses the final 0.1 s continuous-outage ledger. Each inspection segment uses the shared strict upload rule: the mission fails if the UAV arrives while the previous point's payload is still pending. MCO-A* plans only the two-point trajectory, follows the continuous polyline at the configured 20 m/s cruise speed, and does not insert upload-aware waits.",
   "allow_incomplete_inspection_progress": false,
   "upload_completion_policy": "strict_segment_completion",
   "planning_a2g": false,

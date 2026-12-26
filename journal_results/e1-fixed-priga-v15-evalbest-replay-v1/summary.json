@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "experiment": "E1 fixed-v15-PRIGA trajectory algorithms",
   "fixed_orders": {
     "low": [
@@ -33,8 +33,9 @@
       3
     ]
   },
-  "selection": "Existing v15 eval_best actors replayed without retraining on the fixed v15 PRIGA order; MCO-A* deterministic strict replay. DRM-HO uses Lookahead-On at Low/Medium and Lookahead-Off at High, matching the official E2E selection.",
-  "average_uplink_rate_definition": "mean_upload_rate_mb_s from the evaluator (arithmetic mean over upload-active trajectory samples), matching the E2E table.",
+  "selection": "Existing v15 eval_best actors replayed without retraining on fixed v15 PRIGA; MCO-A* uses strict segment upload and constant-cruise continuous-polyline execution. DRM-HO uses Lookahead-On Low/Medium and Lookahead-Off High.",
+  "average_uplink_rate_definition": "mean_upload_rate_mb_s (upload-active mean), matching E2E.",
+  "mco_execution": "A* path resampled by arc length at 20 m/s cruise speed rather than forcing exact arrival at every lattice vertex.",
   "records": [
     {
       "method_id": "ca_td3",
@@ -176,15 +177,15 @@
       "termination_reason": "success",
       "visited_inspection_points": 8,
       "expected_inspection_points": 8,
-      "uploaded_mb": 299.9999999999996,
+      "uploaded_mb": 299.99999999999955,
       "expected_upload_mb": 300.0,
-      "task_time_s": 421.20000000000005,
-      "transmission_delay_s": 113.4,
-      "objective_s": 534.6,
-      "max_contiguous_outage_s": 4.267121584974909,
-      "mean_uplink_rate_mb_s": 2.6459609982285146,
-      "mean_upload_rate_mb_s": 2.653539998563588,
-      "uploaded_over_delay_mb_s": 2.645502645502642
+      "task_time_s": 395.20000000000005,
+      "transmission_delay_s": 113.60000000000001,
+      "objective_s": 508.80000000000007,
+      "max_contiguous_outage_s": 4.016533007238995,
+      "mean_uplink_rate_mb_s": 2.638937960518059,
+      "mean_upload_rate_mb_s": 2.651123936087974,
+      "uploaded_over_delay_mb_s": 2.640845070422531
     },
     {
       "method_id": "ca_td3",
@@ -320,21 +321,21 @@
         2,
         3
       ],
-      "success": true,
-      "mission_complete": true,
-      "qos_feasible": true,
-      "termination_reason": "success",
-      "visited_inspection_points": 8,
+      "success": false,
+      "mission_complete": false,
+      "qos_feasible": false,
+      "termination_reason": "incomplete_upload_at_target",
+      "visited_inspection_points": 3,
       "expected_inspection_points": 8,
-      "uploaded_mb": 699.9999999999995,
+      "uploaded_mb": 258.966025280274,
       "expected_upload_mb": 700.0,
-      "task_time_s": 445.90000000000003,
-      "transmission_delay_s": 264.8,
-      "objective_s": 710.7,
-      "max_contiguous_outage_s": 3.976849821407255,
-      "mean_uplink_rate_mb_s": 2.6160721869278056,
-      "mean_upload_rate_mb_s": 2.646251060481039,
-      "uploaded_over_delay_mb_s": 2.6435045317220527
+      "task_time_s": 166.70000000000002,
+      "transmission_delay_s": 97.10000000000001,
+      "objective_s": null,
+      "max_contiguous_outage_s": 3.6069143257169918,
+      "mean_uplink_rate_mb_s": 2.6189467721581376,
+      "mean_upload_rate_mb_s": 2.669513585637627,
+      "uploaded_over_delay_mb_s": 2.667003349951328
     },
     {
       "method_id": "ca_td3",
@@ -476,15 +477,15 @@
       "termination_reason": "incomplete_upload_at_target",
       "visited_inspection_points": 2,
       "expected_inspection_points": 8,
-      "uploaded_mb": 211.1338088975736,
+      "uploaded_mb": 199.2003132629589,
       "expected_upload_mb": 1000.0,
-      "task_time_s": 140.3,
-      "transmission_delay_s": 79.10000000000001,
+      "task_time_s": 131.0,
+      "transmission_delay_s": 74.5,
       "objective_s": null,
-      "max_contiguous_outage_s": 3.5332437813505506,
-      "mean_uplink_rate_mb_s": 2.5590294408075644,
-      "mean_upload_rate_mb_s": 2.6702340035003505,
-      "uploaded_over_delay_mb_s": 2.66920112386313
+      "max_contiguous_outage_s": 3.479784315506326,
+      "mean_uplink_rate_mb_s": 2.554342458548464,
+      "mean_upload_rate_mb_s": 2.676323827433224,
+      "uploaded_over_delay_mb_s": 2.673829708227636
     }
   ]
 }
