@@ -59,14 +59,14 @@ PANEL_SPECS = {
     "medium": {
         "panel": "b",
         "label": "Medium",
-        "ylim": (-350.0, 50.0),
-        "yticks": np.arange(-350.0, 1.0, 50.0).tolist(),
+        "ylim": (-350.0, -50.0),
+        "yticks": np.arange(-350.0, -49.0, 50.0).tolist(),
     },
     "high": {
         "panel": "c",
         "label": "High",
-        "ylim": (-350.0, 50.0),
-        "yticks": np.arange(-350.0, 1.0, 50.0).tolist(),
+        "ylim": (-350.0, -50.0),
+        "yticks": np.arange(-350.0, -49.0, 50.0).tolist(),
     },
 }
 
@@ -253,11 +253,12 @@ def _draw_panel(
 ) -> None:
     spec = PANEL_SPECS[level]
     episodes = np.arange(1, EPISODES + 1, dtype=float)
+    legend_handles = {}
     for mode in MODES:
         style = MODE_STYLES[mode]
         raw = rewards[level][mode]
         smooth = rolling_mean_including_episode_one(raw, window)
-        axis.plot(
+        (line,) = axis.plot(
             episodes,
             smooth,
             color=style.color,
@@ -267,12 +268,13 @@ def _draw_panel(
             solid_capstyle="round",
             zorder=style.zorder,
         )
+        legend_handles[mode] = line
     axis.set_xlim(*X_LIMITS)
     axis.set_ylim(*spec["ylim"])
     axis.set_xticks(X_TICKS)
     axis.set_yticks(spec["yticks"])
     axis.set_xlabel("Training episode", labelpad=4)
-    axis.set_ylabel("Episode reward", labelpad=5)
+    axis.set_ylabel("Episode Reward", labelpad=5)
     axis.grid(False)
     axis.tick_params(
         direction="in",
@@ -297,7 +299,10 @@ def _draw_panel(
         color="#202020",
         zorder=20,
     )
+    legend_order = ("off", "on")
     legend = axis.legend(
+        handles=[legend_handles[mode] for mode in legend_order],
+        labels=[MODE_STYLES[mode].label for mode in legend_order],
         loc="lower right",
         bbox_to_anchor=(0.985, 0.02),
         ncol=1,
@@ -497,6 +502,7 @@ def main(argv: list[str] | None = None) -> None:
             "background_grid": False,
             "subplot_layout": "three separate files",
             "legend_inside_each_figure": True,
+            "legend_order": ["Lookahead-Off", "Lookahead-On"],
             "y_limits": {
                 level: list(PANEL_SPECS[level]["ylim"])
                 for level in LEVELS

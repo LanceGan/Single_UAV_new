@@ -31,6 +31,12 @@ DEFAULT_SOURCE = (
 DEFAULT_OUTPUT = (
     ROOT / "journal_results" / "v15-e2e-reward-curves-20ep-v1"
 )
+LOOKAHEAD_OFF_DRM_ROOT = (
+    ROOT
+    / "sync_bundles"
+    / "v15-icc-formal-3000-v2-win2"
+    / "drm_ho"
+)
 SKILL_SCRIPTS = (
     Path.home() / ".codex" / "skills" / "nature-figure" / "scripts"
 )
@@ -42,6 +48,7 @@ COMPRESSION_SCALE = 70.0
 FIGURE_SIZE_IN = (4.55, 3.25)
 X_LIMITS = (-60.0, 3060.0)
 Y_LIMITS = (-950.0, 50.0)
+Y_LABEL = "Episode Reward"
 X_TICKS = np.arange(0.0, 3001.0, 500.0)
 Y_TICKS = np.arange(-900.0, 1.0, 100.0)
 
@@ -157,6 +164,35 @@ def load_rewards(path: Path) -> tuple[np.ndarray, dict[str, np.ndarray]]:
             if not np.all(np.isfinite(values)):
                 raise ValueError(f"non-finite rewards in {name}")
             rewards[name] = values
+
+    for level in LEVELS:
+        config_path = LOOKAHEAD_OFF_DRM_ROOT / level / "run_config.json"
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        if (
+            config.get("lookahead_enabled") is not False
+            or config.get("disable_lookahead") is not True
+        ):
+            raise ValueError(
+                f"{level} DRM-HO reference is not Lookahead-Off"
+            )
+        history_path = (
+            LOOKAHEAD_OFF_DRM_ROOT / level / "training_history.npz"
+        )
+        with np.load(history_path) as payload:
+            drm_off = np.asarray(
+                payload["episode_rewards"],
+                dtype=float,
+            )
+        if drm_off.shape != (len(episodes),):
+            raise ValueError(
+                f"{level} Lookahead-Off DRM-HO has shape "
+                f"{drm_off.shape}, expected ({len(episodes)},)"
+            )
+        if not np.all(np.isfinite(drm_off)):
+            raise ValueError(
+                f"{level} Lookahead-Off DRM-HO has non-finite rewards"
+            )
+        rewards[f"{level}_drm_ho_episode_reward"] = drm_off
     return episodes, rewards
 
 
@@ -277,7 +313,7 @@ def plot_level(
     axis.set_xticks(X_TICKS)
     axis.set_yticks(Y_TICKS)
     axis.set_xlabel("Training episode", labelpad=4)
-    axis.set_ylabel("Compressed episode reward", labelpad=5)
+    axis.set_ylabel(Y_LABEL, labelpad=5)
     axis.grid(False)
     axis.tick_params(
         direction="in",
@@ -491,6 +527,33 @@ def main(argv: list[str] | None = None) -> None:
             "raw_traces_plotted": False,
             "curves_plotted": "20-episode moving average only",
         },
+        "drm_ho_reward_source": {
+            "mode": "Lookahead-Off",
+            "levels": {
+                level: {
+                    "training_history": str(
+                        (
+                            LOOKAHEAD_OFF_DRM_ROOT
+                            / level
+                            / "training_history.npz"
+                        ).resolve()
+                    ),
+                    "training_history_sha256": sha256_file(
+                        LOOKAHEAD_OFF_DRM_ROOT
+                        / level
+                        / "training_history.npz"
+                    ),
+                    "run_config": str(
+                        (
+                            LOOKAHEAD_OFF_DRM_ROOT
+                            / level
+                            / "run_config.json"
+                        ).resolve()
+                    ),
+                }
+                for level in LEVELS
+            },
+        },
         "legend_mapping": {
             algorithm.key: algorithm.paper_label
             for algorithm in ALGORITHMS
@@ -499,6 +562,7 @@ def main(argv: list[str] | None = None) -> None:
             "figure_size_in": list(FIGURE_SIZE_IN),
             "legend_position": "inside lower right",
             "background_grid": False,
+            "y_axis_label": Y_LABEL,
             "x_axis_episode_one_visible": True,
             "x_limits": list(X_LIMITS),
             "y_limits": list(Y_LIMITS),

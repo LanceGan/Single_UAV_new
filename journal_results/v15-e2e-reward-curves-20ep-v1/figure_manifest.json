@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "dataset": "V15 end-to-end training reward curves",
-  "source_raw_wide_csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/raw_export/all_algorithms_raw_rewards_wide.csv",
+  "source_raw_wide_csv": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/raw_export/all_algorithms_raw_rewards_wide.csv",
   "source_raw_wide_sha256": "b2331cf36dd7f089e8c9c92d0c309b52fe98125ebafac8bdcccf6647829ab73e",
   "episodes": {
     "count": 3000,
@@ -21,6 +21,26 @@
     "raw_traces_plotted": false,
     "curves_plotted": "20-episode moving average only"
   },
+  "drm_ho_reward_source": {
+    "mode": "Lookahead-Off",
+    "levels": {
+      "low": {
+        "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/low/training_history.npz",
+        "training_history_sha256": "c9d874c84cc811fe40a8e5ed7ae5de2bd52ff2d8e3c4bbbae314a574812e7c22",
+        "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/low/run_config.json"
+      },
+      "medium": {
+        "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/medium/training_history.npz",
+        "training_history_sha256": "defc58286d9c5d13c12e39c2835802f2f87897ea4985477f9e257e07c54e9a1e",
+        "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/medium/run_config.json"
+      },
+      "high": {
+        "training_history": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/high/training_history.npz",
+        "training_history_sha256": "a3bf5d30dfb8d92ef66a7562e02849e657ea9f278fa8588bdb3496ced49d053a",
+        "run_config": "/private/tmp/single_uav_reward_v3.sgBC2s/sync_bundles/v15-icc-formal-3000-v2-win2/drm_ho/high/run_config.json"
+      }
+    }
+  },
   "legend_mapping": {
     "drm_ho": "DRM-HO",
     "eega_td3": "Algorithm in [33]",
@@ -34,6 +54,7 @@
     ],
     "legend_position": "inside lower right",
     "background_grid": false,
+    "y_axis_label": "Episode Reward",
     "x_axis_episode_one_visible": true,
     "x_limits": [
       -60.0,
@@ -57,29 +78,29 @@
     ]
   },
   "source_files": {
-    "raw_wide_csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/raw_export/all_algorithms_raw_rewards_wide.csv",
-    "compressed_wide_csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/all_algorithms_compressed_rewards_wide.csv",
-    "smoothed_wide_csv": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/all_algorithms_compressed_ma20_wide.csv",
-    "source_npz": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/v15_e2e_reward_curves_source.npz"
+    "raw_wide_csv": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/raw_export/all_algorithms_raw_rewards_wide.csv",
+    "compressed_wide_csv": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/all_algorithms_compressed_rewards_wide.csv",
+    "smoothed_wide_csv": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/all_algorithms_compressed_ma20_wide.csv",
+    "source_npz": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/source_data/v15_e2e_reward_curves_source.npz"
   },
   "figures": {
     "low": {
-      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.pdf",
-      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.svg",
-      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.png",
-      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.tiff"
+      ".pdf": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.pdf",
+      ".svg": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.svg",
+      ".png": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.png",
+      ".tiff": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_low.tiff"
     },
     "medium": {
-      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.pdf",
-      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.svg",
-      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.png",
-      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.tiff"
+      ".pdf": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.pdf",
+      ".svg": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.svg",
+      ".png": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.png",
+      ".tiff": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_medium.tiff"
     },
     "high": {
-      ".pdf": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.pdf",
-      ".svg": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.svg",
-      ".png": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.png",
-      ".tiff": "/private/tmp/single_uav_reward_split.4js7ej/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.tiff"
+      ".pdf": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.pdf",
+      ".svg": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.svg",
+      ".png": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.png",
+      ".tiff": "/private/tmp/single_uav_reward_v3.sgBC2s/journal_results/v15-e2e-reward-curves-20ep-v1/figures/v15_reward_vs_episode_high.tiff"
     }
   }
 }

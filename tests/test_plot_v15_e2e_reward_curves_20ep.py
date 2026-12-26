@@ -1,5 +1,7 @@
 import math
 
+import csv
+
 import numpy as np
 
 import plot_v15_e2e_reward_curves_20ep as reward_plot
@@ -74,3 +76,43 @@ def test_axes_keep_episode_one_visible_and_avoid_top_padding():
         -100.0,
         0.0,
     ]
+
+
+def test_y_axis_label_is_episode_reward():
+    assert reward_plot.Y_LABEL == "Episode Reward"
+
+
+def test_drm_ho_uses_lookahead_off_and_baselines_keep_raw_export():
+    with reward_plot.DEFAULT_SOURCE.open(
+        newline="",
+        encoding="utf-8-sig",
+    ) as stream:
+        rows = list(csv.DictReader(stream))
+    _, rewards = reward_plot.load_rewards(reward_plot.DEFAULT_SOURCE)
+    for level in reward_plot.LEVELS:
+        for key in ("eega_td3", "capud_ppo", "sa_d3qn"):
+            exported = np.asarray(
+                [
+                    float(row[f"{level}_{key}_episode_reward"])
+                    for row in rows
+                ],
+                dtype=float,
+            )
+            assert np.array_equal(
+                rewards[f"{level}_{key}_episode_reward"],
+                exported,
+            )
+        off_path = (
+            reward_plot.LOOKAHEAD_OFF_DRM_ROOT
+            / level
+            / "training_history.npz"
+        )
+        with np.load(off_path) as payload:
+            off = np.asarray(
+                payload["episode_rewards"],
+                dtype=float,
+            )
+        assert np.array_equal(
+            rewards[f"{level}_drm_ho_episode_reward"],
+            off,
+        )
