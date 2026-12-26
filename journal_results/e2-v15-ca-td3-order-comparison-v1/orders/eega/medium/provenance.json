@@ -1,0 +1,17 @@
+{
+  "order_method": "EEGA",
+  "level": "medium",
+  "fixed_executor": "CA-TD3",
+  "executor_variant": "lookahead_on",
+  "fixed_order": [
+    4,
+    3,
+    7,
+    2,
+    5,
+    1,
+    6,
+    8
+  ],
+  "retraining": false
+}

@@ -1,0 +1,17 @@
+{
+  "order_method": "SA-D3QN distance SA",
+  "level": "low",
+  "fixed_executor": "CA-TD3",
+  "executor_variant": "lookahead_on",
+  "fixed_order": [
+    1,
+    8,
+    6,
+    5,
+    2,
+    7,
+    3,
+    4
+  ],
+  "retraining": false
+}

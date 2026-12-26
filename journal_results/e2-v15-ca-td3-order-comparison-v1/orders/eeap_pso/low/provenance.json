@@ -1,0 +1,17 @@
+{
+  "order_method": "EEAP-PSO",
+  "level": "low",
+  "fixed_executor": "CA-TD3",
+  "executor_variant": "lookahead_on",
+  "fixed_order": [
+    8,
+    6,
+    1,
+    2,
+    7,
+    3,
+    5,
+    4
+  ],
+  "retraining": false
+}
