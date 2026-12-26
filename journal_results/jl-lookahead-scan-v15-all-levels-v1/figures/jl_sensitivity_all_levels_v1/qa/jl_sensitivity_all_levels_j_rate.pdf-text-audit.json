@@ -1,0 +1,10 @@
+{
+  "pdf": "journal_results/jl-lookahead-scan-v15-all-levels-v1/figures/jl_sensitivity_all_levels_v1/figures/jl_sensitivity_all_levels_j_rate.pdf",
+  "auditable": true,
+  "minimum_required_pt": 5.0,
+  "minimum_found_pt": 5.18,
+  "text_run_count": 11,
+  "below_minimum_count": 0,
+  "below_minimum": [],
+  "warnings": []
+}
