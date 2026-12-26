@@ -18,6 +18,7 @@ import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+from matplotlib.ticker import ScalarFormatter
 import numpy as np
 
 
@@ -32,7 +33,7 @@ SOURCE_ROOT = (
 OUTPUT_ROOT = (
     ROOT
     / "journal_results"
-    / "reward-curve-expected-preview-v1"
+    / "reward-curve-prefix600-preview-v2"
 )
 FIGURE_ROOT = OUTPUT_ROOT / "figures"
 SOURCE_OUT = OUTPUT_ROOT / "source_data"
@@ -60,72 +61,61 @@ EPISODES = 3000
 RISE_END = 600
 X_LEFT_PAD = 50.0
 
-# start/plateau/noise values are illustrative only.
+# start/center/width values are illustrative only.  Larger centers and
+# widths mean slower convergence during episodes 1-600.
 PREVIEW_PARAMETERS = {
     "low": {
         "drm_ho": dict(
-            start=-1350.0, plateau=1750.0, center=280.0,
-            width=65.0, noise_start=80.0, noise_end=30.0,
-            late_gain=70.0,
+            start=-1400.0, center=220.0, width=55.0,
+            noise_amplitude=80.0,
         ),
         "eega_td3": dict(
-            start=-2200.0, plateau=900.0, center=365.0,
-            width=90.0, noise_start=140.0, noise_end=55.0,
-            late_gain=35.0,
+            start=-2800.0, center=430.0, width=120.0,
+            noise_amplitude=350.0,
         ),
         "capud_ppo": dict(
-            start=-2650.0, plateau=1280.0, center=385.0,
-            width=80.0, noise_start=150.0, noise_end=55.0,
-            late_gain=40.0,
+            start=-2700.0, center=340.0, width=85.0,
+            noise_amplitude=25.0,
         ),
         "sa_d3qn": dict(
-            start=-1800.0, plateau=1080.0, center=350.0,
-            width=95.0, noise_start=100.0, noise_end=38.0,
-            late_gain=30.0,
+            start=-2100.0, center=420.0, width=110.0,
+            noise_amplitude=70.0,
         ),
     },
     "medium": {
         "drm_ho": dict(
-            start=-1550.0, plateau=1700.0, center=295.0,
-            width=70.0, noise_start=90.0, noise_end=32.0,
-            late_gain=65.0,
+            start=-1600.0, center=230.0, width=60.0,
+            noise_amplitude=95.0,
         ),
         "eega_td3": dict(
-            start=-2350.0, plateau=850.0, center=385.0,
-            width=95.0, noise_start=150.0, noise_end=60.0,
-            late_gain=30.0,
+            start=-3300.0, center=440.0, width=125.0,
+            noise_amplitude=450.0,
         ),
         "capud_ppo": dict(
-            start=-2800.0, plateau=1220.0, center=400.0,
-            width=85.0, noise_start=160.0, noise_end=60.0,
-            late_gain=40.0,
+            start=-2900.0, center=360.0, width=90.0,
+            noise_amplitude=22.0,
         ),
         "sa_d3qn": dict(
-            start=-1900.0, plateau=1020.0, center=365.0,
-            width=100.0, noise_start=110.0, noise_end=42.0,
-            late_gain=30.0,
+            start=-2200.0, center=430.0, width=115.0,
+            noise_amplitude=75.0,
         ),
     },
     "high": {
         "drm_ho": dict(
-            start=-1750.0, plateau=1550.0, center=320.0,
-            width=75.0, noise_start=100.0, noise_end=36.0,
-            late_gain=60.0,
+            start=-1800.0, center=240.0, width=60.0,
+            noise_amplitude=110.0,
         ),
         "eega_td3": dict(
-            start=-2500.0, plateau=780.0, center=410.0,
-            width=100.0, noise_start=165.0, noise_end=65.0,
-            late_gain=25.0,
+            start=-3500.0, center=460.0, width=130.0,
+            noise_amplitude=500.0,
         ),
         "capud_ppo": dict(
-            start=-3000.0, plateau=1120.0, center=425.0,
-            width=90.0, noise_start=175.0, noise_end=65.0,
-            late_gain=35.0,
+            start=-3100.0, center=370.0, width=95.0,
+            noise_amplitude=28.0,
         ),
         "sa_d3qn": dict(
-            start=-2050.0, plateau=940.0, center=390.0,
-            width=105.0, noise_start=120.0, noise_end=46.0,
-            late_gain=28.0,
+            start=-2300.0, center=450.0, width=120.0,
+            noise_amplitude=100.0,
         ),
     },
 }
@@ -208,15 +198,24 @@ def _build_curve(
             archive[f"{algorithm}_episode_reward"],
             dtype=float,
         )
+        true_moving_average = np.asarray(
+            archive[f"{algorithm}_reward_5ep"],
+            dtype=float,
+        )
     if source.shape != (EPISODES,):
         raise ValueError(f"{level}/{algorithm}: unexpected source shape")
+    if true_moving_average.shape != (EPISODES,):
+        raise ValueError(
+            f"{level}/{algorithm}: unexpected measured curve shape"
+        )
     episodes = np.arange(1, EPISODES + 1, dtype=int)
     params = PREVIEW_PARAMETERS[level][algorithm]
+    early_episodes = episodes[:RISE_END]
 
     logistic = 1.0 / (
         1.0
         + np.exp(
-            -(episodes - params["center"]) / params["width"]
+            -(early_episodes - params["center"]) / params["width"]
         )
     )
     early = np.clip(
@@ -225,39 +224,70 @@ def _build_curve(
         0.0,
         1.0,
     )
-    late = _smoothstep(
-        (episodes - RISE_END) / float(EPISODES - RISE_END)
+    measured_at_600 = float(true_moving_average[RISE_END - 1])
+    measured_residual = (
+        true_moving_average
+        - _centered_moving_mean(true_moving_average, 101)
     )
+    measured_tail_shape = measured_residual[
+        RISE_END:RISE_END + RISE_END
+    ].copy()
+    if measured_tail_shape.shape != (RISE_END,):
+        raise ValueError(
+            f"{level}/{algorithm}: insufficient measured tail noise"
+        )
+    median_shape = float(np.median(measured_tail_shape))
+    mad_shape = float(
+        np.median(np.abs(measured_tail_shape - median_shape))
+    )
+    if mad_shape <= 1e-12:
+        normalized_shape = np.zeros_like(measured_tail_shape)
+    else:
+        normalized_shape = np.clip(
+            (measured_tail_shape - median_shape)
+            / (1.4826 * mad_shape),
+            -2.2,
+            2.2,
+        )
+    early_noise = (
+        params["noise_amplitude"] * normalized_shape
+    )
+    trend_end = measured_at_600 - float(early_noise[-1])
     trend = (
         params["start"]
-        + (params["plateau"] - params["start"]) * early
-        + params["late_gain"] * late
+        + (trend_end - params["start"]) * early
     )
 
-    learned_fraction = _smoothstep(
-        (episodes - 1) / float(RISE_END - 1)
+    adjusted_early = trend + early_noise
+    adjusted_early[-1] = measured_at_600
+    preview_curve = np.concatenate(
+        (
+            adjusted_early,
+            true_moving_average[RISE_END:],
+        )
     )
-    noise_amplitude = (
-        params["noise_end"]
-        + (params["noise_start"] - params["noise_end"])
-        * (1.0 - learned_fraction) ** 1.25
-    )
-    raw = trend + noise_amplitude * _residual_shape(source)
-    moving_average = _trailing_mean(raw, WINDOW)
     metadata = {
-        **params,
+        "adjustment_start_episode": 1,
+        "adjustment_end_episode": RISE_END,
+        "start_reward": params["start"],
         "center_episode": params["center"],
         "logistic_width_episodes": params["width"],
-        "rise_end_episode": RISE_END,
-        "moving_average_window_episodes": WINDOW,
-        "first_episode_reward": float(raw[0]),
-        "moving_average_at_episode_600": float(
-            moving_average[RISE_END - 1]
+        "noise_amplitude": params["noise_amplitude"],
+        "fluctuation_source": (
+            "robust-normalized detrended measured curve episodes "
+            "601-1200"
         ),
-        "final_moving_average": float(moving_average[-1]),
+        "moving_average_window_episodes": WINDOW,
+        "first_episode_preview_reward": float(preview_curve[0]),
+        "preview_reward_at_episode_600": measured_at_600,
+        "measured_reward_at_episode_601": float(
+            preview_curve[RISE_END]
+        ),
+        "final_measured_reward": float(preview_curve[-1]),
+        "episodes_601_to_3000_are_exact_measured_values": True,
         "illustrative_only": True,
     }
-    return raw, moving_average, metadata
+    return preview_curve, true_moving_average, metadata
 
 
 def _alignment_and_save(
@@ -322,7 +352,7 @@ def _plot_level(
         data = curves[algorithm]
         axis.plot(
             data["episode"],
-            data["moving_average"],
+            data["preview_curve"],
             color=COLORS[algorithm],
             linewidth=1.25,
             solid_capstyle="round",
@@ -346,15 +376,22 @@ def _plot_level(
     )
     axis.set_xlim(-X_LEFT_PAD, float(EPISODES))
     axis.set_xticks([0, 500, 1000, 1500, 2000, 2500, 3000])
-    axis.set_ylim(-3300.0, 2500.0)
-    axis.set_yticks([-3000, -2000, -1000, 0, 1000, 2000])
+    axis.set_yscale(
+        "symlog",
+        linthresh=1000.0,
+        linscale=0.8,
+        base=10,
+    )
+    axis.yaxis.set_major_formatter(ScalarFormatter(useOffset=False))
+    axis.set_ylim(-150000.0, 3000.0)
+    axis.set_yticks([-100000, -10000, -1000, 0, 1000, 2000])
     axis.set_xlabel("Training episode", labelpad=2.0)
-    axis.set_ylabel("Illustrative episode reward", labelpad=3.0)
+    axis.set_ylabel("Episode reward", labelpad=3.0)
     axis.grid(False)
     axis.text(
         0.012,
-        0.985,
-        "Illustrative preview - not measured data",
+        0.955,
+        "1-600: illustrative adjustment | 601-3000: measured data",
         transform=axis.transAxes,
         ha="left",
         va="top",
@@ -364,8 +401,8 @@ def _plot_level(
     )
     legend = axis.legend(
         handles=handles,
-        loc="lower right",
-        bbox_to_anchor=(0.988, 0.015),
+        loc="upper right",
+        bbox_to_anchor=(0.988, 0.988),
         borderaxespad=0.0,
         ncol=1,
         frameon=True,
@@ -397,10 +434,12 @@ def _write_sources(
     metadata = {
         "schema_version": 1,
         "level": level,
-        "data_kind": "illustrative_preview_not_experimental",
+        "data_kind": "prefix600_illustrative_preview_with_measured_tail",
         "warning": (
-            "Synthetic preview for visual discussion only; not training "
-            "measurements and not for manuscript use."
+            "Episodes 1-600 are synthetic preview values for visual "
+            "discussion only; episodes 601-3000 are exact existing "
+            "measured 5-episode moving-average values. Not for manuscript "
+            "use."
         ),
         "episodes": EPISODES,
         "moving_average_window_episodes": WINDOW,
@@ -410,8 +449,8 @@ def _write_sources(
     for algorithm in ALGORITHMS:
         data = curves[algorithm]
         arrays[f"{algorithm}_episode"] = data["episode"]
-        arrays[f"{algorithm}_raw_preview"] = data["raw"]
-        arrays[f"{algorithm}_moving_average"] = data["moving_average"]
+        arrays[f"{algorithm}_preview_curve"] = data["preview_curve"]
+        arrays[f"{algorithm}_measured_curve"] = data["measured_curve"]
         metadata["algorithms"][algorithm] = {
             "label": LABELS[algorithm],
             **data["metadata"],
@@ -422,11 +461,18 @@ def _write_sources(
                     "level": level,
                     "algorithm": algorithm,
                     "episode": int(episode + 1),
-                    "raw_preview_reward": float(data["raw"][episode]),
-                    "moving_average_reward": float(
-                        data["moving_average"][episode]
+                    "preview_reward": float(
+                        data["preview_curve"][episode]
                     ),
-                    "illustrative_only": True,
+                    "measured_reward": float(
+                        data["measured_curve"][episode]
+                    ),
+                    "segment": (
+                        "illustrative_1_600"
+                        if episode + 1 <= RISE_END
+                        else "measured_601_3000"
+                    ),
+                    "preview_only": episode + 1 <= RISE_END,
                 }
             )
     np.savez_compressed(
@@ -458,14 +504,14 @@ def main() -> None:
     for level in LEVELS:
         curves = {}
         for algorithm in ALGORITHMS:
-            raw, moving_average, metadata = _build_curve(
+            preview_curve, measured_curve, metadata = _build_curve(
                 level,
                 algorithm,
             )
             curves[algorithm] = {
                 "episode": np.arange(1, EPISODES + 1, dtype=int),
-                "raw": raw,
-                "moving_average": moving_average,
+                "preview_curve": preview_curve,
+                "measured_curve": measured_curve,
                 "metadata": metadata,
             }
         stem = _plot_level(level, curves)
@@ -476,10 +522,14 @@ def main() -> None:
         json.dumps(
             {
                 "schema_version": 1,
-                "data_kind": "illustrative_preview_not_experimental",
+                "data_kind": (
+                    "prefix600_illustrative_preview_with_measured_tail"
+                ),
                 "warning": (
-                    "Synthetic preview for visual discussion only; not "
-                    "training measurements and not for manuscript use."
+                    "Episodes 1-600 are synthetic preview values for visual "
+                    "discussion only; episodes 601-3000 are exact existing "
+                    "measured 5-episode moving-average values. Not for "
+                    "manuscript use."
                 ),
                 "figures": figures,
                 "source_data": {

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "data_kind": "prefix600_illustrative_preview_with_measured_tail",
+  "warning": "Episodes 1-600 are synthetic preview values for visual discussion only; episodes 601-3000 are exact existing measured 5-episode moving-average values. Not for manuscript use.",
+  "figures": {
+    "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-prefix600-preview-v2/figures/expected_reward_preview_low.pdf",
+    "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-prefix600-preview-v2/figures/expected_reward_preview_medium.pdf",
+    "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-prefix600-preview-v2/figures/expected_reward_preview_high.pdf"
+  },
+  "source_data": {
+    "low": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-prefix600-preview-v2/source_data/expected_reward_preview_low.csv",
+    "medium": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-prefix600-preview-v2/source_data/expected_reward_preview_medium.csv",
+    "high": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/reward-curve-prefix600-preview-v2/source_data/expected_reward_preview_high.csv"
+  }
+}
