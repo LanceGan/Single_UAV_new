@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "protocol": "v15-icc-positive-progress-kinematics-v1",
+  "algorithms": [
+    "drm_ho",
+    "eega_td3",
+    "sa_d3qn",
+    "capud_ppo"
+  ],
+  "window_episodes": 5,
+  "levels": {
+    "low": {
+      "shared": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/figures/e5_reward_vs_episode_low",
+      "small_multiples": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/figures/e5_reward_vs_episode_small_multiples_low",
+      "source_data": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/v15_icc_e2e_reward_low.npz"
+    },
+    "medium": {
+      "shared": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/figures/e5_reward_vs_episode_medium",
+      "small_multiples": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/figures/e5_reward_vs_episode_small_multiples_medium",
+      "source_data": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/v15_icc_e2e_reward_medium.npz"
+    },
+    "high": {
+      "shared": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/figures/e5_reward_vs_episode_high",
+      "small_multiples": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/figures/e5_reward_vs_episode_small_multiples_high",
+      "source_data": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/e2e_reward_curves_v1/source_data/v15_icc_e2e_reward_high.npz"
+    }
+  }
+}

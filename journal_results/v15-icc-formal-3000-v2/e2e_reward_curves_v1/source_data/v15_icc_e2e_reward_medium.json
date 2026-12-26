@@ -1,0 +1,88 @@
+{
+  "level": "medium",
+  "episodes": 3000,
+  "moving_average_window_episodes": 5,
+  "moving_average_definition": "trailing unweighted mean of the current and preceding up to 4 episode rewards; the first point is the raw episode-1 reward",
+  "algorithms": {
+    "drm_ho": {
+      "label": "DRM-HO",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/journal_results/v15-icc-formal-3000-v2/mac/drm_ho_lookahead_on/paper_lookahead/medium/td3_bc/training_history.npz",
+      "episodes": 3000,
+      "first_episode_reward": -164.75855593826586,
+      "episode_one_is_raw_reward": true,
+      "first_half_mean": -134.66832708065584,
+      "second_half_mean": -106.82000343604238,
+      "last_10ep_moving_average": -98.60462618857133,
+      "eval_best": {
+        "episode": 2950,
+        "mission_complete": true,
+        "qos_feasible": true,
+        "visited_inspection_points": 8,
+        "uploaded_mb": 700.0,
+        "task_time_s": 451.5,
+        "transmission_delay_s": 265.0,
+        "outage_time_s": 4.468597111569213
+      }
+    },
+    "eega_td3": {
+      "label": "EEGA-TD3",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/sync_bundles/v15-icc-formal-3000-v2-win2/eega_td3/medium/training_history.npz",
+      "episodes": 3000,
+      "first_episode_reward": -98076.78393505927,
+      "episode_one_is_raw_reward": true,
+      "first_half_mean": -6119.907524882958,
+      "second_half_mean": -7294.340043423042,
+      "last_10ep_moving_average": -2392.309456037023,
+      "eval_best": {
+        "episode": 1300,
+        "mission_complete": true,
+        "qos_feasible": false,
+        "visited_inspection_points": 8,
+        "uploaded_mb": 700.0,
+        "task_time_s": 764.0,
+        "transmission_delay_s": 265.0,
+        "outage_time_s": 5.4897592139705935
+      }
+    },
+    "sa_d3qn": {
+      "label": "SA-D3QN",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/sync_bundles/v15-icc-formal-3000-v2-win2/sa_d3qn/medium/training_history.npz",
+      "episodes": 3000,
+      "first_episode_reward": -90.1630888994508,
+      "episode_one_is_raw_reward": true,
+      "first_half_mean": -71.20827272383004,
+      "second_half_mean": -144.7379995162576,
+      "last_10ep_moving_average": -97.50197878804713,
+      "eval_best": {
+        "episode": 350,
+        "mission_complete": true,
+        "qos_feasible": false,
+        "visited_inspection_points": 8,
+        "uploaded_mb": 700.0,
+        "task_time_s": 605.5,
+        "transmission_delay_s": 255.5,
+        "outage_time_s": 5.200147873585016
+      }
+    },
+    "capud_ppo": {
+      "label": "CAPUD-PPO",
+      "source": "/Users/ganruijie.1/grj/Single_UAV_final_mac/sync_bundles/v15-icc-formal-3000-v2-win2/capud_ppo/medium/training_history.npz",
+      "episodes": 3000,
+      "first_episode_reward": -1737.296351046271,
+      "episode_one_is_raw_reward": true,
+      "first_half_mean": -239.24671616519635,
+      "second_half_mean": -152.17997386652303,
+      "last_10ep_moving_average": -150.27942017198777,
+      "eval_best": {
+        "episode": 25,
+        "mission_complete": false,
+        "qos_feasible": false,
+        "visited_inspection_points": 4,
+        "uploaded_mb": 303.26092119,
+        "task_time_s": 274.0,
+        "transmission_delay_s": 117.5,
+        "outage_time_s": 27.1501017950536
+      }
+    }
+  }
+}
