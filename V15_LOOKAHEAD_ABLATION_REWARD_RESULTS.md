@@ -24,6 +24,7 @@ above rather than the partial phase-one records.
   preserved;
 - raw per-episode rewards are retained in the source data but are not plotted;
 - no nonlinear reward compression is applied.
+- Low, Medium, and High are exported as three separate single-panel figures.
 
 Axis limits are kept close to the observed moving-average range: Low uses
 `-400` to `50`, while Medium and High use `-350` to `50`, with 50-unit tick
@@ -48,13 +49,12 @@ middle stage but declines late in training.
 
 ## Result files
 
-- `journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_curves.pdf`
-- `journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_curves.svg`
-- `journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_curves.png`
-- `journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_curves.tiff`
+- `journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_low.{pdf,svg,png,tiff}`
+- `journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_medium.{pdf,svg,png,tiff}`
+- `journal_results/lookahead-ablation-reward-curves-v1/figures/e1_lookahead_reward_high.{pdf,svg,png,tiff}`
 - `journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_points.csv`
 - `journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_points.npz`
 - `journal_results/lookahead-ablation-reward-curves-v1/source_data/e1_lookahead_reward_summary.json`
 
 The generating script and tests remain on `codex/reward-curve-icc-v1` at
-commit `7dc7204`.
+commit `84dea65`.

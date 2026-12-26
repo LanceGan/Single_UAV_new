@@ -13,7 +13,11 @@ The three reward figures use the original 3000-episode V15 training arrays in:
    `r < -400: -400 - 70 * ln(1 + (-400 - r) / 70)`;
 
    otherwise display `r` directly.
-3. Plot faint compressed raw episodes behind the compressed 20-episode means.
+3. Plot only the compressed 20-episode means; raw episode rewards are retained
+   in the source files but are not displayed.
+
+The vertical axis uses the tight moving-average range `-950` to `50`, with
+100-unit tick steps.
 
 The resulting compressed wide CSV matches the supplied
 `all_algorithms_compressed_rewards_wide.csv`; the maximum absolute numeric
@@ -41,14 +45,12 @@ Source data:
 - `journal_results/v15-e2e-reward-curves-20ep-v1/source_data/all_algorithms_compressed_ma20_wide.csv`
 - `journal_results/v15-e2e-reward-curves-20ep-v1/source_data/v15_e2e_reward_curves_source.npz`
 
-Plotting entry point:
-
 The generating script, raw-export script, and tests remain on
 `codex/reward-curve-icc-v1`; this formal-results branch keeps the frozen raw
 arrays, generated source data, final figures, and QA records.
 
-The averaged curves remain vector strokes. Only the faint 3000-point raw
-background traces are rasterized for manageable PDF/SVG file size.
+All plotted curves remain vector strokes. The generating code is at commit
+`84dea65`.
 
 These figures use the Mac V15-ICC DRM-HO Lookahead-On run. The separately
 completed win2 DRM-HO Lookahead-Off results are archived under
