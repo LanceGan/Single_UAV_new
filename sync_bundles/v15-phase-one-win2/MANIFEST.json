@@ -65,8 +65,8 @@
       "size_bytes": 541045
     },
     "EEGA-TD3/high/eval_history.json": {
-      "sha256": "3f68d84c61c30ab681b976b52fda7aa0611adeed8c36502f646dea81708bd64e",
-      "size_bytes": 164854
+      "sha256": "a9dc317830b34ae612ba739edc28cc9b89ca0e2ff2918341e1f1f26b33fc1b82",
+      "size_bytes": 167622
     },
     "EEGA-TD3/high/run_config.json": {
       "sha256": "d3e3df8614ccb858d635e8658ed2c3bf33f99ae24a38842bc901f6b6a78faa08",
@@ -76,13 +76,17 @@
       "sha256": "40cce031bbd464d22d06bc0ba4625602f5733c57f8698607317b5fcb4683cf1f",
       "size_bytes": 404823
     },
+    "EEGA-TD3/high/training_history.npz": {
+      "sha256": "006645f7fb09e1e38a8f39dde702eac9cb18f4a486c8f8d74d61a0fa170cca14",
+      "size_bytes": 196452
+    },
     "EEGA-TD3/low/actor_eval_best.pth": {
       "sha256": "249b41a2d5fb8997066c9545b567fe6d4ef06c7e074be8e991305a4fb0868291",
       "size_bytes": 541045
     },
     "EEGA-TD3/low/eval_history.json": {
-      "sha256": "5235dee099068e320a0653b5addb1a3cf714b68072e6d8b9c314b306d1a967cb",
-      "size_bytes": 146223
+      "sha256": "da6e4f60c94be09404f5b98452d3f0101f5b6204f0149540c1b4aa300526503b",
+      "size_bytes": 166815
     },
     "EEGA-TD3/low/run_config.json": {
       "sha256": "b63e1d812f8661f2d9a86ba15ee6fbb5c3025053ae86ee340795e1a672b1b560",
@@ -91,6 +95,10 @@
     "EEGA-TD3/low/stdout.log": {
       "sha256": "f9a8234ab4f7ea9119710c19d75afc23c669f96b8778863c428f560eb8eb1919",
       "size_bytes": 359259
+    },
+    "EEGA-TD3/low/training_history.npz": {
+      "sha256": "a3138f95eadcf67c2143e655d55d59023cbe0d9b33aee5ba862ca8aec2db86c6",
+      "size_bytes": 196452
     },
     "EEGA-TD3/medium/actor_eval_best.pth": {
       "sha256": "753d3d8d66bea1021eef07829d555cd90f310ae272cb70928ff7c88740865799",
