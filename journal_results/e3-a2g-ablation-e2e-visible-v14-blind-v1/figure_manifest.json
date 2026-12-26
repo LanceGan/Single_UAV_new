@@ -2,8 +2,9 @@
   "schema_version": 2,
   "protocol_version": "paper-final-v13-relative-high-exploration-3000ep-seed1",
   "background": "A2G mean SNR (dB)",
-  "visible_source": "latest mixed E2E DRM-HO eval-best data: Low/Medium Lookahead-On; High Lookahead-Off",
+  "visible_source": "DRM-HO Lookahead-On eval_best at all three levels, matching the E2E trajectory-figure configuration",
   "blind_source": "original v14 100-episode A2G-blind eval-best result",
+  "table_note": "metrics_table.tex and summary.json retain the mixed Lookahead E2E visible arm for the data table; figures follow the all-Lookahead-On E2E trajectory plot.",
   "legend_labels": {
     "visible": "A2G-aware",
     "blind": "A2G-blind"

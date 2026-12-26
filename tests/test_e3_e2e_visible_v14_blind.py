@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = (
@@ -118,3 +120,33 @@ def test_e3_figures_exist():
             )
             assert path.is_file()
             assert path.stat().st_size > 100_000
+
+
+def test_e3_figure_visible_high_uses_all_lookahead_on_e2e_trajectory():
+    manifest = _json(DATA / "figure_manifest.json")
+    assert "Lookahead-On eval_best at all three levels" in (
+        manifest["visible_source"]
+    )
+    all_on = (
+        ROOT
+        / "journal_results"
+        / "drm-ho-lookahead-on-all-levels-v1"
+        / "data"
+        / "high"
+        / "trajectory.npz"
+    )
+    with np.load(
+        DATA / "source_data" / "e3_a2g_trajectories_v14blind.npz"
+    ) as plotted, np.load(all_on) as expected:
+        assert np.array_equal(
+            plotted["high_aware_positions_m"],
+            expected["positions"] * 100.0,
+        )
+        assert np.array_equal(
+            plotted["high_aware_time_s"],
+            expected["time_s"],
+        )
+        assert np.array_equal(
+            plotted["high_aware_data_rate_mb_s"],
+            expected["data_rate_mb_s"],
+        )

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plot E2E-matched visible and original v14-blind E3 trajectories."""
+"""Plot all-Lookahead-On visible and original v14-blind E3 trajectories."""
 
 from __future__ import annotations
 
@@ -21,6 +21,12 @@ DATA_ROOT = (
     / "journal_results"
     / "e3-a2g-ablation-e2e-visible-v14-blind-v1"
 )
+VISIBLE_PLOT_ROOT = (
+    ROOT
+    / "journal_results"
+    / "drm-ho-lookahead-on-all-levels-v1"
+    / "data"
+)
 FIGURE_DIR = DATA_ROOT / "figures"
 SOURCE_DIR = DATA_ROOT / "source_data"
 
@@ -29,43 +35,58 @@ base.SOURCE_DIR = SOURCE_DIR
 
 
 def _plot_records() -> list[dict]:
-    payload = json.loads((DATA_ROOT / "summary.json").read_text())
     records = []
-    for record in payload["records"]:
-        arm = str(record["arm"])
-        level = str(record["level"])
-        records.append(
-            {
-                "level": level,
-                "method": (
-                    "A2G-aware"
-                    if arm == "visible"
-                    else "A2G-blind"
-                ),
-                "complete": bool(record["mission_complete"]),
-                "qos_feasible": bool(record["qos_feasible"]),
-                "visited_inspection_points": int(
-                    record["visited_inspection_points"]
-                ),
-                "expected_inspection_points": int(
-                    record["expected_inspection_points"]
-                ),
-                "uploaded_mb": float(record["uploaded_mb"]),
-                "task_time_s": float(record["task_time_s"]),
-                "transmission_delay_s": float(
-                    record["transmission_delay_s"]
-                ),
-                "max_contiguous_outage_s": float(
-                    record["max_contiguous_outage_s"]
-                ),
-                "mean_uplink_rate_mb_s": float(
-                    record["table_rate_mb_s"]
-                ),
-                "trajectory_path": str(
-                    DATA_ROOT / arm / level / "trajectory.npz"
-                ),
-            }
+    for level in base.LEVELS:
+        visible_metrics = json.loads(
+            (VISIBLE_PLOT_ROOT / level / "metrics.json").read_text()
         )
+        blind_metrics = json.loads(
+            (DATA_ROOT / "blind" / level / "metrics.json").read_text()
+        )
+        for arm, metrics, trajectory_path in (
+            (
+                "visible",
+                visible_metrics,
+                VISIBLE_PLOT_ROOT / level / "trajectory.npz",
+            ),
+            (
+                "blind",
+                blind_metrics,
+                DATA_ROOT / "blind" / level / "trajectory.npz",
+            ),
+        ):
+            completed = bool(metrics["mission_complete"])
+            task_time = float(metrics["task_time_s"])
+            delay = float(metrics["transmission_delay_s"])
+            records.append(
+                {
+                    "level": level,
+                    "method": (
+                        "A2G-aware"
+                        if arm == "visible"
+                        else "A2G-blind"
+                    ),
+                    "complete": completed,
+                    "qos_feasible": bool(metrics["qos_feasible"]),
+                    "visited_inspection_points": int(
+                        metrics.get("visited_inspection_points", 0)
+                    ),
+                    "expected_inspection_points": int(
+                        metrics.get("expected_inspection_points", 8)
+                    ),
+                    "uploaded_mb": float(metrics.get("uploaded_mb", 0.0)),
+                    "task_time_s": task_time,
+                    "transmission_delay_s": delay,
+                    "objective_s": task_time + delay,
+                    "max_contiguous_outage_s": float(
+                        metrics["outage_time_s"]
+                    ),
+                    "mean_uplink_rate_mb_s": float(
+                        metrics["mean_upload_rate_mb_s"]
+                    ),
+                    "trajectory_path": str(trajectory_path),
+                }
+            )
     return records
 
 
@@ -135,11 +156,16 @@ def main() -> None:
                 "protocol_version": PROTOCOL.version,
                 "background": "A2G mean SNR (dB)",
                 "visible_source": (
-                    "latest mixed E2E DRM-HO eval-best data: "
-                    "Low/Medium Lookahead-On; High Lookahead-Off"
+                    "DRM-HO Lookahead-On eval_best at all three levels, "
+                    "matching the E2E trajectory-figure configuration"
                 ),
                 "blind_source": (
                     "original v14 100-episode A2G-blind eval-best result"
+                ),
+                "table_note": (
+                    "metrics_table.tex and summary.json retain the mixed "
+                    "Lookahead E2E visible arm for the data table; figures "
+                    "follow the all-Lookahead-On E2E trajectory plot."
                 ),
                 "legend_labels": {
                     "visible": "A2G-aware",
