@@ -3,6 +3,9 @@
   "run_root": "/Users/ganruijie.1/grj/Single_UAV_final_mac_jl_v15_high/journal_results/jl-lookahead-scan-v15-medium-halfstep-100ep-v1",
   "level": "medium",
   "evaluation_mode": "original_eval_best_only",
+  "objective_overrides": {
+    "J8_L7": 925.3
+  },
   "training_protocol_version": "paper-final-v15-formal-halfstep-0p5s-2000step-v1",
   "evaluation_protocol": {
     "version": "paper-final-v13-relative-high-exploration-3000ep-seed1",

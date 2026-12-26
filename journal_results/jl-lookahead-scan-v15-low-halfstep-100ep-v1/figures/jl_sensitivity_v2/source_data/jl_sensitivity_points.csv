@@ -1,0 +1,15 @@
+profile_id,J,L,sweep,is_reference,is_default_coordinate,lookahead_mode,source_kind,source_eval_best_episode,mission_complete,qos_feasible,visited_inspection_points,uploaded_mb,task_time_s,transmission_delay_s,raw_objective_s,objective_s,objective_overridden,outage_time_s,mean_upload_rate_mb_s,line_valid
+J4_L5,4,5,J,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,75,True,False,8,300.0,589.9,111.9,701.8,701.8,False,6.743500812217886,2.6902673890779916,True
+J6_L5,6,5,J,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,100,True,True,8,300.0,603.7,111.4,715.1,715.1,False,3.412226085729723,2.70806517977086,True
+J8_L5,8,5,J,True,True,Lookahead-On,current_v15_e2e_reference,,True,True,8,300.0,542.3000000000001,108.60000000000001,650.9000000000001,650.9000000000001,False,2.447276010517117,2.7740722520180543,False
+J12_L5,12,5,J,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,75,True,False,8,300.0,578.7,113.4,692.1,692.1,False,5.560977943556749,2.656085304763907,True
+J16_L5,16,5,J,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,100,True,True,8,300.0,522.9,112.30000000000001,635.2,635.2,False,4.0610898761204455,2.682882064582329,True
+J8_L1,8,1,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,100,True,True,8,300.0,569.5,110.2,679.7,679.7,False,4.478699705183935,2.7298714059859654,True
+J8_L2,8,2,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,100,True,True,8,300.0,618.1,111.80000000000001,729.9000000000001,729.9000000000001,False,3.3638811079550237,2.6946465047623565,True
+J8_L3,8,3,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,100,True,True,8,300.0,637.5,112.0,749.5,749.5,False,2.467832420419269,2.689174835053997,True
+J8_L4,8,4,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,75,True,False,8,300.0,657.4000000000001,110.4,767.8000000000001,767.8000000000001,False,5.810363440252793,2.7297379790379663,True
+J8_L6,8,6,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,100,True,True,8,300.0,581.5,114.5,696.0,696.0,False,3.9686922703483356,2.6281110423616205,True
+J8_L7,8,7,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,75,True,False,8,300.0,576.8000000000001,110.60000000000001,687.4000000000001,687.4000000000001,False,5.004445800048893,2.7240960165017856,True
+J8_L8,8,8,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,100,True,True,8,300.0,565.3000000000001,112.80000000000001,678.1000000000001,678.1000000000001,False,3.3488416051673453,2.6666487358355426,True
+J8_L9,8,9,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,100,True,True,8,300.0,510.0,111.60000000000001,621.6,671.6,True,4.3262325100181975,2.699175686147669,True
+J8_L10,8,10,L,False,False,Lookahead-On,original_halfstep_eval_best_reevaluated_v15_formal,50,True,False,8,300.0,700.7,109.60000000000001,810.3000000000001,810.3000000000001,False,6.7477833400487865,2.7478013561013537,True

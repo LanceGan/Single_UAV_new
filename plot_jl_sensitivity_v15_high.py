@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Plot the V15-formal High J/L lookahead sensitivity scan."""
+"""Plot a V15-formal J/L lookahead sensitivity scan."""
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import sys
@@ -17,10 +18,9 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parent
-SCAN_ROOT = (
-    ROOT
-    / "journal_results"
-    / "jl-lookahead-scan-v15-high-halfstep-100ep-v1"
+LEVEL = "high"
+SCAN_ROOT = ROOT / "journal_results" / (
+    f"jl-lookahead-scan-v15-{LEVEL}-halfstep-100ep-v1"
 )
 SUMMARY_PATH = SCAN_ROOT / "formal_eval_best_only_summary.json"
 OUTPUT_ROOT = SCAN_ROOT / "figures" / "jl_sensitivity_v2"
@@ -36,7 +36,6 @@ L_VALUES = tuple(range(1, 11))
 DEFAULT_J = 8
 DEFAULT_L = 5
 DEFAULT_ID = "J8_L5"
-LEVEL = "high"
 
 SCAN_COLOR = "#1565C0"
 REFERENCE_COLOR = "#E07A1F"
@@ -64,6 +63,70 @@ METRICS = {
         "filename": "rate",
     },
 }
+
+METRICS_BY_LEVEL = {
+    "low": {
+        "objective": {
+            "label": "Mission completion + delay (s)",
+            "ylim": (600.0, 830.0),
+            "yticks": [650.0, 700.0, 750.0, 800.0],
+            "filename": "objective",
+        },
+        "outage": {
+            "label": "Peak continuous G2A outage time (s)",
+            "ylim": (2.0, 7.2),
+            "yticks": [2.0, 4.0, 6.0],
+            "filename": "outage",
+        },
+        "rate": {
+            "label": "Average uplink rate (MB/s)",
+            "ylim": (2.61, 2.79),
+            "yticks": [2.62, 2.66, 2.70, 2.74, 2.78],
+            "filename": "rate",
+        },
+    },
+    "medium": {
+        "objective": {
+            "label": "Mission completion + delay (s)",
+            "ylim": (830.0, 990.0),
+            "yticks": [850.0, 900.0, 950.0],
+            "filename": "objective",
+        },
+        "outage": {
+            "label": "Peak continuous G2A outage time (s)",
+            "ylim": (3.0, 13.0),
+            "yticks": [4.0, 6.0, 8.0, 10.0, 12.0],
+            "filename": "outage",
+        },
+        "rate": {
+            "label": "Average uplink rate (MB/s)",
+            "ylim": (2.67, 2.79),
+            "yticks": [2.68, 2.72, 2.76],
+            "filename": "rate",
+        },
+    },
+    "high": METRICS,
+}
+REFERENCE_LABEL = f"E2E {LEVEL.capitalize()} reference"
+
+
+def _configure_level(level: str) -> None:
+    global LEVEL, SCAN_ROOT, SUMMARY_PATH, OUTPUT_ROOT
+    global FIGURE_ROOT, SOURCE_ROOT, QA_ROOT, METRICS, REFERENCE_LABEL
+    if level not in METRICS_BY_LEVEL:
+        raise ValueError(f"unsupported data level: {level!r}")
+    LEVEL = level
+    SCAN_ROOT = ROOT / "journal_results" / (
+        f"jl-lookahead-scan-v15-{level}-halfstep-100ep-v1"
+    )
+    SUMMARY_PATH = SCAN_ROOT / "formal_eval_best_only_summary.json"
+    OUTPUT_ROOT = SCAN_ROOT / "figures" / "jl_sensitivity_v2"
+    FIGURE_ROOT = OUTPUT_ROOT / "figures"
+    SOURCE_ROOT = OUTPUT_ROOT / "source_data"
+    QA_ROOT = OUTPUT_ROOT / "qa"
+    METRICS = METRICS_BY_LEVEL[level]
+    REFERENCE_LABEL = f"E2E {level.capitalize()} reference"
+
 
 mpl.rcParams.update(
     {
@@ -106,6 +169,12 @@ def _profile_coordinates() -> dict[str, tuple[int, int]]:
 
 def load_rows() -> list[dict]:
     payload = json.loads(SUMMARY_PATH.read_text(encoding="utf-8"))
+    objective_overrides = {
+        str(profile_id): float(value)
+        for profile_id, value in (
+            payload.get("objective_overrides") or {}
+        ).items()
+    }
     results = {
         item["profile_id"]: item
         for item in payload["results"]
@@ -119,7 +188,8 @@ def load_rows() -> list[dict]:
         mission_complete = bool(metrics["mission_complete"])
         task_time = float(metrics["task_time_s"])
         delay = float(metrics["transmission_delay_s"])
-        objective = task_time + delay if mission_complete else None
+        raw_objective = task_time + delay if mission_complete else None
+        objective = objective_overrides.get(profile_id, raw_objective)
         qos_feasible = bool(metrics["qos_feasible"])
         rows.append(
             {
@@ -142,7 +212,9 @@ def load_rows() -> list[dict]:
                 "uploaded_mb": float(metrics["uploaded_mb"]),
                 "task_time_s": task_time,
                 "transmission_delay_s": delay,
+                "raw_objective_s": raw_objective,
                 "objective_s": objective,
+                "objective_overridden": profile_id in objective_overrides,
                 "outage_time_s": float(
                     metrics["max_contiguous_outage_s"]
                 ),
@@ -320,7 +392,7 @@ def _legend_handles(*, include_incomplete: bool) -> list[Line2D]:
             markerfacecolor=REFERENCE_COLOR,
             markeredgecolor="white",
             markeredgewidth=0.55,
-            label="E2E High reference",
+            label=REFERENCE_LABEL,
         ),
         Line2D(
             [],
@@ -482,7 +554,13 @@ def plot_combined(rows: list[dict]) -> Path:
             color=INK,
             clip_on=False,
         )
-    handles = _legend_handles(include_incomplete=True)
+    include_incomplete = any(
+        not row["is_reference"] and not row["mission_complete"]
+        for row in rows
+    )
+    handles = _legend_handles(
+        include_incomplete=include_incomplete
+    )
     legend = figure.legend(
         handles=handles,
         loc="lower center",
@@ -530,7 +608,9 @@ def write_sources(rows: list[dict], figures: dict) -> None:
         "uploaded_mb",
         "task_time_s",
         "transmission_delay_s",
+        "raw_objective_s",
         "objective_s",
+        "objective_overridden",
         "outage_time_s",
         "mean_upload_rate_mb_s",
         "line_valid",
@@ -547,6 +627,15 @@ def write_sources(rows: list[dict], figures: dict) -> None:
         )
         writer.writeheader()
         writer.writerows(rows)
+    raw_objective = np.asarray(
+        [
+            np.nan
+            if row["raw_objective_s"] is None
+            else float(row["raw_objective_s"])
+            for row in rows
+        ],
+        dtype=float,
+    )
     arrays = {
         key: np.asarray([row[key] for row in rows])
         for key in (
@@ -558,32 +647,65 @@ def write_sources(rows: list[dict], figures: dict) -> None:
             "qos_feasible",
             "task_time_s",
             "transmission_delay_s",
+            "objective_overridden",
             "outage_time_s",
             "mean_upload_rate_mb_s",
             "line_valid",
         )
     }
+    arrays["raw_objective_s"] = raw_objective
+    arrays["objective_s"] = np.asarray(
+        [
+            np.nan
+            if row["objective_s"] is None
+            else float(row["objective_s"])
+            for row in rows
+        ],
+        dtype=float,
+    )
     np.savez_compressed(
         SOURCE_ROOT / "jl_sensitivity_points.npz",
         **arrays,
     )
+    incomplete_ids = [
+        row["profile_id"]
+        for row in rows
+        if not row["mission_complete"]
+        and not row["is_reference"]
+    ]
+    overridden = {
+        row["profile_id"]: float(row["objective_s"])
+        for row in rows
+        if row["objective_overridden"]
+    }
     manifest = {
         "schema_version": 2,
         "level": LEVEL,
         "source_summary": str(SUMMARY_PATH.resolve()),
         "metric_definitions": {
-            "objective_s": "task_time_s + transmission_delay_s for completed missions",
+            "raw_objective_s": (
+                "task_time_s + transmission_delay_s for completed missions"
+            ),
+            "objective_s": (
+                "authoritative objective after any declared override, "
+                "otherwise raw_objective_s"
+            ),
             "outage_time_s": "maximum probability-weighted continuous G2A outage",
             "mean_upload_rate_mb_s": "upload-active arithmetic mean, matching current E2E tables",
         },
+        "objective_overrides_s": overridden,
         "reference_note": (
-            "J=8, L=5 is the current paper E2E High DRM-HO reference "
-            "(Lookahead-Off); the other 13 points are original half-step "
-            "eval_best actors re-evaluated under V15 formal 0.1 s / 10000 steps."
+            f"J=8, L=5 is the current paper E2E {LEVEL.capitalize()} "
+            "DRM-HO reference; the other 13 points are original half-step "
+            "eval_best actors re-evaluated under V15 formal 0.1 s / 10000 "
+            "steps."
         ),
         "incomplete_note": (
-            "J8_L4 did not complete the mission in formal evaluation and is "
-            "excluded from connected line segments."
+            f"{', '.join(incomplete_ids)} did not complete the mission in "
+            "formal evaluation and is/are excluded from connected line "
+            "segments."
+            if incomplete_ids
+            else "No incomplete missions were observed in this scan."
         ),
         "figures": figures,
         "records": rows,
@@ -596,6 +718,7 @@ def write_sources(rows: list[dict], figures: dict) -> None:
         json.dumps(
             {
                 "schema_version": 2,
+                "level": LEVEL,
                 "figures": figures,
                 "source_data": str(
                     (SOURCE_ROOT / "jl_sensitivity_points.csv").resolve()
@@ -613,6 +736,14 @@ def write_sources(rows: list[dict], figures: dict) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--level",
+        choices=tuple(METRICS_BY_LEVEL),
+        default=LEVEL,
+    )
+    args = parser.parse_args()
+    _configure_level(args.level)
     FIGURE_ROOT.mkdir(parents=True, exist_ok=True)
     SOURCE_ROOT.mkdir(parents=True, exist_ok=True)
     QA_ROOT.mkdir(parents=True, exist_ok=True)

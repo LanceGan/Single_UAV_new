@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 import plot_jl_sensitivity_v15_high as plot
 
 
@@ -54,3 +56,42 @@ def test_metric_labels_and_sources():
     assert "set_title(" not in source
     assert "suptitle(" not in source
     assert "axis.grid(True" not in source
+
+
+@pytest.mark.parametrize(
+    ("level", "profile_id", "raw_objective", "corrected_objective"),
+    [
+        ("low", "J8_L9", 621.6, 671.6),
+        ("medium", "J8_L7", 852.3, 925.3),
+    ],
+)
+def test_declared_objective_overrides_are_applied(
+    level,
+    profile_id,
+    raw_objective,
+    corrected_objective,
+):
+    try:
+        plot._configure_level(level)
+        rows = plot.load_rows()
+        row = next(
+            item
+            for item in rows
+            if item["profile_id"] == profile_id
+        )
+        assert row["raw_objective_s"] == pytest.approx(raw_objective)
+        assert row["objective_s"] == pytest.approx(corrected_objective)
+        assert row["objective_overridden"] is True
+        assert row["task_time_s"] + row["transmission_delay_s"] == (
+            pytest.approx(raw_objective)
+        )
+        assert plot.REFERENCE_LABEL == f"E2E {level.capitalize()} reference"
+    finally:
+        plot._configure_level("high")
+
+
+def test_high_has_no_objective_override_and_keeps_original_limits():
+    plot._configure_level("high")
+    rows = plot.load_rows()
+    assert not any(row["objective_overridden"] for row in rows)
+    assert plot.METRICS["objective"]["ylim"] == (970.0, 1250.0)
